@@ -1,34 +1,6 @@
 {
   "patterns": [
     {
-      "race": "코치 9경주",
-      "horse_no": 10,
-      "recent_avg": 4.0,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-21"
-    },
-    {
-      "race": "코치 9경주",
-      "horse_no": 9,
-      "recent_avg": 4.0,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-21"
-    },
-    {
-      "race": "코치 9경주",
-      "horse_no": 8,
-      "recent_avg": 4.2,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-11-21"
-    },
-    {
       "race": "코치 10경주",
       "horse_no": 5,
       "recent_avg": 7.0,
@@ -4653,16 +4625,44 @@
         "복승이상감지"
       ],
       "date": "2026-11-28"
+    },
+    {
+      "race": "코치 12경주",
+      "horse_no": 9,
+      "recent_avg": 5.6,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-28"
+    },
+    {
+      "race": "코치 12경주",
+      "horse_no": 11,
+      "recent_avg": 8.0,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-28"
+    },
+    {
+      "race": "코치 12경주",
+      "horse_no": 2,
+      "recent_avg": 8.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-11-28"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19504,
-      "hit": 2762
+      "count": 19511,
+      "hit": 2763
     },
     "전체부진마": {
-      "count": 30884,
-      "hit": 7883
+      "count": 30896,
+      "hit": 7886
     },
     "대규모급락": {
       "count": 2,
@@ -4672,8 +4672,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11380,
-      "hit": 5121
+      "count": 11385,
+      "hit": 5123
     },
     "급락동반": {
       "count": 993,
