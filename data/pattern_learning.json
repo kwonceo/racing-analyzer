@@ -1,24 +1,6 @@
 {
   "patterns": [
     {
-      "race": "미즈사와 2경주",
-      "horse_no": 1,
-      "recent_avg": 5.2,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-11-22"
-    },
-    {
-      "race": "미즈사와 3경주",
-      "horse_no": 4,
-      "recent_avg": 5.0,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-22"
-    },
-    {
       "race": "미즈사와 3경주",
       "horse_no": 8,
       "recent_avg": 6.0,
@@ -4656,16 +4638,34 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-11-29"
+    },
+    {
+      "race": "오비히로 1경주",
+      "horse_no": 6,
+      "recent_avg": 4.6,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-11-29"
+    },
+    {
+      "race": "오비히로 1경주",
+      "horse_no": 4,
+      "recent_avg": 7.2,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-29"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19557,
-      "hit": 2771
+      "count": 19563,
+      "hit": 2772
     },
     "전체부진마": {
-      "count": 30973,
-      "hit": 7908
+      "count": 30982,
+      "hit": 7910
     },
     "대규모급락": {
       "count": 2,
@@ -4675,8 +4675,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11416,
-      "hit": 5137
+      "count": 11419,
+      "hit": 5138
     },
     "급락동반": {
       "count": 997,
@@ -5053,25 +5053,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5166,
+    "count": 5167,
     "hit": 3823,
     "cases": [
-      {
-        "race": "도야마 8경주",
-        "date": "2026-11-27",
-        "smart_horses": [
-          4,
-          7,
-          2
-        ],
-        "placed": [
-          4
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 3.4,
-        "high_odds": false
-      },
       {
         "race": "우라와 6경주",
         "date": "2026-11-27",
@@ -6622,6 +6606,21 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "오비히로 1경주",
+        "date": "2026-11-29",
+        "smart_horses": [
+          10,
+          7,
+          9,
+          1
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": 6.8,
         "high_odds": false
       }
     ],
