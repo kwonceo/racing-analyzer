@@ -1,34 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오비히로 8경주",
-      "horse_no": 4,
-      "recent_avg": 4.2,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-11-22"
-    },
-    {
-      "race": "오비히로 8경주",
-      "horse_no": 9,
-      "recent_avg": 8.2,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-22"
-    },
-    {
-      "race": "미즈사와 11경주",
-      "horse_no": 8,
-      "recent_avg": 4.2,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-22"
-    },
-    {
       "race": "미즈사와 11경주",
       "horse_no": 2,
       "recent_avg": 5.8,
@@ -4655,16 +4627,46 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-11-29"
+    },
+    {
+      "race": "카나자와 8경주",
+      "horse_no": 5,
+      "recent_avg": 4.6,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-29"
+    },
+    {
+      "race": "카나자와 8경주",
+      "horse_no": 8,
+      "recent_avg": 7.2,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-29"
+    },
+    {
+      "race": "카나자와 8경주",
+      "horse_no": 3,
+      "recent_avg": 7.2,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-29"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19694,
+      "count": 19699,
       "hit": 2794
     },
     "전체부진마": {
-      "count": 31171,
-      "hit": 7964
+      "count": 31180,
+      "hit": 7967
     },
     "대규모급락": {
       "count": 2,
@@ -4674,8 +4676,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11477,
-      "hit": 5170
+      "count": 11481,
+      "hit": 5173
     },
     "급락동반": {
       "count": 997,
@@ -5052,25 +5054,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5190,
+    "count": 5191,
     "hit": 3839,
     "cases": [
-      {
-        "race": "구루메 6경주",
-        "date": "2026-11-27",
-        "smart_horses": [
-          4,
-          2
-        ],
-        "placed": [
-          4,
-          2
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 1.7,
-        "high_odds": false
-      },
       {
         "race": "구루메 9경주",
         "date": "2026-11-27",
@@ -6626,6 +6612,20 @@
         "trifecta_odds": null,
         "quinella_odds": 39.0,
         "high_odds": true
+      },
+      {
+        "race": "카나자와 8경주",
+        "date": "2026-11-29",
+        "smart_horses": [
+          7,
+          1,
+          2
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": 3.4,
+        "high_odds": false
       }
     ],
     "rate": 74.0,
