@@ -1580,6 +1580,10 @@ def results_auto():
     results = body.get("results") or []
     if not race_key:
         return jsonify({"error": "raceKey가 필요합니다."}), 400
+    # 🔴 [2026-11-29] 한국 경주 키에 일본 결과 페이지(keiba.go.jp·사설 J판) 착순이 오면 저장하지 않는다
+    _kf = _korea_foreign_check(race_key, body.get("source"), None, "결과")
+    if _kf:
+        return jsonify({"ok": False, "error": "한국 경주 키에 일본 결과(%s)" % _kf, "raceKey": race_key}), 409
     # 정규화: rank/no는 정수, 유효한 착순만
     norm = []
     for r in results:
@@ -3050,6 +3054,65 @@ def _oddspark_mapping_suspect(prev_q, new_q, min_pairs=6):
     return _hit
 
 
+# 🔴 [2026-11-29 대표 승인 「지금 바로 진행해」] **한국 경주 키에 일본 데이터가 오면 받지 않는다.**
+#   실사고: 11/29 서울 2경주(실제 7두)에 오비히로 반에이 출마표 10두·배당 두 판이 「서울 2경주」로 들어와
+#   유력마에 없는 말(8번 アリチャン)이 잡히고, 진짜 서울 판(PLACE_TYPE=H)이 「외부 격자」로 6번 버려졌다.
+#   원인: 확장 탭 공용 raceKey — keiba.go.jp 반에이 페이지가 경마장 이름을 못 읽어 한국 탭이 쓴 서울 키를 빌렸다.
+#   원칙 20 소급: 10~11월 한국 경주 중 말 이름이 저장된 3경주(10/18 서울 9R · 11/28 서울 10R · 11/29 서울 2R)가
+#     **전부** 반에이 말이었다 — 정상 한국 경주에 일본어 이름이 들어간 사례 0. 같은 사고 세 번째.
+#   막는 것은 확실한 셋만: ① keiba.go.jp/keiba_ext 발신 ② 사설 일본판(PLACE_TYPE=J*) 발신 ③ 출마표 말 이름 과반이 가나·기수 「ばんえい」
+#   되돌리기: KOREA_FOREIGN_BLOCK = False · 계수기 korea_foreign_block(도달=한국 키 수신 · 발동=거부)
+KOREA_FOREIGN_BLOCK = True
+_KANA_NAME_RE = re.compile(r"[ぁ-んァ-ヶ]")
+
+
+def _korea_foreign_reason(rk, source=None, horses=None):
+    """한국 경마장 키인데 일본 데이터면 사유 문자열, 아니면 None. 실패하면 None(막지 않는다 · 원칙 20)."""
+    if not KOREA_FOREIGN_BLOCK:
+        return None
+    try:
+        s = str(rk or "")
+        if not _KRA_TRACK_RE.search(s):
+            return None
+        if _KEIRIN_ONLY_RE.search(s):
+            return None
+        src = str(source or "")
+        if "keiba.go.jp" in src or src.startswith("keiba_ext"):
+            return "일본 지방경마 페이지 발신(%s)" % src[:90]
+        if re.search(r"PLACE_TYPE=J", src):
+            return "사설 일본판 발신(%s)" % src[:90]
+        rows = [h for h in (horses or []) if isinstance(h, dict)]
+        names = [str(h.get("name") or "") for h in rows if h.get("name")]
+        if names:
+            k = sum(1 for n in names if _KANA_NAME_RE.search(n))
+            if k * 2 >= len(names):
+                return "출마표 말 이름 일본어 %d/%d(%s)" % (k, len(names), names[0][:12])
+        if any("ばんえい" in str(h.get("jockey") or "") for h in rows):
+            return "출마표 기수 「ばんえい」"
+    except Exception:
+        return None
+    return None
+
+
+def _korea_foreign_check(rk, source=None, horses=None, where=""):
+    """수신 입구용 — 한국 키면 도달을 세고, 일본 데이터면 발동·로그 후 사유 반환."""
+    try:
+        if not _KRA_TRACK_RE.search(str(rk or "")):
+            return None
+        _gate_hit("korea_foreign_block", rk, where, reach_only=True)
+        why = _korea_foreign_reason(rk, source, horses)
+        if why:
+            _gate_hit("korea_foreign_block", rk, "%s · %s" % (where, why))
+            print("🔴 [한국키·일본데이터 거부] %s: %s (%s)" % (rk, why, where))
+            try:
+                _ingest_reject_log(rk, "한국 키·일본 데이터(%s)" % why, source, {"where": where})
+            except Exception:
+                pass
+        return why
+    except Exception:
+        return None
+
+
 @app.route("/api/odds/triple/ingest", methods=["POST"])
 def triple_ingest():
     """확장 [전체 자동 수집]: {raceKey, quinella[], exacta[], trio[]} 저장 → {ok, counts}"""
@@ -3066,6 +3129,10 @@ def triple_ingest():
     #     🔴 그래서 기존 분리가 즉시 해소되지는 않는다. 조회 계층 정규화는 별건으로 남긴다.
     rk = _ingest_normalize_rk(rk, body)
     rk = _dual_keirin_rk(rk, body)          # 🔴 [2026-11-07] 경륜판(JC)의 「코치 N경주」 → 「코치경륜 N경주」
+    # 🔴 [2026-11-29] 한국 경주 키에 일본 배당판(keiba.go.jp·사설 J판)이 오면 받지 않는다(위 _korea_foreign_reason)
+    _kf = _korea_foreign_check(rk, body.get("source"), None, "배당")
+    if _kf:
+        return jsonify({"ok": False, "error": "한국 경주 키에 일본 데이터(%s)" % _kf, "raceKey": rk}), 409
     # 🔴 [2026-08-12 승인] 확장 2차 대조 — 긁는 동안 경주가 바뀐 전송을 서버에서도 막는다
     #   확장(content.js rkGuard)이 1차로 버리지만, 그것은 **재로드한 확장에서만** 돈다.
     #   ⚠ `rkVerify` 가 **없으면 그대로 받는다** — 옛 확장(재로드 전)을 막으면 수집이 통째로 멎는다.
@@ -16646,6 +16713,10 @@ def extract_japan():
     if not rk:
         return jsonify({"error": "raceKey가 필요합니다."}), 400
     rk = _canon_rk(rk)   # [④ 키 정규화 (2026-07-20)] 전적도 배당과 같은 키 규약으로 저장(날짜접두·거리접미·별칭 통일)
+    # 🔴 [2026-11-29] 한국 경주 키에 일본 출마표(반에이 등)가 오면 저장하지 않는다(_korea_foreign_reason)
+    _kf = _korea_foreign_check(rk, body.get("source"), body.get("horses") or [], "출마표")
+    if _kf:
+        return jsonify({"ok": False, "error": "한국 경주 키에 일본 출마표(%s)" % _kf, "raceKey": rk}), 409
     raw_horses = body.get("horses") or []
     horses = _sanitize_starters(raw_horses)   # [전적복구] 오즈표/전체목록 오탐 방어(중복 마번 제거·1~18만)
     sdb = _starters_load()
