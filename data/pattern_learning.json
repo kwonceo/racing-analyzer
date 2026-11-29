@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "오비히로 8경주",
-      "horse_no": 2,
-      "recent_avg": 6.0,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-22"
-    },
-    {
-      "race": "오비히로 8경주",
       "horse_no": 4,
       "recent_avg": 4.2,
       "win_place": 2,
@@ -4657,16 +4647,24 @@
         "복승이상감지"
       ],
       "date": "2026-11-29"
+    },
+    {
+      "race": "사가 6경주",
+      "horse_no": 5,
+      "recent_avg": 4.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-11-29"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19685,
-      "hit": 2793
+      "count": 19690,
+      "hit": 2794
     },
     "전체부진마": {
-      "count": 31161,
-      "hit": 7963
+      "count": 31166,
+      "hit": 7964
     },
     "대규모급락": {
       "count": 2,
@@ -5054,24 +5052,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5188,
-    "hit": 3837,
+    "count": 5189,
+    "hit": 3838,
     "cases": [
-      {
-        "race": "마쓰도 3경주",
-        "date": "2026-11-27",
-        "smart_horses": [
-          5,
-          4
-        ],
-        "placed": [
-          4
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 3.2,
-        "high_odds": false
-      },
       {
         "race": "마쓰도 4경주",
         "date": "2026-11-27",
@@ -6626,6 +6609,22 @@
         "trifecta_odds": null,
         "quinella_odds": 21.1,
         "high_odds": true
+      },
+      {
+        "race": "사가 6경주",
+        "date": "2026-11-29",
+        "smart_horses": [
+          9,
+          5,
+          2
+        ],
+        "placed": [
+          5
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 2.2,
+        "high_odds": false
       }
     ],
     "rate": 74.0,
