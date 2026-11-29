@@ -43,7 +43,10 @@
   // ── raceKey 생성: 날짜 + 회장(会場) + 경주번호 ───────────────────────
   //   1순위: URL 파라미터(k_raceDate/k_babaCode/k_raceNo) — 가장 안정적
   //   보강: 본문 헤더 "2026年7月1日（水） 大 井 第11競走" 파싱
-  const BABA_CODE = { 19: '船橋', 20: '大井', 24: '名古屋', 27: '園田', 31: '高知' };
+  // 🔴 [2026-11-29] keiba.go.jp k_babaCode 전 경마장(서버 _JP_BABA_CODE 와 같은 값). 종전엔 5곳뿐이라
+  //   오비히로(3) 반에이 페이지가 경마장 이름 없이 「2026-11-29 2R」로 읽혀, 한국 탭이 쓴 「서울 2경주」를 빌려 보냈다.
+  const BABA_CODE = { 3: '帯広', 10: '盛岡', 11: '水沢', 18: '浦和', 19: '船橋', 20: '大井', 21: '川崎', 22: '金沢',
+                      23: '笠松', 24: '名古屋', 27: '園田', 28: '姫路', 31: '高知', 32: '佐賀', 36: '門別' };
   const TRACKS = /(帯広|門別|盛岡|水沢|浦和|船橋|大井|川崎|金沢|笠松|名古屋|園田|姫路|高知|佐賀)/;
   // [v2.1.142 raceKey 정규화] 일본어 회장명 폴백(帯広 12R)과 한글 네비(오비히로 12경주)가 같은 경주를
   //   서로 다른 raceKey 로 만들어 → 수집 키와 분석 키 불일치 → 오버레이 '새 경주 분석 중' 무한 대기.
@@ -1225,8 +1228,20 @@
     try { if (typeof self.kbVenueSame === 'function' && self.kbVenueSame(va, vb)) return false; } catch (_) { /* 표 없으면 종전 */ }
     return true;
   }
+  // 🔴 [2026-11-29 대표 승인] 한국 경주 이름은 일본 페이지(keiba.go.jp · 사설 J판)에서 빌려 쓰지 않는다.
+  //   실사고: 11/29 서울 2경주에 반에이 출마표·배당 혼입(같은 사고 세 번째 — 10/18 서울 9R · 11/28 서울 10R).
+  //   raceKey 는 탭 공용 1칸이라 한국 탭이 30초마다 서울 키를 쓰고, 경주 이름을 못 읽은 일본 탭이 그것을 썼다.
+  const _KRA_RK_RE = /(서울|부산경남|부경|부산|제주|과천|영천)/;
+  function _pageIsJapan() {
+    const h = String(location.href || '');
+    return /keiba\.go\.jp/.test(h) || /PLACE_TYPE=J/.test(h);
+  }
   function _overrideOrBoard(override, detected, tag) {
     const ov = (override && override.trim()) || '';
+    if (ov && _KRA_RK_RE.test(ov) && _pageIsJapan()) {
+      console.log('[' + (tag || '경주 지정') + '] 저장된 한국 경주(' + ov + ')는 일본 페이지에서 안 씀 → 배당판(' + (detected || '못 읽음') + ')');
+      return detected || '';
+    }
     if (ov && detected && _rkVenueDiffers(ov, detected)) {
       console.log('[' + (tag || '경주 지정') + '] 팝업 지정(' + ov + ') 경기장 ≠ 배당판(' + detected + ') → 배당판 기준');
       return detected;
