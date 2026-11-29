@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "코치 8경주",
-      "horse_no": 6,
-      "recent_avg": 5.2,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-22"
-    },
-    {
-      "race": "코치 8경주",
       "horse_no": 4,
       "recent_avg": 5.8,
       "win_place": 2,
@@ -4663,16 +4653,24 @@
         "복승이상감지"
       ],
       "date": "2026-11-29"
+    },
+    {
+      "race": "카나자와 7경주",
+      "horse_no": 9,
+      "recent_avg": 4.8,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-11-29"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19729,
-      "hit": 2799
+      "count": 19734,
+      "hit": 2800
     },
     "전체부진마": {
-      "count": 31226,
-      "hit": 7980
+      "count": 31232,
+      "hit": 7981
     },
     "대규모급락": {
       "count": 2,
@@ -4682,7 +4680,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11497,
+      "count": 11498,
       "hit": 5181
     },
     "급락동반": {
