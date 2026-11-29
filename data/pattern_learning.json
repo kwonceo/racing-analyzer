@@ -1,24 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오비히로 6경주",
-      "horse_no": 5,
-      "recent_avg": 4.2,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-11-22"
-    },
-    {
-      "race": "오비히로 7경주",
-      "horse_no": 2,
-      "recent_avg": 4.0,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-22"
-    },
-    {
       "race": "미즈사와 10경주",
       "horse_no": 1,
       "recent_avg": 5.8,
@@ -4662,16 +4644,36 @@
       "win_place": 1,
       "conditions": [],
       "date": "2026-11-29"
+    },
+    {
+      "race": "코치 3경주",
+      "horse_no": 2,
+      "recent_avg": 4.6,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-29"
+    },
+    {
+      "race": "코치 3경주",
+      "horse_no": 5,
+      "recent_avg": 4.2,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-29"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19658,
+      "count": 19666,
       "hit": 2788
     },
     "전체부진마": {
-      "count": 31122,
-      "hit": 7953
+      "count": 31133,
+      "hit": 7955
     },
     "대규모급락": {
       "count": 2,
@@ -4681,8 +4683,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11464,
-      "hit": 5165
+      "count": 11467,
+      "hit": 5167
     },
     "급락동반": {
       "count": 997,
@@ -5059,23 +5061,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5182,
-    "hit": 3832,
+    "count": 5183,
+    "hit": 3833,
     "cases": [
-      {
-        "race": "우라와 10경주",
-        "date": "2026-11-27",
-        "smart_horses": [
-          5,
-          6,
-          2
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "나고야 6경주",
         "date": "2026-11-27",
@@ -6629,9 +6617,25 @@
         "trifecta_odds": null,
         "quinella_odds": null,
         "high_odds": false
+      },
+      {
+        "race": "코치 3경주",
+        "date": "2026-11-29",
+        "smart_horses": [
+          1,
+          7,
+          4
+        ],
+        "placed": [
+          7
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 2.3,
+        "high_odds": false
       }
     ],
-    "rate": 73.9,
+    "rate": 74.0,
     "note": "스마트머니(상승후급락) 감지 말 복병 편입 자동 집계. 표본 적으면 참고만(50+ 유의)."
   }
 }
