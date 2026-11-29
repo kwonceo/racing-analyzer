@@ -4659,11 +4659,11 @@
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19690,
+      "count": 19694,
       "hit": 2794
     },
     "전체부진마": {
-      "count": 31166,
+      "count": 31171,
       "hit": 7964
     },
     "대규모급락": {
@@ -4674,7 +4674,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11476,
+      "count": 11477,
       "hit": 5170
     },
     "급락동반": {
@@ -5052,24 +5052,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5189,
-    "hit": 3838,
+    "count": 5190,
+    "hit": 3839,
     "cases": [
-      {
-        "race": "마쓰도 4경주",
-        "date": "2026-11-27",
-        "smart_horses": [
-          3,
-          4
-        ],
-        "placed": [
-          3
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 9.3,
-        "high_odds": false
-      },
       {
         "race": "구루메 6경주",
         "date": "2026-11-27",
@@ -6625,6 +6610,22 @@
         "trifecta_odds": null,
         "quinella_odds": 2.2,
         "high_odds": false
+      },
+      {
+        "race": "미즈사와 12경주",
+        "date": "2026-11-29",
+        "smart_horses": [
+          12,
+          9,
+          5
+        ],
+        "placed": [
+          9
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 39.0,
+        "high_odds": true
       }
     ],
     "rate": 74.0,
