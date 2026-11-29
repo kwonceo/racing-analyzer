@@ -5050,25 +5050,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5149,
-    "hit": 3810,
+    "count": 5150,
+    "hit": 3811,
     "cases": [
-      {
-        "race": "소노다 2경주",
-        "date": "2026-11-27",
-        "smart_horses": [
-          7,
-          3,
-          8
-        ],
-        "placed": [
-          7
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 2.5,
-        "high_odds": false
-      },
       {
         "race": "도야마 1경주",
         "date": "2026-11-27",
@@ -6627,6 +6611,24 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 5.0,
+        "high_odds": false
+      },
+      {
+        "race": "사세보 1경주",
+        "date": "2026-11-29",
+        "smart_horses": [
+          3,
+          4,
+          5,
+          7
+        ],
+        "placed": [
+          3,
+          4
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
