@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "코치 8경주",
-      "horse_no": 4,
-      "recent_avg": 5.8,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-11-22"
-    },
-    {
       "race": "사가 8경주",
       "horse_no": 2,
       "recent_avg": 7.8,
@@ -4661,16 +4653,26 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-11-29"
+    },
+    {
+      "race": "오비히로 7경주",
+      "horse_no": 6,
+      "recent_avg": 5.2,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-29"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19734,
+      "count": 19739,
       "hit": 2800
     },
     "전체부진마": {
-      "count": 31232,
-      "hit": 7981
+      "count": 31238,
+      "hit": 7982
     },
     "대규모급락": {
       "count": 2,
@@ -4680,8 +4682,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11498,
-      "hit": 5181
+      "count": 11499,
+      "hit": 5182
     },
     "급락동반": {
       "count": 997,
@@ -5058,26 +5060,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5194,
-    "hit": 3842,
+    "count": 5195,
+    "hit": 3843,
     "cases": [
-      {
-        "race": "사세보 3경주",
-        "date": "2026-11-28",
-        "smart_horses": [
-          6,
-          5,
-          3
-        ],
-        "placed": [
-          5,
-          3
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "사세보 6경주",
         "date": "2026-11-28",
@@ -6624,6 +6609,22 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "오비히로 7경주",
+        "date": "2026-11-29",
+        "smart_horses": [
+          2,
+          4,
+          7
+        ],
+        "placed": [
+          2
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 10.1,
         "high_odds": false
       }
     ],
