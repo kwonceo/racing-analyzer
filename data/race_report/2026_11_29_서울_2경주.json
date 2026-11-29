@@ -1,0 +1,1970 @@
+{
+ "race": "서울 2경주",
+ "raceKey": "서울 2경주",
+ "date": "2026-11-29",
+ "result": {
+  "1st": 3,
+  "2nd": 5,
+  "3rd": 6,
+  "4th": null
+ },
+ "hit": false,
+ "hit_type": null,
+ "odds": "미상",
+ "win_odds": 0,
+ "why_recommended": {
+  "signal_3": {
+   "horse": 3,
+   "placed": true,
+   "recommended": false,
+   "place_rank": 1,
+   "excess_drop": -3.2,
+   "avg_drop": -69.7,
+   "grade": "🔴",
+   "rep_combo": [
+    3,
+    5
+   ],
+   "drop_timeline": [
+    {
+     "time": "10:42:47",
+     "minutes_before": 17,
+     "odds": 4.4,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:42:58",
+     "minutes_before": 17,
+     "odds": 4.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:49:48",
+     "minutes_before": 10,
+     "odds": 20.0,
+     "change": null,
+     "excluded": true,
+     "exclReason": "조합수 급감(직전 55→21) - 제외됨"
+    },
+    {
+     "time": "10:49:58",
+     "minutes_before": 10,
+     "odds": 20.0,
+     "change": 354.5,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:05",
+     "minutes_before": 10,
+     "odds": 20.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:26",
+     "minutes_before": 9,
+     "odds": 20.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:42",
+     "minutes_before": 9,
+     "odds": 20.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:44",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 122.5,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:47",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:50:57",
+     "minutes_before": 9,
+     "odds": 20.0,
+     "change": null,
+     "excluded": true,
+     "exclReason": "조합수 급감(직전 45→21) - 제외됨"
+    },
+    {
+     "time": "10:51:03",
+     "minutes_before": 9,
+     "odds": 20.0,
+     "change": -55.1,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:51:42",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 122.5,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:51:46",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:52:44",
+     "minutes_before": 8,
+     "odds": 19.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "조합수 급감(직전 45→21) - 제외됨"
+    },
+    {
+     "time": "10:52:48",
+     "minutes_before": 7,
+     "odds": 19.5,
+     "change": -56.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:53:07",
+     "minutes_before": 7,
+     "odds": 19.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:53:42",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 128.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:53:44",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:53:45",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:53:56",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:01",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:24",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:33",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:43",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:46",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:54:57",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:58",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:00",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:18",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:47",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:55:52",
+     "minutes_before": 4,
+     "odds": 19.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "조합수 급감(직전 45→21) - 제외됨"
+    },
+    {
+     "time": "10:55:53",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:58",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:03",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:06",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:56:12",
+     "minutes_before": 4,
+     "odds": 19.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "조합수 급감(직전 45→21) - 제외됨"
+    },
+    {
+     "time": "10:56:22",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:30",
+     "minutes_before": 3,
+     "odds": 19.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "조합수 급감(직전 36→21) - 제외됨"
+    },
+    {
+     "time": "10:56:44",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:47",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:57:01",
+     "minutes_before": 3,
+     "odds": 19.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "조합수 급감(직전 45→21) - 제외됨"
+    },
+    {
+     "time": "10:57:11",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:57:14",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:57:23",
+     "minutes_before": 3,
+     "odds": 19.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "조합수 급감(직전 45→21) - 제외됨"
+    },
+    {
+     "time": "10:58:00",
+     "minutes_before": 2,
+     "odds": 19.9,
+     "change": -55.3,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:58:08",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:58:10",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:58:11",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": 939.7,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:58:12",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:59:00",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": -78.5,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:59:02",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:59:25",
+     "minutes_before": 1,
+     "odds": 21.1,
+     "change": null,
+     "excluded": true,
+     "exclReason": "조합수 급감(직전 45→21) - 제외됨"
+    },
+    {
+     "time": "11:00:01",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:03",
+     "minutes_before": null,
+     "odds": 44.5,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "11:00:51",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:56",
+     "minutes_before": null,
+     "odds": 206.9,
+     "change": 364.9,
+     "excluded": false,
+     "exclReason": null
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": 15.0,
+   "confidence": 100.0,
+   "reason": "초과급락"
+  },
+  "signal_5": {
+   "horse": 5,
+   "placed": true,
+   "recommended": false,
+   "place_rank": 2,
+   "excess_drop": -12.9,
+   "avg_drop": -79.4,
+   "grade": "🔴",
+   "rep_combo": [
+    5,
+    8
+   ],
+   "drop_timeline": [
+    {
+     "time": "10:42:47",
+     "minutes_before": 17,
+     "odds": 100.0,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:42:58",
+     "minutes_before": 17,
+     "odds": 100.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:44",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": -91.1,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:47",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:51:42",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:51:46",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:53:42",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:53:44",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:53:45",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:53:56",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:01",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:24",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:33",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:43",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:46",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:54:57",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:58",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:00",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:18",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:47",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:55:53",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:58",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:03",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:06",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:56:22",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:44",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:47",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:57:11",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:57:14",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:58:08",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:58:10",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:58:11",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": 488.8,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:58:12",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:59:00",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": -83.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:59:02",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:01",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:03",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "11:00:51",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:56",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": 488.8,
+     "excluded": false,
+     "exclReason": null
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": 10.0,
+   "confidence": 100.0,
+   "reason": "초과급락"
+  },
+  "signal_6": {
+   "horse": 6,
+   "placed": true,
+   "recommended": true,
+   "place_rank": 3,
+   "excess_drop": -7.2,
+   "avg_drop": -73.7,
+   "grade": "🔴",
+   "rep_combo": [
+    6,
+    8
+   ],
+   "drop_timeline": [
+    {
+     "time": "10:42:47",
+     "minutes_before": 17,
+     "odds": 100.0,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:42:58",
+     "minutes_before": 17,
+     "odds": 100.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:44",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": -90.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:47",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:51:42",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:51:46",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:53:42",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:53:44",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:53:45",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:53:56",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:01",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:24",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:33",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:43",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:46",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:54:57",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:58",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:00",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:18",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:47",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:55:53",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:58",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:03",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:06",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:56:22",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:44",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:47",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:57:11",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:57:14",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:58:08",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:58:10",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:58:11",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": 358.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:58:12",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:59:00",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": -78.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:59:02",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:01",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:03",
+     "minutes_before": null,
+     "odds": 9.8,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "11:00:51",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:56",
+     "minutes_before": null,
+     "odds": 44.9,
+     "change": 358.2,
+     "excluded": false,
+     "exclReason": null
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": 21.2,
+   "confidence": 100.0,
+   "reason": "초과급락"
+  },
+  "signal_8": {
+   "horse": 8,
+   "placed": false,
+   "recommended": true,
+   "place_rank": null,
+   "excess_drop": -7.5,
+   "avg_drop": -74.0,
+   "grade": "🔴",
+   "rep_combo": [
+    5,
+    8
+   ],
+   "drop_timeline": [
+    {
+     "time": "10:42:47",
+     "minutes_before": 17,
+     "odds": 100.0,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:42:58",
+     "minutes_before": 17,
+     "odds": 100.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:44",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": -91.1,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:47",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:51:42",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:51:46",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:53:42",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:53:44",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:53:45",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:53:56",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:01",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:24",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:33",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:43",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:46",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:54:57",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:58",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:00",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:18",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:47",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:55:53",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:58",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:03",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:06",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:56:22",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:44",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:47",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:57:11",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:57:14",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:58:08",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:58:10",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:58:11",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": 488.8,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:58:12",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:59:00",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": -83.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:59:02",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:01",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:03",
+     "minutes_before": null,
+     "odds": 8.9,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "11:00:51",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:56",
+     "minutes_before": null,
+     "odds": 52.4,
+     "change": 488.8,
+     "excluded": false,
+     "exclReason": null
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": 90.0,
+   "confidence": 100.0,
+   "reason": "초과급락"
+  },
+  "signal_1": {
+   "horse": 1,
+   "placed": false,
+   "recommended": true,
+   "place_rank": null,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": [
+    1,
+    8
+   ],
+   "drop_timeline": [
+    {
+     "time": "10:42:47",
+     "minutes_before": 17,
+     "odds": 100.0,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:42:58",
+     "minutes_before": 17,
+     "odds": 100.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:44",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": -93.6,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:50:47",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:51:40",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:51:42",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:51:46",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:53:42",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:53:44",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:53:45",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:53:56",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:01",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:24",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:33",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:54:43",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:46",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:54:57",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:54:58",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:00",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:18",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:55:47",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:55:53",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:55:58",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:03",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:56:06",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:56:22",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:44",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:56:47",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:57:11",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:57:14",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:58:08",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 21조합 중 11개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:58:10",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "10:58:11",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": 6187.5,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:58:12",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "10:59:00",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": -98.4,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "10:59:02",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:01",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:03",
+     "minutes_before": null,
+     "odds": 6.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "값 통째로 튐(공통 28조합 중 22개가 3배+) - 제외됨"
+    },
+    {
+     "time": "11:00:51",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": null,
+     "excluded": true,
+     "exclReason": "다음 경주 혼입 - 제외됨"
+    },
+    {
+     "time": "11:00:56",
+     "minutes_before": null,
+     "odds": 402.4,
+     "change": 6187.5,
+     "excluded": false,
+     "exclReason": null
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": 61.2,
+   "confidence": 100.0,
+   "reason": "전적상위"
+  }
+ },
+ "recommended_horses": [
+  8,
+  1,
+  6
+ ],
+ "recommendation_process": [
+  "1. 전적 분석: 3번 15.0점",
+  "2. 배당 수집 시작 10:42:47",
+  "3. 초과급락 감지: 5번 초과급락 -12.9%p (전체평균 -66.5%)",
+  "5. 종합 신뢰도 100.0점(상) 판정",
+  "6. BMED 전략: 고배당도전형 적용",
+  "7. 최종 추천: 복승 메인 1+8"
+ ],
+ "confidence_breakdown": {
+  "horse": 3,
+  "excess_drop_score": 40,
+  "exacta_reversal_score": 0,
+  "quinella_mismatch_score": 0,
+  "record_score": 15.0,
+  "total": 100.0,
+  "grade": "상"
+ },
+ "win_tags": [
+  "초과급락_적중"
+ ],
+ "combo_tags": false,
+ "hit_basis": {
+  "formScore": 15.0,
+  "dropAmt": -83.0,
+  "dropScore": 100.0,
+  "inverse": false,
+  "inverseHorses": [
+   5,
+   8,
+   3
+  ],
+  "inverseHit": [
+   5,
+   3
+  ],
+  "confidence": 100.0,
+  "reason": "전적유력마 3번 적중 · 5+8 복승 급락(-83.0%) → 5번 입상 적중"
+ },
+ "signal_change_history": {
+  "changes": [],
+  "confirmed": [],
+  "candidates": [
+   1
+  ],
+  "events": {
+   "1": {
+    "first": {
+     "time": "10:50:44",
+     "minutes_before": null
+    },
+    "count": 2,
+    "last": {
+     "time": "10:53:42",
+     "minutes_before": null
+    },
+    "vanished": {
+     "time": "10:51:03",
+     "minutes_before": 9
+    }
+   }
+  },
+  "finalSignal": 1,
+  "finalConfirmed": false,
+  "excluded": {
+   "after_close": 0,
+   "next_race": 14
+  },
+  "validCount": 24
+ },
+ "pnl": -1000,
+ "stake": 1000,
+ "generated_at": "2026-11-29 11:16:25"
+}
