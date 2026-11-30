@@ -1,42 +1,6 @@
 {
   "patterns": [
     {
-      "race": "미즈사와 3경주",
-      "horse_no": 6,
-      "recent_avg": 7.6,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-24"
-    },
-    {
-      "race": "미즈사와 3경주",
-      "horse_no": 7,
-      "recent_avg": 4.4,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-24"
-    },
-    {
-      "race": "미즈사와 4경주",
-      "horse_no": 3,
-      "recent_avg": 4.4,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-11-24"
-    },
-    {
-      "race": "미즈사와 4경주",
-      "horse_no": 1,
-      "recent_avg": 4.8,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-11-24"
-    },
-    {
       "race": "미즈사와 5경주",
       "horse_no": 2,
       "recent_avg": 7.4,
@@ -4663,16 +4627,50 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-11-30"
+    },
+    {
+      "race": "오이 8경주",
+      "horse_no": 2,
+      "recent_avg": 5.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-11-30"
+    },
+    {
+      "race": "미즈사와 12경주",
+      "horse_no": 6,
+      "recent_avg": 5.4,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "race": "미즈사와 12경주",
+      "horse_no": 8,
+      "recent_avg": 4.4,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-11-30"
+    },
+    {
+      "race": "미즈사와 12경주",
+      "horse_no": 7,
+      "recent_avg": 4.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-11-30"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19999,
-      "hit": 2837
+      "count": 20016,
+      "hit": 2840
     },
     "전체부진마": {
-      "count": 31635,
-      "hit": 8079
+      "count": 31654,
+      "hit": 8083
     },
     "대규모급락": {
       "count": 2,
@@ -4682,8 +4680,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11636,
-      "hit": 5242
+      "count": 11638,
+      "hit": 5243
     },
     "급락동반": {
       "count": 999,
@@ -5060,25 +5058,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5232,
-    "hit": 3872,
+    "count": 5233,
+    "hit": 3873,
     "cases": [
-      {
-        "race": "코쿠라경륜 8경주",
-        "date": "2026-11-28",
-        "smart_horses": [
-          6,
-          7,
-          3
-        ],
-        "placed": [
-          3
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "코쿠라경륜 9경주",
         "date": "2026-11-28",
@@ -6599,6 +6581,22 @@
           7,
           3,
           6
+        ],
+        "placed": [
+          7
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "미즈사와 12경주",
+        "date": "2026-11-30",
+        "smart_horses": [
+          1,
+          11,
+          7
         ],
         "placed": [
           7
