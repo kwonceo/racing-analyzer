@@ -1,32 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오비히로 3경주",
-      "horse_no": 10,
-      "recent_avg": 5.8,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-11-23"
-    },
-    {
-      "race": "오비히로 3경주",
-      "horse_no": 3,
-      "recent_avg": 5.2,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-11-23"
-    },
-    {
-      "race": "미즈사와 7경주",
-      "horse_no": 12,
-      "recent_avg": 4.8,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-23"
-    },
-    {
       "race": "미즈사와 7경주",
       "horse_no": 2,
       "recent_avg": 5.8,
@@ -4657,16 +4631,44 @@
         "복승이상감지"
       ],
       "date": "2026-11-30"
+    },
+    {
+      "race": "미즈사와 2경주",
+      "horse_no": 10,
+      "recent_avg": 4.2,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-11-30"
+    },
+    {
+      "race": "미즈사와 2경주",
+      "horse_no": 6,
+      "recent_avg": 7.8,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "race": "미즈사와 2경주",
+      "horse_no": 2,
+      "recent_avg": 7.6,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-30"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19834,
-      "hit": 2814
+      "count": 19840,
+      "hit": 2815
     },
     "전체부진마": {
-      "count": 31376,
-      "hit": 8016
+      "count": 31386,
+      "hit": 8019
     },
     "대규모급락": {
       "count": 2,
@@ -4676,8 +4678,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11542,
-      "hit": 5202
+      "count": 11546,
+      "hit": 5204
     },
     "급락동반": {
       "count": 999,
@@ -5054,26 +5056,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5212,
-    "hit": 3857,
+    "count": 5213,
+    "hit": 3858,
     "cases": [
-      {
-        "race": "도야마 11경주",
-        "date": "2026-11-28",
-        "smart_horses": [
-          2,
-          1,
-          7
-        ],
-        "placed": [
-          2,
-          7
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 5.5,
-        "high_odds": false
-      },
       {
         "race": "마쓰사카 1경주",
         "date": "2026-11-28",
@@ -6610,6 +6595,23 @@
         "hit": false,
         "trifecta_odds": null,
         "quinella_odds": 1.9,
+        "high_odds": false
+      },
+      {
+        "race": "미즈사와 2경주",
+        "date": "2026-11-30",
+        "smart_horses": [
+          8,
+          2,
+          5,
+          1
+        ],
+        "placed": [
+          2
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 6.3,
         "high_odds": false
       }
     ],
