@@ -1,42 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오비히로 11경주",
-      "horse_no": 6,
-      "recent_avg": 7.4,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-23"
-    },
-    {
-      "race": "오비히로 11경주",
-      "horse_no": 8,
-      "recent_avg": 8.6,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-11-23"
-    },
-    {
-      "race": "오비히로 12경주",
-      "horse_no": 4,
-      "recent_avg": 4.0,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-23"
-    },
-    {
-      "race": "오비히로 12경주",
-      "horse_no": 2,
-      "recent_avg": 4.8,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-11-23"
-    },
-    {
       "race": "사가 10경주",
       "horse_no": 2,
       "recent_avg": 4.6,
@@ -4665,16 +4629,56 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-11-30"
+    },
+    {
+      "race": "카나자와 8경주",
+      "horse_no": 7,
+      "recent_avg": 4.2,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "race": "카나자와 8경주",
+      "horse_no": 5,
+      "recent_avg": 5.2,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "race": "오비히로 6경주",
+      "horse_no": 2,
+      "recent_avg": 6.0,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "race": "오비히로 6경주",
+      "horse_no": 3,
+      "recent_avg": 6.0,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-11-30"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19942,
+      "count": 19951,
       "hit": 2830
     },
     "전체부진마": {
-      "count": 31555,
-      "hit": 8060
+      "count": 31568,
+      "hit": 8064
     },
     "대규모급락": {
       "count": 2,
@@ -4684,8 +4688,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11613,
-      "hit": 5230
+      "count": 11617,
+      "hit": 5234
     },
     "급락동반": {
       "count": 999,
