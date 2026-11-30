@@ -1,0 +1,170 @@
+{
+ "date": "2026-11-30",
+ "results_summary": {
+  "total_races": 92,
+  "hits": 71,
+  "hit_rate": 77.2,
+  "profit": {
+   "net": 117200,
+   "settled": 102
+  }
+ },
+ "ai_training_data": {
+  "races_collected": 14727,
+  "quality_score": 69,
+  "ai_ready_races": 44,
+  "patterns_tagged": []
+ },
+ "bigdata": {
+  "by_track": {
+   "나라": {
+    "n": 12,
+    "hits": 8,
+    "hit_rate": 66.7
+   },
+   "오이": {
+    "n": 12,
+    "hits": 10,
+    "hit_rate": 83.3
+   },
+   "다마노": {
+    "n": 11,
+    "hits": 9,
+    "hit_rate": 81.8
+   },
+   "미즈사와": {
+    "n": 11,
+    "hits": 8,
+    "hit_rate": 72.7
+   },
+   "오비히로": {
+    "n": 11,
+    "hits": 7,
+    "hit_rate": 63.6
+   },
+   "코쿠라경륜": {
+    "n": 11,
+    "hits": 9,
+    "hit_rate": 81.8
+   },
+   "카나자와": {
+    "n": 10,
+    "hits": 8,
+    "hit_rate": 80.0
+   },
+   "도요하시": {
+    "n": 7,
+    "hits": 7,
+    "hit_rate": 100.0
+   },
+   "기후": {
+    "n": 3,
+    "hits": 2,
+    "hit_rate": 66.7
+   },
+   "구마모토": {
+    "n": 2,
+    "hits": 1,
+    "hit_rate": 50.0
+   },
+   "히로시마": {
+    "n": 2,
+    "hits": 2,
+    "hit_rate": 100.0
+   }
+  },
+  "by_field_size": {
+   "소두수(≤8)": {
+    "n": 51,
+    "hits": 41,
+    "hit_rate": 80.4
+   },
+   "중두수(9~12)": {
+    "n": 30,
+    "hits": 25,
+    "hit_rate": 83.3
+   },
+   "다두수(13+)": {
+    "n": 6,
+    "hits": 5,
+    "hit_rate": 83.3
+   },
+   "미상": {
+    "n": 5,
+    "hits": 0,
+    "hit_rate": 0.0
+   }
+  },
+  "by_time_zone": {
+   "저녁": {
+    "n": 47,
+    "hits": 35,
+    "hit_rate": 74.5
+   },
+   "오후": {
+    "n": 36,
+    "hits": 27,
+    "hit_rate": 75.0
+   },
+   "오전": {
+    "n": 9,
+    "hits": 9,
+    "hit_rate": 100.0
+   }
+  },
+  "by_grade": {
+   "미수집": {
+    "n": 92,
+    "hits": 71,
+    "hit_rate": 77.2
+   }
+  },
+  "by_condition": {
+   "미수집": {
+    "n": 92,
+    "hits": 71,
+    "hit_rate": 77.2
+   }
+  },
+  "by_weather": {
+   "미수집": {
+    "n": 92,
+    "hits": 71,
+    "hit_rate": 77.2
+   }
+  },
+  "note": "grade/condition/weather 는 현재 미수집(슬롯 준비됨) — 수집 배선 시 자동 집계."
+ },
+ "cumulative_pattern_reliability": {
+  "마감급락": {
+   "label": "급락 감지 적중",
+   "hit": 59,
+   "n": 75,
+   "rate": 78.7
+  },
+  "쌍승역전": {
+   "label": "쌍승 역전 적중",
+   "hit": 5,
+   "n": 18,
+   "rate": 27.8
+  },
+  "전적이중수렴": {
+   "label": "전적 유력마 적중(이중수렴 근사)",
+   "hit": 407,
+   "n": 708,
+   "rate": 57.5
+  },
+  "추천종합": {
+   "label": "추천 종합 적중",
+   "hit": 1030,
+   "n": 2042,
+   "rate": 50.4
+  }
+ },
+ "key_learnings": [],
+ "missed_opportunities": [],
+ "pattern_discoveries": [],
+ "system_improvements": [],
+ "tomorrow_focus": [],
+ "generated_at": "2026-11-30 22:04:23"
+}
