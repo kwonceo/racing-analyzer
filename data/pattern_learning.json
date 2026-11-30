@@ -4669,11 +4669,11 @@
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 19976,
+      "count": 19982,
       "hit": 2834
     },
     "전체부진마": {
-      "count": 31602,
+      "count": 31608,
       "hit": 8071
     },
     "대규모급락": {
@@ -5062,24 +5062,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5227,
-    "hit": 3867,
+    "count": 5228,
+    "hit": 3868,
     "cases": [
-      {
-        "race": "오비히로 8경주",
-        "date": "2026-11-28",
-        "smart_horses": [
-          7,
-          2
-        ],
-        "placed": [
-          7
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 10.6,
-        "high_odds": false
-      },
       {
         "race": "코쿠라경륜 6경주",
         "date": "2026-11-28",
@@ -6603,6 +6588,23 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "미즈사와 11경주",
+        "date": "2026-11-30",
+        "smart_horses": [
+          9,
+          10,
+          12,
+          5
+        ],
+        "placed": [
+          12
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 4.4,
         "high_odds": false
       }
     ],
