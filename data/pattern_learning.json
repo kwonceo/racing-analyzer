@@ -1,36 +1,6 @@
 {
   "patterns": [
     {
-      "race": "우라와 8경주",
-      "horse_no": 11,
-      "recent_avg": 5.4,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-24"
-    },
-    {
-      "race": "우라와 8경주",
-      "horse_no": 9,
-      "recent_avg": 4.4,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-24"
-    },
-    {
-      "race": "우라와 9경주",
-      "horse_no": 7,
-      "recent_avg": 4.2,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-24"
-    },
-    {
       "race": "미즈사와 9경주",
       "horse_no": 6,
       "recent_avg": 5.0,
@@ -4658,16 +4628,44 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-01"
+    },
+    {
+      "race": "미즈사와 3경주",
+      "horse_no": 12,
+      "recent_avg": 4.4,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-01"
+    },
+    {
+      "race": "미즈사와 3경주",
+      "horse_no": 4,
+      "recent_avg": 4.2,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-01"
+    },
+    {
+      "race": "미즈사와 3경주",
+      "horse_no": 5,
+      "recent_avg": 4.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-01"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 20091,
-      "hit": 2852
+      "count": 20099,
+      "hit": 2853
     },
     "전체부진마": {
-      "count": 31758,
-      "hit": 8109
+      "count": 31770,
+      "hit": 8112
     },
     "대규모급락": {
       "count": 2,
@@ -4677,8 +4675,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11667,
-      "hit": 5257
+      "count": 11671,
+      "hit": 5259
     },
     "급락동반": {
       "count": 999,
