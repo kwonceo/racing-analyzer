@@ -4636,11 +4636,11 @@
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 20432,
+      "count": 20440,
       "hit": 2896
     },
     "전체부진마": {
-      "count": 32230,
+      "count": 32239,
       "hit": 8221
     },
     "대규모급락": {
@@ -4651,7 +4651,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11798,
+      "count": 11799,
       "hit": 5325
     },
     "급락동반": {
@@ -5029,26 +5029,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5287,
-    "hit": 3907,
+    "count": 5288,
+    "hit": 3908,
     "cases": [
-      {
-        "race": "코쿠라경륜 2경주",
-        "date": "2026-11-29",
-        "smart_horses": [
-          7,
-          2,
-          3
-        ],
-        "placed": [
-          7,
-          3
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 21.1,
-        "high_odds": true
-      },
       {
         "race": "사가 6경주",
         "date": "2026-11-29",
@@ -6549,6 +6532,23 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "소노다 12경주",
+        "date": "2026-12-02",
+        "smart_horses": [
+          3,
+          2,
+          6
+        ],
+        "placed": [
+          3,
+          6
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 2.7,
         "high_odds": false
       }
     ],
