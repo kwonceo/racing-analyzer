@@ -1,39 +1,6 @@
 {
   "patterns": [
     {
-      "race": "우라와 5경주",
-      "horse_no": 1,
-      "recent_avg": 4.8,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-26"
-    },
-    {
-      "pattern": "대규모급락",
-      "raceKey": "도야마 8경주",
-      "total_combos_dropped": 11,
-      "drop_ratio": 0.524,
-      "result": "2+6",
-      "result_odds": "미상",
-      "result_quinella_odds": null,
-      "signal_result_combo": "-67.5%",
-      "recommended_hit": false,
-      "lesson": "전체급락 시 이변 가능성 높음",
-      "t": 1795673241.8315074
-    },
-    {
-      "race": "우라와 6경주",
-      "horse_no": 5,
-      "recent_avg": 4.4,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-26"
-    },
-    {
       "race": "우라와 6경주",
       "horse_no": 8,
       "recent_avg": 7.0,
@@ -4632,16 +4599,42 @@
         "복승이상감지"
       ],
       "date": "2026-12-02"
+    },
+    {
+      "race": "오이 10경주",
+      "horse_no": 6,
+      "recent_avg": 4.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-02"
+    },
+    {
+      "race": "오이 10경주",
+      "horse_no": 12,
+      "recent_avg": 5.2,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-02"
+    },
+    {
+      "race": "오이 10경주",
+      "horse_no": 2,
+      "recent_avg": 4.6,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-02"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 20462,
-      "hit": 2898
+      "count": 20473,
+      "hit": 2900
     },
     "전체부진마": {
-      "count": 32273,
-      "hit": 8228
+      "count": 32287,
+      "hit": 8231
     },
     "대규모급락": {
       "count": 2,
@@ -4651,8 +4644,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11811,
-      "hit": 5330
+      "count": 11814,
+      "hit": 5331
     },
     "급락동반": {
       "count": 999,
@@ -5029,23 +5022,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5290,
+    "count": 5291,
     "hit": 3909,
     "cases": [
-      {
-        "race": "카나자와 8경주",
-        "date": "2026-11-29",
-        "smart_horses": [
-          7,
-          1,
-          2
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": 3.4,
-        "high_odds": false
-      },
       {
         "race": "코치 6경주",
         "date": "2026-11-29",
@@ -6541,6 +6520,19 @@
         "smart_horses": [
           4,
           6
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "오이 10경주",
+        "date": "2026-12-02",
+        "smart_horses": [
+          11,
+          10
         ],
         "placed": [],
         "hit": false,
