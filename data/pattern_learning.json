@@ -1,26 +1,6 @@
 {
   "patterns": [
     {
-      "race": "소노다 3경주",
-      "horse_no": 10,
-      "recent_avg": 6.6,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-26"
-    },
-    {
-      "race": "소노다 3경주",
-      "horse_no": 2,
-      "recent_avg": 7.8,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-26"
-    },
-    {
       "race": "소노다 4경주",
       "horse_no": 9,
       "recent_avg": 4.4,
@@ -4628,16 +4608,36 @@
         "복승이상감지"
       ],
       "date": "2026-12-02"
+    },
+    {
+      "race": "소노다 11경주",
+      "horse_no": 11,
+      "recent_avg": 5.2,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-02"
+    },
+    {
+      "race": "소노다 11경주",
+      "horse_no": 10,
+      "recent_avg": 6.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-02"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 20397,
+      "count": 20404,
       "hit": 2894
     },
     "전체부진마": {
-      "count": 32182,
-      "hit": 8210
+      "count": 32191,
+      "hit": 8212
     },
     "대규모급락": {
       "count": 2,
@@ -4647,8 +4647,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11785,
-      "hit": 5316
+      "count": 11787,
+      "hit": 5318
     },
     "급락동반": {
       "count": 999,
@@ -5025,26 +5025,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5283,
-    "hit": 3904,
+    "count": 5284,
+    "hit": 3905,
     "cases": [
-      {
-        "race": "카나자와 5경주",
-        "date": "2026-11-29",
-        "smart_horses": [
-          6,
-          2,
-          7
-        ],
-        "placed": [
-          2,
-          7
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 1.6,
-        "high_odds": false
-      },
       {
         "race": "오비히로 5경주",
         "date": "2026-11-29",
@@ -6545,6 +6528,23 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 3.3,
+        "high_odds": false
+      },
+      {
+        "race": "소노다 11경주",
+        "date": "2026-12-02",
+        "smart_horses": [
+          5,
+          4,
+          6,
+          10
+        ],
+        "placed": [
+          10
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 4.5,
         "high_odds": false
       }
     ],
