@@ -1,17 +1,6 @@
 {
   "patterns": [
     {
-      "race": "소노다 12경주",
-      "horse_no": 12,
-      "recent_avg": 6.2,
-      "win_place": 1,
-      "conditions": [
-        "급락38%",
-        "복승이상감지"
-      ],
-      "date": "2026-11-26"
-    },
-    {
       "race": "우라와 10경주",
       "horse_no": 12,
       "recent_avg": 5.4,
@@ -4618,16 +4607,24 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-12-03"
+    },
+    {
+      "race": "카사마츠 5경주",
+      "horse_no": 3,
+      "recent_avg": 5.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-03"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 20542,
-      "hit": 2906
+      "count": 20549,
+      "hit": 2907
     },
     "전체부진마": {
-      "count": 32383,
-      "hit": 8252
+      "count": 32391,
+      "hit": 8253
     },
     "대규모급락": {
       "count": 2,
@@ -4637,7 +4634,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11841,
+      "count": 11842,
       "hit": 5346
     },
     "급락동반": {
@@ -5015,24 +5012,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5303,
+    "count": 5304,
     "hit": 3918,
     "cases": [
-      {
-        "race": "사가 11경주",
-        "date": "2026-11-29",
-        "smart_horses": [
-          9,
-          6,
-          12,
-          14
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "사가 10경주",
         "date": "2026-11-29",
@@ -6520,6 +6502,19 @@
         "smart_horses": [
           1,
           10
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "카사마츠 5경주",
+        "date": "2026-12-03",
+        "smart_horses": [
+          2,
+          9
         ],
         "placed": [],
         "hit": false,
