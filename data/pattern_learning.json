@@ -1,16 +1,6 @@
 {
   "patterns": [
     {
-      "race": "우라와 9경주",
-      "horse_no": 1,
-      "recent_avg": 7.0,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-26"
-    },
-    {
       "race": "나고야 5경주",
       "horse_no": 11,
       "recent_avg": 5.4,
@@ -4624,16 +4614,24 @@
         "복승이상감지"
       ],
       "date": "2026-12-03"
+    },
+    {
+      "race": "카사마츠 4경주",
+      "horse_no": 2,
+      "recent_avg": 7.0,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-03"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 20524,
-      "hit": 2903
+      "count": 20530,
+      "hit": 2904
     },
     "전체부진마": {
-      "count": 32359,
-      "hit": 8248
+      "count": 32366,
+      "hit": 8249
     },
     "대규모급락": {
       "count": 2,
@@ -4643,7 +4641,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11835,
+      "count": 11836,
       "hit": 5345
     },
     "급락동반": {
