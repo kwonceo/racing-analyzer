@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "코치 8경주",
-      "horse_no": 11,
-      "recent_avg": 7.6,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-11-28"
-    },
-    {
       "race": "사가 8경주",
       "horse_no": 7,
       "recent_avg": 4.6,
@@ -4606,16 +4598,26 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-04"
+    },
+    {
+      "race": "오이 9경주",
+      "horse_no": 8,
+      "recent_avg": 6.0,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-04"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 20922,
+      "count": 20929,
       "hit": 2953
     },
     "전체부진마": {
-      "count": 32904,
-      "hit": 8361
+      "count": 32913,
+      "hit": 8362
     },
     "대규모급락": {
       "count": 2,
@@ -4625,8 +4627,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 11982,
-      "hit": 5408
+      "count": 11984,
+      "hit": 5409
     },
     "급락동반": {
       "count": 999,
