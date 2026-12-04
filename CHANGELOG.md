@@ -10,6 +10,7 @@
 ## v2.4.0 (2026-07-20) — 그리드 파서·타임락 성적표·정직한 회수율 · **현재 최신**
 
 ### 추가된 기능
+- **유튜브 실시간 방송 화면** `tools/youtube/live_board.py`(127.0.0.1:8014 · OBS 브라우저 소스 1920×1080) — 경륜·지방경마 다음 경주 2분할 · 말별 복승 지지율 흐름 · 복승 인기 순위(5분 전 대비) · 카운트다운 · 💰 마감 2분 띠 · 결과 띠 · 분석기 맛보기(축·복승 1순위). 🔒 공식 공개 배당만(사설판 출처 차단·계수) · 금칙어 검사 · 일정은 data/today_schedule.json 파일 읽기(본 서버 요청·변경 없음) (2026-12-04)
 - [2026-11-23] 유튜브 콘텐츠 도구(읽기 전용 · `tools/youtube/`): `money_flow.py` 「돈은 알고 있었다」 세로 카드(정답 조합·두 말 배당 흐름·확정 배당·돈 몰린 시각 · `--pick-day` 후보 자동 선택) · `weekly_board.py` 「사람 vs AI vs 분석기」 주간 성적표(발주 전 픽만) · Chrome 헤드리스로 PNG · 출력 `youtube_out/`(gitignore)
 - [2026-11-22] 마감 급락 알림 「💰 N번에 돈이 몰렸습니다」를 첫 줄로 + 실적 줄(3착내 55% · 같은 인기 39% · `late_drop.MONEY_HEADLINE`) · 카톡 「🎯 적중 유력 경주」 줄(경륜 · 복승 최저 2배 미만 · 명단 적중 71% · `HIT_LIKELY_TAG_ENABLED` · 계수기 `hit_likely_tag`) · 경마 betGrade 이름을 배당형으로(🔥강력추천→🎯 고배당형 · ✅추천→📊 중배당형 · 근거를 8/27~11/22 실측 수치로) — 조합·판정 무변경
 - [2026-10-11] 확장 2.1.182 — 배당판 탭 2개+ 일 때 끝난 경주를 띄운 탭만 새로고침(`FINISHED_TAB_RELOAD` · 다음 경주 자동 전환 복구) · 백업 복구(`_run_data_git_backup` git 이 모르는 경로 제외 · SYSTEM push 대화형 로그인 끔 · `scripts/push_data_backup_loop.bat` 사용자 세션 30분 push → data-backup 브랜치) · `scripts/pull_after_races.ps1`
