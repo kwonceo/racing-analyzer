@@ -164,8 +164,9 @@ def _money(rk):
             cnt[h] = cnt.get(h, 0) + 1
     if not cnt:
         return None
+    # 카톡 문구(tools/late_drop.lines)와 같은 기준 — 급락 조합 2개 이상 · 한 말이 2번 이상일 때만 「N번」
     top = max(cnt.items(), key=lambda x: x[1])
-    horse = top[0] if top[1] >= 2 or len(cnt) <= 2 else None
+    horse = top[0] if (len(hit.get("picks") or []) >= 2 and top[1] >= 2) else None
     return {"horse": horse, "combos": [pk.get("combo") for pk in hit.get("picks") or []][:3],
             "at": time.strftime("%H:%M:%S", time.localtime(hit.get("t") or 0))}
 
@@ -306,6 +307,7 @@ function panel(el,v,kind){
   let band="";
   if(v.result){const o=v.result.order.filter(x=>x!=null).join(" - ");band=`<div class="band res">결과 ${esc(o)}`+(v.result.quinella?` · 복승 ${esc(v.result.quinella)}배`:"")+`</div>`}
   else if(v.money&&v.money.horse){band=`<div class="band money">💰 ${esc(v.money.horse)}번에 돈이 몰렸습니다</div>`}
+  else if(v.money&&(v.money.combos||[]).length){band=`<div class="band money">💰 마감 직전 복승 ${esc(v.money.combos.map(c=>(c||[]).join("-")).join(" · "))}에 돈이 몰렸습니다</div>`}
   el.innerHTML=`<div class="ph"><div style="display:flex;align-items:center"><span class="sp ${kind}">${name}</span><span class="rn">${esc(v.venue)} ${esc(v.no||"")}R</span></div><div class="cd" data-post="${esc(v.post)}"></div></div>
   <div class="body"><div><div class="lbl">말별 복승 지지율 (발주 10분 전 →)</div>${chart(v)}</div><div><div class="lbl">복승 인기 순위 · 5분 전 대비</div><table>${rows}</table></div></div>
   <div class="foot">${foot}</div>${band}`;
