@@ -1,9 +1,10 @@
 @echo off
 setlocal
 REM ============================================================
-REM  보조 프로세스 4개를 띄운다 (8011 서버와 별개 · 없을 때만).
+REM  보조 프로세스를 띄운다 (8011 서버와 별개 · 없을 때만).
 REM   . 8012 tools\forecast_ui.py        전적표 분석 화면
 REM   . 8013 tools\review_ui.py          대표 복기 화면(3층)
+REM   . 8014 tools\youtube\live_board.py 유튜브 방송 화면(OBS 브라우저 소스) - 2026-12-05 추가
 REM   .      tools\form_forecast.py --daemon   경마 자동 예측 - 2026-11-08 자동시작 제외(대표 「원할 때만」 · opus 하루 약 10달러)
 REM   .      tools\keirin_forecast.py --daemon 경륜 자동 예측 - 2026-11-08 자동시작 제외(필요하면 8012 화면에서 누를 때만)
 REM  2026-09-25 신설 - 재부팅·다운 뒤 넷 다 꺼진 채 남아 있던 것(9/09 이후 예측 12건뿐).
@@ -21,7 +22,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$procs = Get-CimInstance Win32_Process -Filter \"name='python.exe'\" | ForEach-Object { $_.CommandLine };" ^
   "$jobs = @(" ^
   "  @{tag='8012'; args='-u tools/forecast_ui.py';           key='forecast_ui.py';   out='forecast_ui'}," ^
-  "  @{tag='8013'; args='-u tools/review_ui.py';             key='review_ui.py';     out='review_ui'}" ^
+  "  @{tag='8013'; args='-u tools/review_ui.py';             key='review_ui.py';     out='review_ui'}," ^
+  "  @{tag='8014'; args='-u tools/youtube/live_board.py';    key='live_board.py';    out='live_board'}" ^
   ");" ^
   "foreach ($j in $jobs) {" ^
   "  $running = $procs | Where-Object { $_ -and $_ -match [regex]::Escape($j.key) };" ^
