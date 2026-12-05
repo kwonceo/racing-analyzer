@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "미즈사와 5경주",
-      "horse_no": 6,
-      "recent_avg": 6.0,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-11-29"
-    },
-    {
       "race": "카나자와 2경주",
       "horse_no": 5,
       "recent_avg": 5.8,
@@ -4597,16 +4589,24 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-12-05"
+    },
+    {
+      "race": "사가 7경주",
+      "horse_no": 3,
+      "recent_avg": 4.6,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-05"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21068,
-      "hit": 2971
+      "count": 21074,
+      "hit": 2972
     },
     "전체부진마": {
-      "count": 33104,
-      "hit": 8405
+      "count": 33112,
+      "hit": 8406
     },
     "대규모급락": {
       "count": 2,
@@ -4616,7 +4616,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12036,
+      "count": 12038,
       "hit": 5434
     },
     "급락동반": {
@@ -4994,24 +4994,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5391,
+    "count": 5392,
     "hit": 3978,
     "cases": [
-      {
-        "race": "기후 1경주",
-        "date": "2026-12-02",
-        "smart_horses": [
-          2,
-          6
-        ],
-        "placed": [
-          2
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 1.4,
-        "high_odds": false
-      },
       {
         "race": "기후 2경주",
         "date": "2026-12-02",
@@ -6504,6 +6489,21 @@
           5
         ],
         "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "사가 7경주",
+        "date": "2026-12-05",
+        "smart_horses": [
+          10,
+          2,
+          4,
+          11
+        ],
+        "placed": [],
+        "hit": false,
         "trifecta_odds": null,
         "quinella_odds": null,
         "high_odds": false
