@@ -1,23 +1,24 @@
 # -*- coding: utf-8 -*-
 """
-유튜브 실시간 방송 화면 (2026-12-04 대표 승인 · 1단계)
+유튜브 실시간 방송 화면 (2026-12-04 대표 승인 · 1단계 · 2026-12-05 배당판 형식으로 개편)
 
   경륜 · 지방경마 두 경주를 한 화면(1920×1080)에 나란히 띄운다. OBS 「브라우저 소스」로 잡는다.
   실행  python -u tools/youtube/live_board.py        → http://127.0.0.1:8014/   (127.0.0.1 전용)
-        LIVE_BOARD_PORT 로 포트 변경 · ?c=<경륜 경주키>&h=<경마 경주키> 로 수동 고정
+        LIVE_BOARD_PORT 로 포트 변경 · ?c=<경륜 경주키>&h=<경마 경주키> 로 수동 고정 · &date=YYYY_MM_DD 로 지난 날짜
+        LIVE_BOARD_CHANNEL 에 채널 이름을 넣으면 위쪽에 표시(비우면 숨김)
+
+  화면 (설계 시안 https://claude.ai/artifact/CbYRWARtQQh1zkLknS7EEU · 대표 「좋아 변경해」)
+   장면 0 대기    두 판 모두 발주 10분 넘게 남음 → 다음 경주 카운트다운 · 오늘 일정 · 보는 법
+   장면 1 평소    번호×번호 복승 격자표 + 단승 열(경륜은 차량별 지지율) · 분석기 맛보기
+   장면 2 돈 몰림  마감 급락 알림(logs/late_drop)이 있으면 주황 띠 · 그 번호 줄 강조
+   장면 3 결과    발주 후 5분 · 정답 칸 노랑 · 맛보기 적중/빗나감 그대로
+   배당판과 같은 것은 「보는 방식」뿐 — 로고·색·글꼴·이름은 우리 것 · 사설 배당판 화면은 쓰지 않는다
 
   🔒 원칙 (docs/youtube_plan.html)
    ① 배당은 공식 공개 출처만(SRC_ALLOW). 사설 배당판(private 등)은 읽지 않는다 → 계수 blocked_src
    ② 화면으로 나가는 모든 글자를 금칙어 검사(BANNED) → 걸리면 그 칸을 비운다 → 계수 banned_hit
-   ③ 회원 카톡·발송 기록 파일은 열지 않는다. 분석기 픽은 대시보드의 축·복승 메인만(맛보기)
+   ③ 회원 카톡·발송 기록 파일은 열지 않는다. 분석기 픽은 축·복승 1순위만(맛보기)
    ④ 본 서버(8011)·추천 경로 무변경 — 저장 파일 읽기만(서버에 요청하지 않는다)
-
-  데이터
-   일정     data/today_schedule.json (서버가 저장 · 파일 읽기만)
-   픽       data/analysis_log/<날짜>_<경주>.json corePicks 의 축(keyHorses[0])·복승 1순위(맛보기)
-   배당     data/odds_history/<날짜>_<경주>.json 의 snapshots (src 허용 목록만)
-   💰       logs/late_drop/<YYYYMMDD>.jsonl (마감 2분 급락 알림 · ok=true)
-   결과     odds_history.result (1st/2nd/3rd · payouts.quinella)
 """
 import os, sys, io, json, time, re
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -26,14 +27,17 @@ from urllib.parse import urlparse, parse_qs
 BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ODDS_DIR = os.path.join(BASE, "data", "odds_history")
 LATE_DIR = os.path.join(BASE, "logs", "late_drop")
+SCHED_FILE = os.path.join(BASE, "data", "today_schedule.json")
+ALOG_DIR = os.path.join(BASE, "data", "analysis_log")
 PORT = int(os.environ.get("LIVE_BOARD_PORT", "8014"))
+CHANNEL = os.environ.get("LIVE_BOARD_CHANNEL", "").strip()
 SHOW_PICKS = True            # 대표 「최초에는 픽을 맛보기로 띄운다」 · 끄려면 False
 HOLD_AFTER_POST = 300        # 발주 뒤 결과까지 이 시간(초) 동안 그 경주를 유지
+ACTIVE_BEFORE = 600          # 발주 이 시간(초) 전부터 배당표를 켠다(그 전은 대기 장면)
 
 SRC_ALLOW = {"oddspark", "netkeiba", "keirinjp", "keirin.jp", "keiba.go.jp", "keiba"}
 BANNED = ["사세요", "사라", "확실", "보장", "무조건", "필승", "대박", "private", "asyukk",
           "place_type", "http", "www.", ".com", ".kr", "사설"]
-_JRA = ("도쿄", "나카야마", "교토", "한신", "추쿄", "니가타", "후쿠시마", "삿포로")
 STAT = {"blocked_src": 0, "banned_hit": 0, "sched_fail": 0}
 
 
@@ -62,54 +66,42 @@ def _scrub(o):
     return o
 
 
-SCHED_FILE = os.path.join(BASE, "data", "today_schedule.json")
-ALOG_DIR = os.path.join(BASE, "data", "analysis_log")
+def _venue_name(v):
+    return re.sub(r"경륜$", "", str(v or ""))
 
 
-def _cards():
+def _schedule():
     """오늘 일정 = 서버가 저장한 data/today_schedule.json(파일 읽기 · 서버 부하 0).
-    ⚠ /api/multi/dashboard 는 응답 18~60초+ 라 쓰지 않는다(2026-12-04 실측 · 연결 끊김 1회)."""
+    ⚠ /api/multi/dashboard 는 응답 18~60초+ 라 쓰지 않는다(2026-12-04 실측)."""
     try:
         with io.open(SCHED_FILE, encoding="utf-8") as f:
             d = json.load(f)
     except Exception:
         STAT["sched_fail"] = STAT.get("sched_fail", 0) + 1
-        return []
+        return [], []
     if str(d.get("ymd")) != time.strftime("%Y%m%d"):
-        return []
-    out = []
+        return [], []
+    cards, venues = [], []
     for tr in d.get("tracks") or []:
         sp = tr.get("sport")
         kind = "c" if sp == "cycle" else ("h" if sp == "horse" and tr.get("category") == "japan_local" else None)
         if not kind:
             continue
-        for rc in tr.get("races") or []:
-            if not rc.get("postEpoch"):
-                continue
-            out.append({"kind": kind, "venue": tr.get("venue"), "raceNo": rc.get("raceNo"),
-                        "postTime": rc.get("postTime"), "postEpoch": float(rc["postEpoch"]),
-                        "raceKey": "%s %s경주" % (tr.get("venue"), rc.get("raceNo"))})
-    return out
+        races = [rc for rc in (tr.get("races") or []) if rc.get("postEpoch")]
+        if not races:
+            continue
+        for rc in races:
+            cards.append({"kind": kind, "venue": tr.get("venue"), "raceNo": rc.get("raceNo"),
+                          "postTime": rc.get("postTime"), "postEpoch": float(rc["postEpoch"]),
+                          "raceKey": "%s %s경주" % (tr.get("venue"), rc.get("raceNo"))})
+        venues.append({"kind": kind, "name": _venue_name(tr.get("venue")), "n": len(races),
+                       "first": races[0].get("postTime"), "last": races[-1].get("postTime"),
+                       "start": float(races[0]["postEpoch"]), "end": float(races[-1]["postEpoch"])})
+    venues.sort(key=lambda v: v["start"])
+    return cards, venues
 
 
-def _alog_picks(rk):
-    p = os.path.join(ALOG_DIR, "%s_%s.json" % (_today(), rk.replace(" ", "_")))
-    try:
-        with io.open(p, encoding="utf-8") as f:
-            d = json.load(f)
-    except Exception:
-        return None
-    cp = d.get("corePicks") or {}
-    kh = cp.get("keyHorses") or d.get("keyHorses") or []
-    fq = cp.get("finalQuinellas") or []
-    pair = fq[0].get("combo") if fq and isinstance(fq[0], dict) else None
-    if not kh and not pair:
-        return None
-    return {"axis": kh[0] if kh else None, "pair": pair}
-
-
-def _odds_doc(rk):
-    p = os.path.join(ODDS_DIR, "%s_%s.json" % (_today(), rk.replace(" ", "_")))
+def _read_json(p):
     if not os.path.exists(p):
         return None
     for _ in range(3):
@@ -121,8 +113,21 @@ def _odds_doc(rk):
     return None
 
 
+def _alog_picks(rk, ymd):
+    d = _read_json(os.path.join(ALOG_DIR, "%s_%s.json" % (ymd, rk.replace(" ", "_"))))
+    if not d:
+        return None
+    cp = d.get("corePicks") or {}
+    kh = cp.get("keyHorses") or d.get("keyHorses") or []
+    fq = cp.get("finalQuinellas") or []
+    pair = fq[0].get("combo") if fq and isinstance(fq[0], dict) else None
+    if not kh and not pair:
+        return None
+    return {"axis": kh[0] if kh else None, "pair": pair}
+
+
 def _support(q):
-    """복승 배당 → 말별 지지율(%) = 그 말이 든 조합의 1/배당 합 ÷ 전체 합 × 2."""
+    """복승 배당 → 번호별 지지율(%) = 그 번호가 든 조합의 1/배당 합 ÷ (전체 합 × 2)."""
     acc, tot = {}, 0.0
     for k, v in (q or {}).items():
         try:
@@ -137,11 +142,12 @@ def _support(q):
         acc[b] = acc.get(b, 0.0) + iv
     if tot <= 0:
         return {}
-    return {h: round(100.0 * x / (2 * tot), 2) for h, x in acc.items()}
+    return {str(h): round(100.0 * x / (2 * tot), 2) for h, x in acc.items()}
 
 
-def _money(rk):
-    p = os.path.join(LATE_DIR, time.strftime("%Y%m%d") + ".jsonl")
+def _money(rk, ymd):
+    d8 = ymd.replace("_", "")
+    p = os.path.join(LATE_DIR, d8 + ".jsonl")
     if not os.path.exists(p):
         return None
     hit = None
@@ -158,22 +164,24 @@ def _money(rk):
         return None
     if not hit:
         return None
+    picks = hit.get("picks") or []
     cnt = {}
-    for pk in hit.get("picks") or []:
+    for pk in picks:
         for h in pk.get("combo") or []:
             cnt[h] = cnt.get(h, 0) + 1
     if not cnt:
         return None
-    # 카톡 문구(tools/late_drop.lines)와 같은 기준 — 급락 조합 2개 이상 · 한 말이 2번 이상일 때만 「N번」
+    # 카톡 문구(tools/late_drop.lines)와 같은 기준 — 급락 조합 2개 이상 · 한 번호가 2번 이상일 때만 「N번」
     top = max(cnt.items(), key=lambda x: x[1])
-    horse = top[0] if (len(hit.get("picks") or []) >= 2 and top[1] >= 2) else None
-    return {"horse": horse, "combos": [pk.get("combo") for pk in hit.get("picks") or []][:3],
+    horse = top[0] if (len(picks) >= 2 and top[1] >= 2) else None
+    return {"horse": horse,
+            "combos": [{"combo": pk.get("combo"), "odds": pk.get("odds"), "drop": pk.get("drop")} for pk in picks][:3],
             "at": time.strftime("%H:%M:%S", time.localtime(hit.get("t") or 0))}
 
 
-def _race_view(card):
+def _race_view(card, ymd):
     rk = card.get("raceKey")
-    d = _odds_doc(rk) or {}
+    d = _read_json(os.path.join(ODDS_DIR, "%s_%s.json" % (ymd, rk.replace(" ", "_")))) or {}
     snaps = []
     for s in d.get("snapshots") or []:
         if s.get("src") not in SRC_ALLOW:
@@ -183,58 +191,73 @@ def _race_view(card):
             continue
         snaps.append(s)
     post = d.get("deadline_epoch") or card.get("postEpoch") or time.time()
-    series, latest, before = {}, {}, {}
     pre = [s for s in snaps if (s.get("t") or 0) <= post + 30]
-    for s in pre[-40:]:
-        sup = _support(s.get("quinella"))
-        for h, v in sup.items():
-            series.setdefault(h, []).append([round((s.get("t") or 0) - post), v])
+    q, q5, w, w5 = {}, {}, {}, {}
     if pre:
-        latest = pre[-1].get("quinella") or {}
-        tl = pre[-1].get("t") or 0
+        last = pre[-1]
+        tl = last.get("t") or 0
         old = [s for s in pre if (s.get("t") or 0) <= tl - 300]
-        before = (old[-1] if old else pre[0]).get("quinella") or {}
-    top = sorted(((k, v) for k, v in latest.items() if isinstance(v, (int, float)) and v > 0),
-                 key=lambda x: x[1])[:8]
-    rows = [{"pair": k.replace("+", "-"), "odds": v, "prev": before.get(k)} for k, v in top]
-    last_sup = _support(latest)
-    lead = sorted(last_sup.items(), key=lambda x: -x[1])[:5]
-    lead_set = {h for h, _ in lead}
+        prev = old[-1] if old else pre[0]
+        q = {k: v for k, v in (last.get("quinella") or {}).items() if isinstance(v, (int, float)) and v > 0}
+        q5 = prev.get("quinella") or {}
+        w = {k: v for k, v in (last.get("win") or {}).items() if isinstance(v, (int, float)) and v > 0}
+        w5 = prev.get("win") or {}
+    n = 0
+    for k in q:
+        try:
+            n = max(n, *[int(x) for x in k.split("+")])
+        except Exception:
+            pass
     res = d.get("result") or {}
     result = None
     if res.get("1st"):
         result = {"order": [res.get("1st"), res.get("2nd"), res.get("3rd")],
                   "quinella": (res.get("payouts") or {}).get("quinella")}
-    picks = _alog_picks(rk) if SHOW_PICKS else None
-    venue = re.sub(r"경륜$", "", str(card.get("venue") or rk.split(" ")[0]))
+    picks = _alog_picks(rk, ymd) if SHOW_PICKS else None
+    post_time = card.get("postTime") or (time.strftime("%H:%M", time.localtime(post)) if d.get("deadline_epoch") else "")
     return {
-        "rk": rk, "venue": venue, "no": card.get("raceNo"), "postTime": card.get("postTime"),
-        "post": post, "rows": rows,
-        "series": {str(h): series.get(h, []) for h in lead_set},
-        "lead": [[h, v] for h, v in lead], "money": _money(rk), "result": result, "picks": picks,
-        "ticks": len(pre),
+        "kind": card.get("kind"), "rk": rk, "venue": _venue_name(card.get("venue") or rk.split(" ")[0]),
+        "no": card.get("raceNo"), "postTime": post_time, "post": post,
+        "n": n, "q": q, "q5": q5, "win": w, "win5": w5,
+        "support": _support(q), "support5": _support(q5) if q5 else {},
+        "money": _money(rk, ymd), "result": result, "picks": picks, "ticks": len(pre),
     }
 
 
-def _pick(kind, fixed=None):
-    cards = [c for c in _cards() if c["kind"] == kind]
+def _pick(cards, kind, fixed=None):
+    cs = [c for c in cards if c["kind"] == kind]
     if fixed:
-        for c in cards:
+        for c in cs:
             if c["raceKey"] == fixed:
                 return c
+        return {"kind": kind, "venue": fixed.split(" ")[0], "raceNo": re.sub(r"\D", "", fixed.split(" ")[-1]),
+                "postTime": "", "postEpoch": None, "raceKey": fixed}
     now = time.time()
-    live = [c for c in cards if c["postEpoch"] - now >= -HOLD_AFTER_POST]
+    live = [c for c in cs if c["postEpoch"] - now >= -HOLD_AFTER_POST]
     return min(live, key=lambda c: c["postEpoch"]) if live else None
 
 
+def _next_of(cards, kind, after):
+    cs = [c for c in cards if c["kind"] == kind and c["postEpoch"] > after]
+    c = min(cs, key=lambda c: c["postEpoch"]) if cs else None
+    return ("%s %sR" % (_venue_name(c["venue"]), c["raceNo"])) if c else None
+
+
 def state(qs):
-    out = {"now": time.time(), "c": None, "h": None,
-           "stat": dict(STAT)}
+    ymd = (qs.get("date") or [_today()])[0]
+    if not re.fullmatch(r"\d{4}_\d{2}_\d{2}", ymd or ""):
+        ymd = _today()
+    cards, venues = _schedule()
+    out = {"now": time.time(), "c": None, "h": None, "channel": CHANNEL,
+           "activeBefore": ACTIVE_BEFORE, "hold": HOLD_AFTER_POST,
+           "venues": venues, "stat": dict(STAT)}
     for k in ("c", "h"):
-        card = _pick(k, (qs.get(k) or [None])[0])
+        card = _pick(cards, k, (qs.get(k) or [None])[0])
         if card:
             try:
-                out[k] = _race_view(card)
+                v = _race_view(card, ymd)
+                v["next"] = _next_of(cards, k, v["post"])
+                out[k] = v
             except Exception as e:
                 print("[방송화면] 경주 구성 실패:", card.get("raceKey"), str(e)[:120])
     return _scrub(out)
@@ -242,86 +265,177 @@ def state(qs):
 
 PAGE = r"""<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <title>LIVE BOARD</title>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0}
-html,body{width:1920px;height:1080px;overflow:hidden;background:#0b1118;color:#eef2f6;font-family:"Noto Sans KR","Manrope",sans-serif}
-.top{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 36px;border-bottom:2px solid #1d2733}
-.top b{font:900 30px "Noto Sans KR"}.top span{font:600 22px Manrope;color:#8fa1b3}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:20px 28px;height:952px}
-.p{background:#121a24;border-radius:14px;display:grid;grid-template-rows:96px 1fr 120px;overflow:hidden;position:relative}
-.ph{display:flex;align-items:center;justify-content:space-between;padding:0 28px;background:#18222e}
-.sp{font:700 20px "Noto Sans KR";padding:4px 12px;border-radius:6px;margin-right:14px}
-.sp.c{background:#2f6fd6}.sp.h{background:#1f9d5c}
-.rn{font:900 38px "Noto Sans KR"}
-.cd{font:800 52px Manrope;color:#ffd84a;font-variant-numeric:tabular-nums}
-.cd.off{color:#8fa1b3;font-size:34px}
-.body{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;padding:18px 22px 10px}
-.lbl{font:700 17px "Noto Sans KR";color:#8fa1b3;margin-bottom:8px}
-svg{width:100%;height:520px;display:block}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font:700 19px Manrope;margin-top:6px}
-.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-table{width:100%;border-collapse:collapse}
-td{padding:9px 6px;font:800 25px Manrope;border-bottom:1px solid #1f2a36}
-td.o{text-align:right;font-variant-numeric:tabular-nums}
-td.a{width:36px;text-align:center;font-size:20px}
-.up{color:#ff7a7a}.dn{color:#5fd39a}
-.foot{padding:12px 24px;display:flex;flex-direction:column;gap:8px;justify-content:center;background:#0f161f}
-.pk{font:700 22px "Noto Sans KR";color:#cfd8e2}.pk b{color:#ffd84a;font-size:26px}
-.band{position:absolute;left:0;right:0;bottom:120px;padding:16px 26px;font:900 32px "Noto Sans KR";display:none}
-.band.money{background:#ffd84a;color:#101418;display:block}
-.band.res{background:#eef2f6;color:#101418;display:block}
-.empty{display:flex;align-items:center;justify-content:center;height:100%;color:#5d6e80;font:700 28px "Noto Sans KR"}
-.disc{position:absolute;left:0;right:0;bottom:0;height:38px;line-height:38px;text-align:center;font:500 17px "Noto Sans KR";color:#7f91a3;background:#0b1118}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e8eef6;font-family:"Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.top{height:72px;display:flex;align-items:center;gap:18px;padding:0 32px;border-bottom:1px solid #1c2638}
+.top .ch{font-size:28px;font-weight:900}.top .ti{font-size:22px;color:#93a1b5}
+.live{padding:4px 12px;border-radius:6px;background:#d92d2d;color:#fff;font-size:17px;font-weight:900}
+.top .clk{margin-left:auto;font-size:24px;color:#c9d3e0}
+.main{height:944px;display:flex;gap:32px;padding:32px 32px 32px 32px}
+.foot{height:64px;display:flex;align-items:center;gap:16px;padding:0 32px;font-size:17px;color:#93a1b5;margin-top:-32px}
+.foot .nx{margin-left:auto}
+.p{width:912px;height:880px;background:#131a26;border-radius:18px;display:flex;flex-direction:column;overflow:hidden}
+.ph{height:96px;padding:0 28px;display:flex;align-items:center;gap:16px;background:#182131;flex-shrink:0}
+.tag{padding:6px 14px;border-radius:8px;font-size:20px;font-weight:700;color:#fff}.tag.c{background:#2f6fde}.tag.h{background:#15803d}
+.vn{display:flex;flex-direction:column}.vn b{font-size:36px;font-weight:900;line-height:1.1}.vn span{font-size:15px;color:#93a1b5}
+.cdw{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end}.cdw .cdl{font-size:14px;color:#93a1b5}
+.cd{font-size:48px;font-weight:900;line-height:1;color:#ffd23f}.cd.m{color:#f2a516}.cd.off{color:#93a1b5;font-size:36px}
+.body{flex:1;display:flex;gap:24px;padding:20px 24px 12px;min-height:0}
+.mx{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.lb{display:flex;justify-content:space-between;font-size:15px;color:#93a1b5}
+.grid{display:grid;gap:3px}
+.cl{display:flex;align-items:center;justify-content:center;border-radius:5px;border:2px solid transparent;color:#d5deea;font-weight:500}
+.cl.hd{background:#24324a;color:#e8eef6;font-weight:900}.cl.hd.mh{background:#f2a516;color:#1a1205}
+.cl.dg{background:#0f1520}.cl.od{background:#1b2433}
+.cl.dr{background:#6b4a12;color:#ffd98a;font-weight:700}
+.cl.tp{border-color:#ffd23f;font-weight:900;color:#fff}.cl.tp.dr{color:#ffd98a}
+.cl.mr{background:#2e2410}.cl.mr.dr{background:#6b4a12}
+.cl.dim{color:#7d8a9c}.cl.dim.dr{background:#3a2c12;color:#b39a62}
+.cl.hit{background:#ffd23f;color:#111;border-color:#fff;font-weight:900}
+.lg{display:flex;gap:18px;font-size:14px;color:#93a1b5;align-items:center;margin-top:4px}
+.lg i{display:inline-block;width:16px;height:16px;border-radius:3px;margin-right:6px;vertical-align:-3px}
+.sd{width:236px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
+.sd .t{font-size:15px;color:#93a1b5;margin-bottom:2px}.sd .nt{font-size:13px;color:#93a1b5;margin-top:4px}
+.sr{display:flex;align-items:center;gap:10px;padding:4px 8px;border-radius:8px}
+.sr.mh{background:#3a2c0c}.sr.win{background:#2a3550}
+.bd{width:34px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;font-weight:900;font-size:17px;background:#24324a}
+.sr.mh .bd{background:#f2a516;color:#111}.sr.win .bd{background:#ffd23f;color:#111}
+.bar{flex:1;height:8px;background:#233047;border-radius:4px;overflow:hidden}.bar div{height:100%;background:#4a8cf0}.sr.mh .bar div{background:#f2a516}
+.sv{width:64px;text-align:right;font-weight:700}.ar{width:18px;font-size:16px;color:#7d8a9c}.ar.dn{color:#f2a516}
+.bt{height:112px;flex-shrink:0;padding:0 28px;display:flex;align-items:center;gap:20px;border-top:1px solid #233047}
+.bt .k{font-size:18px;color:#93a1b5}.bt .v{font-size:30px;font-weight:700}.bt .v em{font-style:normal;color:#ffd23f}.bt .r{margin-left:auto;font-size:15px;color:#93a1b5}
+.bt.money{background:#f2a516;color:#1a1205;border:0;gap:18px}.bt.money b{font-size:32px;font-weight:900;display:block}.bt.money span{font-size:19px;font-weight:700}
+.bt.res{background:#1d2a40;border-top:1px solid #2e3f5c;gap:24px}.bt.res .o{font-size:40px;font-weight:900;color:#ffd23f}.bt.res .q{font-size:24px;font-weight:700}
+.bt.res .pr{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px}.bt.res .pr span{font-size:17px;color:#93a1b5}.bt.res .pr b{font-size:20px}
+.wait{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#93a1b5}
+.wait b{font-size:72px;font-weight:900;color:#ffd23f}.wait span{font-size:24px}
+.op{height:944px;display:flex;flex-direction:column;margin-top:0}
+.opm{flex:1;display:flex;gap:48px;padding:48px 64px 24px;min-height:0}
+.opl{flex:1;display:flex;flex-direction:column;gap:20px;justify-content:center}
+.opl .a{font-size:26px;color:#93a1b5}.opl .b{font-size:160px;font-weight:900;line-height:1;color:#ffd23f}.opl .c{font-size:40px;font-weight:700}
+.opr{width:820px;flex-shrink:0;background:#131a26;border-radius:18px;padding:28px 32px;display:flex;flex-direction:column;gap:16px}
+.opr h2{font-size:26px;font-weight:900}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.col{display:flex;flex-direction:column;gap:10px}.col .tag{align-self:flex-start;font-size:18px;padding:4px 12px}
+.vr{display:flex;justify-content:space-between;font-size:20px;padding:6px 0;border-bottom:1px solid #1f2a3d}.vr b{font-weight:700}.vr span{color:#c9d3e0}.vr.done{opacity:.45}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:0 64px 28px}
+.how div{background:#131a26;border-radius:14px;padding:20px 24px;display:flex;flex-direction:column;gap:8px}
+.how b{font-size:22px;font-weight:900}.how span{font-size:18px;color:#c9d3e0;line-height:1.5}
 </style></head><body>
-<div class="top"><b>실시간 배당 흐름</b><span id="clock"></span></div>
-<div class="grid"><div class="p" id="pc"></div><div class="p" id="ph"></div></div>
-<div class="disc">정보·연구용 화면 · 베팅 권유가 아닙니다 · 배당은 공식 공개 배당 기준</div>
+<div class="top"><span class="ch" id="ch"></span><span class="ti">실시간 배당 흐름 · 경륜 × 지방경마</span><span class="live">LIVE</span><span class="clk" id="clock"></span></div>
+<div id="stage"></div>
+<div class="foot"><span>정보·연구용 화면입니다 · 베팅 권유가 아닙니다 · 배당은 공식 공개 배당 기준</span><span class="nx" id="nx"></span></div>
 <script>
 {
-const COL=["#ffd84a","#5fa8ff","#ff7a7a","#5fd39a","#c79bff"];
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let S=null,T0=0;
+const fmt=v=>v>=100?String(Math.round(v)):Number(v).toFixed(1);
+const key=(a,b)=>a<b?a+"+"+b:b+"+"+a;
+let S=null,T0=0,SIG="";
 const qs=location.search;
-function chart(v){
-  const W=520,H=520,L=46,R=12,Tp=14,B=36;
-  const ser=v.series||{};const hs=(v.lead||[]).map(x=>String(x[0]));
-  let xs=[],ys=[];hs.forEach(h=>(ser[h]||[]).forEach(p=>{xs.push(p[0]);ys.push(p[1])}));
-  if(xs.length<2)return '<div class="empty" style="height:520px">배당 수집 대기</div>';
-  const x0=Math.min(...xs,-600),x1=Math.max(...xs,0),y1=Math.ceil(Math.max(...ys)/5)*5,y0=0;
-  const X=x=>L+(x-x0)/(x1-x0||1)*(W-L-R),Y=y=>Tp+(1-(y-y0)/(y1-y0||1))*(H-Tp-B);
-  let g='';for(let y=0;y<=y1;y+=Math.max(5,Math.round(y1/5/5)*5)){g+=`<line x1="${L}" x2="${W-R}" y1="${Y(y)}" y2="${Y(y)}" stroke="#1f2a36"/><text x="${L-8}" y="${Y(y)+6}" fill="#6f8293" font-size="16" text-anchor="end" font-family="Manrope">${y}%</text>`}
-  [-600,-300,0].forEach(t=>{if(t>=x0&&t<=x1)g+=`<text x="${X(t)}" y="${H-10}" fill="#6f8293" font-size="16" text-anchor="middle" font-family="Manrope">${t===0?"발주":(t/60)+"분"}</text>`});
-  hs.forEach((h,i)=>{const p=(ser[h]||[]).map(q=>X(q[0]).toFixed(1)+","+Y(q[1]).toFixed(1)).join(" ");
-    if(p)g+=`<polyline points="${p}" fill="none" stroke="${COL[i%5]}" stroke-width="${i===0?4:3}" stroke-linejoin="round"/>`});
-  return `<svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="legend">${(v.lead||[]).map((x,i)=>`<span><i style="background:${COL[i%5]}"></i>${esc(x[0])}번 ${esc(x[1].toFixed(1))}%</span>`).join("")}</div>`;
+const FORCE=new URLSearchParams(location.search).get("force");   // 미리보기 전용: live | money | wait
+const nowS=()=>S?S.now+(Date.now()-T0)/1000:Date.now()/1000;
+function mmss(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(x).padStart(2,"0")}
+function modeOf(v,now){
+  if(!v)return "none";
+  if(FORCE==="money"&&v.money)return "money";
+  if(FORCE==="live"&&v.n)return "live";
+  if(FORCE==="wait")return "wait";
+  if(v.result)return "result";
+  if(v.post&&v.post-now>S.activeBefore)return "wait";
+  if(v.money)return "money";
+  return "live";
 }
-function panel(el,v,kind){
-  const name=kind==="c"?"경륜":"지방경마";
-  if(!v){el.innerHTML=`<div class="ph"><div><span class="sp ${kind}">${name}</span></div></div><div class="empty">다음 경주 대기 중</div><div class="foot"></div>`;return}
-  const rows=(v.rows||[]).map(r=>{let a="",c="";if(r.prev){if(r.odds<r.prev*0.93){a="▼";c="dn"}else if(r.odds>r.prev*1.07){a="▲";c="up"}}
-    return `<tr><td>${esc(r.pair)}</td><td class="a ${c}">${a}</td><td class="o">${esc(r.odds)}</td></tr>`}).join("");
-  let foot="";
-  if(v.picks&&(v.picks.axis||v.picks.pair)){foot+=`<div class="pk">분석기 맛보기 · 축 <b>${esc(v.picks.axis||"-")}번</b>`+(v.picks.pair?` · 복승 <b>${esc(v.picks.pair.join("-"))}</b>`:"")+`</div>`}
-  foot+=`<div class="pk" style="font-size:18px;color:#7f91a3">공식 배당 ${esc(v.ticks)}틱 · 발주 ${esc(v.postTime||"")}</div>`;
-  let band="";
-  if(v.result){const o=v.result.order.filter(x=>x!=null).join(" - ");band=`<div class="band res">결과 ${esc(o)}`+(v.result.quinella?` · 복승 ${esc(v.result.quinella)}배`:"")+`</div>`}
-  else if(v.money&&v.money.horse){band=`<div class="band money">💰 ${esc(v.money.horse)}번에 돈이 몰렸습니다</div>`}
-  else if(v.money&&(v.money.combos||[]).length){band=`<div class="band money">💰 마감 직전 복승 ${esc(v.money.combos.map(c=>(c||[]).join("-")).join(" · "))}에 돈이 몰렸습니다</div>`}
-  el.innerHTML=`<div class="ph"><div style="display:flex;align-items:center"><span class="sp ${kind}">${name}</span><span class="rn">${esc(v.venue)} ${esc(v.no||"")}R</span></div><div class="cd" data-post="${esc(v.post)}"></div></div>
-  <div class="body"><div><div class="lbl">말별 복승 지지율 (발주 10분 전 →)</div>${chart(v)}</div><div><div class="lbl">복승 인기 순위 · 5분 전 대비</div><table>${rows}</table></div></div>
-  <div class="foot">${foot}</div>${band}`;
+function matrix(v,mode){
+  const n=v.n||0;if(n<2)return '<div class="wait"><span>공식 배당 수집 대기</span></div>';
+  const H=n<=9?66:(n<=12?37:30),F=n<=9?24:(n<=12?14:12);
+  const ents=Object.entries(v.q).sort((a,b)=>a[1]-b[1]);const lows=ents.slice(0,3).map(e=>e[0]);
+  const hit=v.result&&v.result.order[0]&&v.result.order[1]?key(v.result.order[0],v.result.order[1]):null;
+  const mh=mode==="money"&&v.money?v.money.horse:null;
+  let h="";
+  for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
+    if(!i&&!j){h+='<div class="cl"></div>';continue}
+    if(!i||!j){const no=i||j;h+=`<div class="cl hd${no===mh?" mh":""}">${no}</div>`;continue}
+    if(j<=i){h+=`<div class="cl${i===j?" dg":""}"></div>`;continue}
+    const k=key(i,j),x=v.q[k],x5=v.q5[k];
+    if(!x){h+='<div class="cl od"></div>';continue}
+    let c="cl od";
+    if(x5&&(x5-x)/x5>=0.10)c+=" dr";
+    if(lows.indexOf(k)>=0)c+=" tp";
+    if(mh&&(i===mh||j===mh))c+=" mr";
+    if(mode==="result"){c+=(k===hit?" hit":" dim")}
+    h+=`<div class="${c}">${fmt(x)}</div>`;
+  }
+  return `<div class="grid" style="grid-template-columns:repeat(${n+1},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
+  <div class="lg"><span><i style="background:#6b4a12"></i>5분 전보다 10%↓</span><span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
+}
+function side(v,mode){
+  const n=v.n||0,win=Object.keys(v.win||{}).length>=2;let rows=[],title,note;
+  if(win){title="단승 배당 · 5분 전 대비";note="▼ 배당 하락 = 그 번호에 돈이 들어옴";
+    const mn=Math.min(...Object.values(v.win));
+    rows=Object.entries(v.win).map(([k,x])=>{const p=v.win5[k];return {no:+k,val:fmt(x),ch:p?(x-p)/p:0,pct:Math.max(4,Math.min(100,100*mn/x)),s:x}}).sort((a,b)=>a.s-b.s);
+  }else{title=v.kind==="c"?"차량별 복승 지지율 · 5분 전 대비":"번호별 복승 지지율 · 5분 전 대비";note="지지율 = 그 번호가 든 복승 조합에 걸린 돈의 몫";
+    rows=Object.entries(v.support||{}).map(([k,x])=>{const p=(v.support5||{})[k];return {no:+k,val:x.toFixed(1)+"%",ch:p?-(x-p)/10:0,pct:Math.min(100,x*3),s:-x}}).sort((a,b)=>a.s-b.s);
+  }
+  const ord=v.result?v.result.order:[],mh=mode==="money"&&v.money?v.money.horse:null;
+  const pad=n>12?"1px 8px":(n<=9?"9px 8px":"3px 8px"),fs=n<=9?"20px":"16px";
+  return `<div class="sd"><div class="t">${title}</div>${rows.map(r=>{const c=r.no===mh?" mh":(mode==="result"&&ord.indexOf(r.no)>=0?" win":"");
+    const a=r.ch<=-0.10?'<span class="ar dn">▼</span>':(r.ch>=0.10?'<span class="ar">▲</span>':'<span class="ar"></span>');
+    return `<div class="sr${c}" style="padding:${pad}"><span class="bd">${r.no}</span><div class="bar"><div style="width:${r.pct.toFixed(0)}%"></div></div><span class="sv" style="font-size:${fs}">${esc(r.val)}</span>${a}</div>`}).join("")}<div class="nt">${note}</div></div>`;
+}
+function bottom(v,mode){
+  if(mode==="money"){const m=v.money;
+    const head=m.horse?`마감 직전 ${esc(m.horse)}번에 돈이 몰렸습니다`:`마감 직전 복승 ${esc(m.combos.map(c=>(c.combo||[]).join("-")).join(" · "))}에 돈이 몰렸습니다`;
+    const line=m.combos.map(c=>`${esc((c.combo||[]).join("-"))}  ${esc(c.odds)}배 (${esc(Math.round(c.drop))}%)`).join("   ·   ");
+    return `<div class="bt money"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#1a1205" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 8l3 4 3-4M12 12v5M9.5 13.5h5"/></svg><div><b>${head}</b><span>${line}</span></div></div>`}
+  if(mode==="result"){const o=v.result.order.filter(x=>x!=null);let pr="";
+    if(v.picks&&(v.picks.axis||v.picks.pair)){const parts=[];
+      if(v.picks.axis){const at=o.indexOf(v.picks.axis);parts.push(`축 ${esc(v.picks.axis)}번 `+(at>=0?`${at+1}착`:"착외"))}
+      if(v.picks.pair&&o.length>=2){const ok=v.picks.pair.indexOf(o[0])>=0&&v.picks.pair.indexOf(o[1])>=0;parts.push(`복승 ${esc(v.picks.pair.join("-"))} `+(ok?"적중":"빗나감"))}
+      pr=`<div class="pr"><span>분석기 맛보기</span><b>${parts.join(" · ")}</b></div>`}
+    return `<div class="bt res"><span class="k">결과</span><span class="o">${esc(o.join(" - "))}</span>${v.result.quinella?`<span class="q">복승 ${esc(v.result.quinella)}배</span>`:""}${pr}</div>`}
+  let pk="";if(v.picks&&(v.picks.axis||v.picks.pair)){pk=`<span class="k">분석기 맛보기</span>`+(v.picks.axis?`<span class="v">축 <em>${esc(v.picks.axis)}번</em></span>`:"")+(v.picks.pair?`<span class="v">복승 <em>${esc(v.picks.pair.join("-"))}</em></span>`:"")}
+  return `<div class="bt">${pk}<span class="r">공식 공개 배당 기준</span></div>`;
+}
+function panel(v,kind,now){
+  const name=kind==="c"?"경륜":"지방경마";const mode=modeOf(v,now);
+  if(mode==="none")return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span></div><div class="wait"><span>오늘 남은 경주가 없습니다</span></div></div>`;
+  const field=v.n?(v.n+(kind==="c"?"차":"두")):"";
+  const head=`<div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><b>${esc(v.venue)} ${esc(v.no||"")}R</b><span>발주 ${esc(v.postTime||"")}${field?" · "+field:""} · 공식 배당 ${esc(v.ticks)}틱</span></div><div class="cdw"><span class="cdl"></span><span class="cd" data-post="${esc(v.post)}" data-mode="${mode}"></span></div></div>`;
+  if(mode==="wait")return `<div class="p">${head}<div class="wait"><span>발주 10분 전부터 배당표가 켜집니다</span><b class="cdw2" data-post="${esc(v.post)}"></b></div></div>`;
+  return `<div class="p">${head}<div class="body"><div class="mx"><div class="lb"><span>복승 배당표 (가로 × 세로 번호)</span><span>30초 갱신</span></div>${matrix(v,mode)}</div>${side(v,mode)}</div>${bottom(v,mode)}</div>`;
+}
+function opening(now){
+  const ps=[S.c,S.h].filter(v=>v&&v.post&&v.post>now).sort((a,b)=>a.post-b.post);const nx=ps[0];
+  const vs=S.venues||[];const col=k=>vs.filter(v=>v.kind===k).map(v=>`<div class="vr${v.end<now?" done":""}"><b>${esc(v.name)}</b><span>${esc(v.first)}~${esc(v.last)} · ${esc(v.n)}R</span></div>`).join("")||'<div class="vr"><span>개최 없음</span></div>';
+  const d=new Date(now*1000);
+  return `<div class="op"><div class="opm"><div class="opl"><span class="a">다음 경주까지</span><span class="b" id="opcd" data-post="${nx?esc(nx.post):""}"></span><span class="c">${nx?(nx.kind==="c"?"경륜 ":"지방경마 ")+esc(nx.venue)+" "+esc(nx.no)+"R · "+esc(nx.postTime)+" 발주":"오늘 남은 경주가 없습니다"}</span><span class="a" style="font-size:24px">발주 10분 전부터 배당표가 자동으로 켜집니다</span></div>
+  <div class="opr"><h2>오늘 방송 일정 · ${d.getMonth()+1}월 ${d.getDate()}일</h2><div class="cols"><div class="col"><span class="tag c">경륜</span>${col("c")}</div><div class="col"><span class="tag h">지방경마</span>${col("h")}</div></div></div></div>
+  <div class="how"><div><b>배당표 보는 법</b><span>가로 번호와 세로 번호가 만나는 칸이 그 두 번호의 복승 배당입니다. 노란 테두리는 인기 1~3위입니다.</span></div><div><b>갈색 칸</b><span>5분 전보다 배당이 10% 넘게 떨어진 조합입니다. 그 조합에 돈이 들어오고 있다는 뜻입니다.</span></div><div><b>주황 띠</b><span>마감 2분 안에 한 번호로 돈이 몰리면 뜹니다. 맞을 때도 빗나갈 때도 결과까지 그대로 보여 드립니다.</span></div></div></div>`;
+}
+function render(){
+  if(!S)return;const now=nowS();
+  document.getElementById("ch").textContent=S.channel||"";
+  const mc=modeOf(S.c,now),mh=modeOf(S.h,now);
+  const idle=(mc==="wait"||mc==="none")&&(mh==="wait"||mh==="none");
+  const sig=JSON.stringify([idle,mc,mh,S.now]);
+  if(sig!==SIG){SIG=sig;
+    document.getElementById("stage").innerHTML=idle?opening(now):`<div class="main">${panel(S.c,"c",now)}${panel(S.h,"h",now)}</div>`;
+    const nx=[];if(S.c&&S.c.next)nx.push("경륜 "+S.c.next);if(S.h&&S.h.next)nx.push("지방경마 "+S.h.next);
+    document.getElementById("nx").textContent=idle?"":(nx.length?"다음: "+nx.join(" · "):"");}
+  tick();
 }
 function tick(){
-  const now=S?S.now+(Date.now()-T0)/1000:Date.now()/1000;
+  const now=nowS();
   document.getElementById("clock").textContent=new Date(now*1000).toLocaleTimeString("ko-KR",{hour12:false});
-  document.querySelectorAll(".cd").forEach(e=>{const p=+e.dataset.post;if(!p){e.textContent="";return}
-    const s=Math.round(p-now);if(s>0){e.classList.remove("off");e.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
-    else{e.classList.add("off");e.textContent="발주 후"}});
+  document.querySelectorAll(".cd").forEach(e=>{const p=+e.dataset.post,m=e.dataset.mode,l=e.parentNode.querySelector(".cdl");
+    if(m==="result"){e.className="cd off";e.textContent="확정";l.textContent="결과";return}
+    const s=p-now;if(s>0){e.className="cd"+(m==="money"?" m":"");e.textContent=mmss(s);l.textContent="발주까지"}else{e.className="cd off";e.textContent="발주 후";l.textContent=""}});
+  document.querySelectorAll(".cdw2,#opcd").forEach(e=>{const p=+e.dataset.post;e.textContent=p?mmss(p-now):""});
+  const mc=modeOf(S&&S.c,now),mh=modeOf(S&&S.h,now);if(S&&JSON.stringify([(mc==="wait"||mc==="none")&&(mh==="wait"||mh==="none"),mc,mh,S.now])!==SIG)render();
 }
 async function load(){
-  try{const r=await fetch("/api/state"+qs,{cache:"no-store"});S=await r.json();T0=Date.now();
-    panel(document.getElementById("pc"),S.c,"c");panel(document.getElementById("ph"),S.h,"h");tick()}catch(e){}
+  try{const r=await fetch("/api/state"+qs,{cache:"no-store"});S=await r.json();T0=Date.now();render()}catch(e){}
 }
 load();setInterval(load,5000);setInterval(tick,1000);
 }
@@ -357,7 +471,7 @@ class H(BaseHTTPRequestHandler):
 
 
 def main():
-    print("[방송화면] http://127.0.0.1:%d  (경륜·지방경마 2분할 · 공식 배당만)" % PORT)
+    print("[방송화면] http://127.0.0.1:%d  (경륜·지방경마 2분할 · 배당판 형식 · 공식 배당만)" % PORT)
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
 
 
