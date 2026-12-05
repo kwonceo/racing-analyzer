@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "미즈사와 2경주",
-      "horse_no": 7,
-      "recent_avg": 8.5,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-29"
-    },
-    {
-      "race": "미즈사와 2경주",
       "horse_no": 1,
       "recent_avg": 7.6,
       "win_place": 3,
@@ -4599,16 +4589,26 @@
         "복승이상감지"
       ],
       "date": "2026-12-05"
+    },
+    {
+      "race": "코치 3경주",
+      "horse_no": 7,
+      "recent_avg": 6.6,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-05"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21015,
+      "count": 21020,
       "hit": 2965
     },
     "전체부진마": {
-      "count": 33035,
-      "hit": 8392
+      "count": 33041,
+      "hit": 8393
     },
     "대규모급락": {
       "count": 2,
@@ -4618,8 +4618,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12020,
-      "hit": 5427
+      "count": 12021,
+      "hit": 5428
     },
     "급락동반": {
       "count": 999,
@@ -4996,22 +4996,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5380,
-    "hit": 3969,
+    "count": 5381,
+    "hit": 3970,
     "cases": [
-      {
-        "race": "소노다 9경주",
-        "date": "2026-12-02",
-        "smart_horses": [
-          10,
-          9
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "소노다 10경주",
         "date": "2026-12-02",
@@ -6500,6 +6487,23 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 8.0,
+        "high_odds": false
+      },
+      {
+        "race": "코치 3경주",
+        "date": "2026-12-05",
+        "smart_horses": [
+          7,
+          8,
+          2,
+          1
+        ],
+        "placed": [
+          7
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 2.1,
         "high_odds": false
       }
     ],
