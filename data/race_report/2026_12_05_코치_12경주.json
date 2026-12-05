@@ -1,0 +1,744 @@
+{
+ "race": "코치 12경주",
+ "raceKey": "코치 12경주",
+ "date": "2026-12-05",
+ "result": {
+  "1st": 8,
+  "2nd": 6,
+  "3rd": 11,
+  "4th": null
+ },
+ "hit": false,
+ "hit_type": null,
+ "odds": "미상",
+ "win_odds": 0,
+ "why_recommended": {
+  "signal_8": {
+   "horse": 8,
+   "placed": true,
+   "recommended": false,
+   "place_rank": 1,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": [
+    5,
+    8
+   ],
+   "drop_timeline": [
+    {
+     "time": "20:40:21",
+     "minutes_before": 10,
+     "odds": 65.7,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:41:03",
+     "minutes_before": 9,
+     "odds": 65.7,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:41:41",
+     "minutes_before": 8,
+     "odds": 65.5,
+     "change": -0.3,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:42:18",
+     "minutes_before": 8,
+     "odds": 65.8,
+     "change": 0.5,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:42:56",
+     "minutes_before": 7,
+     "odds": 65.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:43:35",
+     "minutes_before": 6,
+     "odds": 67.2,
+     "change": 2.1,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:44:13",
+     "minutes_before": 6,
+     "odds": 66.0,
+     "change": -1.8,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:44:50",
+     "minutes_before": 5,
+     "odds": 66.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:45:26",
+     "minutes_before": 5,
+     "odds": 66.5,
+     "change": 0.8,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:46:07",
+     "minutes_before": 4,
+     "odds": 64.7,
+     "change": -2.7,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:46:43",
+     "minutes_before": 3,
+     "odds": 64.7,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:47:22",
+     "minutes_before": 3,
+     "odds": 65.2,
+     "change": 0.8,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:48:08",
+     "minutes_before": 2,
+     "odds": 64.2,
+     "change": -1.5,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:48:47",
+     "minutes_before": 1,
+     "odds": 74.0,
+     "change": 15.3,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:49:39",
+     "minutes_before": 0,
+     "odds": 74.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:50:22",
+     "minutes_before": 0,
+     "odds": 74.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:51:04",
+     "minutes_before": null,
+     "odds": 74.0,
+     "change": null,
+     "excluded": true,
+     "exclReason": "마감 후 데이터 - 제외됨"
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": 22.5,
+   "confidence": 72.0,
+   "reason": "일반"
+  },
+  "signal_6": {
+   "horse": 6,
+   "placed": true,
+   "recommended": false,
+   "place_rank": 2,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": 43.0,
+   "confidence": 24.0,
+   "reason": "일반"
+  },
+  "signal_11": {
+   "horse": 11,
+   "placed": true,
+   "recommended": false,
+   "place_rank": 3,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": -5.0,
+   "confidence": 8.0,
+   "reason": "일반"
+  },
+  "signal_5": {
+   "horse": 5,
+   "placed": false,
+   "recommended": true,
+   "place_rank": null,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": [
+    5,
+    12
+   ],
+   "drop_timeline": [
+    {
+     "time": "20:40:21",
+     "minutes_before": 10,
+     "odds": 8.3,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:41:03",
+     "minutes_before": 9,
+     "odds": 8.3,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:41:41",
+     "minutes_before": 8,
+     "odds": 8.4,
+     "change": 1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:42:18",
+     "minutes_before": 8,
+     "odds": 8.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:42:56",
+     "minutes_before": 7,
+     "odds": 8.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:43:35",
+     "minutes_before": 6,
+     "odds": 8.5,
+     "change": 1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:44:13",
+     "minutes_before": 6,
+     "odds": 8.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:44:50",
+     "minutes_before": 5,
+     "odds": 8.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:45:26",
+     "minutes_before": 5,
+     "odds": 8.6,
+     "change": 1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:46:07",
+     "minutes_before": 4,
+     "odds": 8.5,
+     "change": -1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:46:43",
+     "minutes_before": 3,
+     "odds": 8.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:47:22",
+     "minutes_before": 3,
+     "odds": 8.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:48:08",
+     "minutes_before": 2,
+     "odds": 8.4,
+     "change": -1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:48:47",
+     "minutes_before": 1,
+     "odds": 9.0,
+     "change": 7.1,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:49:39",
+     "minutes_before": 0,
+     "odds": 9.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:50:22",
+     "minutes_before": 0,
+     "odds": 9.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:51:04",
+     "minutes_before": null,
+     "odds": 9.0,
+     "change": null,
+     "excluded": true,
+     "exclReason": "마감 후 데이터 - 제외됨"
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": 101.8,
+   "confidence": null,
+   "reason": "전적상위"
+  },
+  "signal_12": {
+   "horse": 12,
+   "placed": false,
+   "recommended": true,
+   "place_rank": null,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": [
+    5,
+    12
+   ],
+   "drop_timeline": [
+    {
+     "time": "20:40:21",
+     "minutes_before": 10,
+     "odds": 8.3,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:41:03",
+     "minutes_before": 9,
+     "odds": 8.3,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:41:41",
+     "minutes_before": 8,
+     "odds": 8.4,
+     "change": 1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:42:18",
+     "minutes_before": 8,
+     "odds": 8.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:42:56",
+     "minutes_before": 7,
+     "odds": 8.4,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:43:35",
+     "minutes_before": 6,
+     "odds": 8.5,
+     "change": 1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:44:13",
+     "minutes_before": 6,
+     "odds": 8.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:44:50",
+     "minutes_before": 5,
+     "odds": 8.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:45:26",
+     "minutes_before": 5,
+     "odds": 8.6,
+     "change": 1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:46:07",
+     "minutes_before": 4,
+     "odds": 8.5,
+     "change": -1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:46:43",
+     "minutes_before": 3,
+     "odds": 8.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:47:22",
+     "minutes_before": 3,
+     "odds": 8.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:48:08",
+     "minutes_before": 2,
+     "odds": 8.4,
+     "change": -1.2,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:48:47",
+     "minutes_before": 1,
+     "odds": 9.0,
+     "change": 7.1,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:49:39",
+     "minutes_before": 0,
+     "odds": 9.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:50:22",
+     "minutes_before": 0,
+     "odds": 9.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:51:04",
+     "minutes_before": null,
+     "odds": 9.0,
+     "change": null,
+     "excluded": true,
+     "exclReason": "마감 후 데이터 - 제외됨"
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": 23.0,
+   "confidence": 32.0,
+   "reason": "일반"
+  },
+  "signal_9": {
+   "horse": 9,
+   "placed": false,
+   "recommended": true,
+   "place_rank": null,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": [
+    9,
+    12
+   ],
+   "drop_timeline": [
+    {
+     "time": "20:40:21",
+     "minutes_before": 10,
+     "odds": 18.3,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:41:03",
+     "minutes_before": 9,
+     "odds": 18.3,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:41:41",
+     "minutes_before": 8,
+     "odds": 18.6,
+     "change": 1.6,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:42:18",
+     "minutes_before": 8,
+     "odds": 18.6,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:42:56",
+     "minutes_before": 7,
+     "odds": 18.6,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:43:35",
+     "minutes_before": 6,
+     "odds": 18.6,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:44:13",
+     "minutes_before": 6,
+     "odds": 18.6,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:44:50",
+     "minutes_before": 5,
+     "odds": 18.6,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:45:26",
+     "minutes_before": 5,
+     "odds": 18.8,
+     "change": 1.1,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:46:07",
+     "minutes_before": 4,
+     "odds": 18.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:46:43",
+     "minutes_before": 3,
+     "odds": 18.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:47:22",
+     "minutes_before": 3,
+     "odds": 18.8,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:48:08",
+     "minutes_before": 2,
+     "odds": 19.0,
+     "change": 1.1,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:48:47",
+     "minutes_before": 1,
+     "odds": 15.2,
+     "change": -20.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:49:39",
+     "minutes_before": 0,
+     "odds": 15.2,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:50:22",
+     "minutes_before": 0,
+     "odds": 15.2,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "20:51:04",
+     "minutes_before": null,
+     "odds": 15.2,
+     "change": null,
+     "excluded": true,
+     "exclReason": "마감 후 데이터 - 제외됨"
+    }
+   ],
+   "exacta_reversal": true,
+   "reversal_ratio": 0.609,
+   "record_score": 2.5,
+   "confidence": 73.5,
+   "reason": "쌍승역전"
+  }
+ },
+ "recommended_horses": [
+  5,
+  12,
+  9
+ ],
+ "recommendation_process": [
+  "1. 전적 분석: 8번 22.5점",
+  "2. 배당 수집 시작 20:40:21",
+  "4. 쌍승 역전: 9→2(63.0) < 2→9(103.5) → 9번 실질 상위 신호",
+  "5. 종합 신뢰도 72.0점(상) 판정",
+  "6. BMED 전략: 역배열형 적용",
+  "7. 최종 추천: 복승 메인 5+12"
+ ],
+ "confidence_breakdown": {
+  "horse": 8,
+  "excess_drop_score": 0,
+  "exacta_reversal_score": 0,
+  "quinella_mismatch_score": 0,
+  "record_score": 22.5,
+  "total": 72.0,
+  "grade": "상"
+ },
+ "win_tags": [],
+ "combo_tags": false,
+ "hit_basis": {
+  "formScore": 22.5,
+  "dropAmt": null,
+  "dropScore": 0.0,
+  "inverse": true,
+  "inverseHorses": [
+   9,
+   2
+  ],
+  "inverseHit": [],
+  "confidence": 72.0,
+  "reason": "추천 미적중"
+ },
+ "signal_change_history": {
+  "changes": [],
+  "confirmed": [],
+  "candidates": [
+   8
+  ],
+  "events": {
+   "8": {
+    "first": {
+     "time": "20:48:47",
+     "minutes_before": 1
+    },
+    "count": 1,
+    "last": {
+     "time": "20:48:47",
+     "minutes_before": 1
+    },
+    "vanished": {
+     "time": "20:49:39",
+     "minutes_before": 0
+    }
+   }
+  },
+  "finalSignal": 8,
+  "finalConfirmed": false,
+  "excluded": {
+   "after_close": 1,
+   "next_race": 0
+  },
+  "validCount": 16
+ },
+ "pnl": -1000,
+ "stake": 1000,
+ "generated_at": "2026-12-05 21:11:17"
+}
