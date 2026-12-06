@@ -343,8 +343,27 @@ def _race_view(card, ymd):
     }
 
 
-def _pick(cards, kind, fixed=None):
+DEAD_BEFORE = int(os.environ.get("LIVE_BOARD_DEAD_BEFORE", "300"))
+
+
+def _dead(c, now, ymd):
+    """발주 5분 전이 지났는데 공식 배당 파일이 아예 없으면 취소·미발매 경주로 본다.
+    2026-12-06 고치(낙뢰 · 4R 이후)·사가(악천후 · 4R 이후) 취소 — 일정표엔 남아 반쪽 화면이 경주마다 비었다."""
+    if c["postEpoch"] - now > DEAD_BEFORE:
+        return False
+    p = os.path.join(ODDS_DIR, "%s_%s.json" % (ymd, c["raceKey"].replace(" ", "_")))
+    return not (os.path.exists(p) or os.path.exists(p + ".gz"))
+
+
+def _pick(cards, kind, fixed=None, ymd=None):
     cs = [c for c in cards if c["kind"] == kind]
+    if ymd and not fixed:
+        _now = time.time()
+        alive = [c for c in cs if not _dead(c, _now, ymd)]
+        if len(alive) < len(cs):
+            STAT["dead_skip"] = STAT.get("dead_skip", 0) + 1
+        if alive:          # 전부 죽었으면(서버 수집 정지 등) 종전대로 보여 준다 — 「남은 경주 없음」 오판 방지
+            cs = alive
     if fixed:
         for c in cs:
             if c["raceKey"] == fixed:
@@ -380,7 +399,7 @@ def state(qs):
            "activeBefore": ACTIVE_BEFORE, "hold": HOLD_AFTER_POST,
            "venues": venues, "stat": dict(STAT)}
     for k in ("c", "h"):
-        card = _pick(cards, k, (qs.get(k) or [None])[0])
+        card = _pick(cards, k, (qs.get(k) or [None])[0], ymd)
         if card:
             try:
                 v = _race_view(card, ymd)

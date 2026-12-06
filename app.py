@@ -42483,6 +42483,9 @@ except Exception:
     _KAKAO_SENT = {}
 
 
+KAKAO_PHASE_DEDUPE_FILE = True   # [2026-12-06] 재기동 뒤 같은 단계(T-7/T-5) 카톡 재발송 차단 — 위 _KAKAO_SENT 로 판정
+
+
 def _kakao_sent_save():
     try:
         os.makedirs(os.path.dirname(_KAKAO_SENT_FILE), exist_ok=True)
@@ -43768,7 +43771,19 @@ def _timeline_snap_tick(races, now, db):
                                  "enabled": bool(KOREA_KAKAO_ENABLED)})
                         print("[한국카톡·보류] %s %s — 경로는 탔고 발송만 막았다(로그만)" % (rk, phase))
                     else:
-                        _kakao_notify_race(rk, phase, an, snap)
+                        # 🔴 [2026-12-06 벳푸 4R] 재기동 뒤 같은 단계 카톡 재발송 차단.
+                        #   중복 방지가 메모리(_timeline_saved)뿐이라 T-5 창 안에서 리로더가 재기동하면
+                        #   같은 「마감 5분 전 추천」이 한 번 더 나갔다(12:27:50 → 재기동 → 12:28:23 · 조합도 달랐다).
+                        #   40일 2,216건 중 2건(11/07·12/06). 파일에 남는 발송 기록(_KAKAO_SENT · 오늘 것만 복원)을 함께 본다.
+                        #   🔧 되돌리기: KAKAO_PHASE_DEDUPE_FILE = False · 계수기 kakao_phase_dup_block
+                        _ks_prev = _KAKAO_SENT.get(rk) if KAKAO_PHASE_DEDUPE_FILE else None
+                        if (isinstance(_ks_prev, dict) and _ks_prev.get("day") == time.strftime("%Y-%m-%d")
+                                and _ks_prev.get("phase") == phase):
+                            _gate_hit("kakao_phase_dup_block", rk, "%s 이미 발송(재기동 뒤)" % phase,
+                                      once_key="%s|%s" % (rk, phase))
+                            print("[카카오알림] %s %s — 오늘 이미 발송된 단계(재기동 뒤) → 재발송 안 함" % (rk, phase))
+                        else:
+                            _kakao_notify_race(rk, phase, an, snap)
                 except Exception as _ke:
                     print("[타임스냅샷] 알림 트리거 오류(무시):", _ke)
             # [🔁 마감 확정 변경 카톡 (2026-07-22 소노다 5R)] T-5 발송 후 마감 직전 배당 변동으로
