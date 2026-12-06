@@ -202,7 +202,7 @@ def _member_eval(rk, ymd, kind):
           "qHit": j(top2) if qhit else None, "qPay": pay.get("quinella") if (qhit and off) else None,
           "tHit": j(top3) if thit else None, "tPay": tpay if (thit and off) else None,
           "hit": bool(qhit or thit), "hasPicks": bool(qs or ts),
-          "official": off,
+          "official": off, "kind": kind,
           "confirmedAt": os.path.getmtime(p)}
     ev["pay"] = _hit_pay(ev)
     ev["tier"] = ("big" if ev["pay"] >= BIG_PAY else ("small" if 0 < ev["pay"] < SMALL_PAY else "normal")) if ev["hit"] else None
@@ -527,10 +527,11 @@ def state(qs):
         pool = [e for (_y, _r), e in list(_EVAL.items()) if e.get("tier") == demo]
         if pool:
             e = dict(max(pool, key=lambda x: x["pay"]) if demo != "small" else pool[-1])
-            R = dict(out.get("cR") or {"tally": {"hit": 0, "n": 0}})
+            dk = e.get("kind") if e.get("kind") in ("c", "h") else "c"
+            R = dict(out.get(dk + "R") or {"tally": {"hit": 0, "n": 0}})
             R["last"] = e
             R["flash"] = None if demo == "small" else e
-            out["cR"], out["c"] = R, None
+            out[dk + "R"], out[dk] = R, None
     out["stat"] = dict(STAT)
     return _scrub(out)
 
@@ -706,7 +707,7 @@ function flashCard(e,name,R){const o=e.order.filter(x=>x!=null).join(" - ");
   <span class="ls">발주 5분 전 회원 카톡으로 나간 조합<br>복승 ${all}</span>
   <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주</span></div>`}
 function prevLine(e,R){const o=e.order.filter(x=>x!=null).join("-");
-  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?"(본전권)":""}${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:'<span class="no">회원 추천 빗나감</span>';
+  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:'<span class="no">회원 추천 빗나감</span>';
   return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주</span></div>`}
 function flashOn(v,kind,now){const R=S[kind+"R"];if(!R||!R.flash)return null;
   const m=modeOf(v,now);
