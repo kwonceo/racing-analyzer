@@ -38,7 +38,10 @@ ACTIVE_BEFORE = 600          # 발주 이 시간(초) 전부터 배당표를 켠
 SRC_ALLOW = {"oddspark", "netkeiba", "keirinjp", "keirin.jp", "keiba.go.jp", "keiba"}
 BANNED = ["사세요", "사라", "확실", "보장", "무조건", "필승", "대박", "private", "asyukk",
           "place_type", "http", "www.", ".com", ".kr", "사설"]
-STAT = {"blocked_src": 0, "banned_hit": 0, "sched_fail": 0}
+MONEY_BASE_SEC = 180         # 돈 몰림 공식 재확인: 알림 시점 공식 틱 ↔ 그 3분 전 공식 틱
+MONEY_OFFICIAL_DROP = 15.0   # 공식 틱으로 이만큼(%) 이상 내린 조합만 띠에 싣는다(카톡 문턱 25 보다 느슨 · 확인용)
+STAT = {"blocked_src": 0, "banned_hit": 0, "sched_fail": 0, "money_unconfirmed": 0}
+_BLOCKED_SEEN = set()        # blocked_src 는 (경주·틱) 한 번만 센다 — 폴링마다 늘면 「새로 막힌 것」이 안 보인다
 
 
 def _today():
@@ -145,7 +148,7 @@ def _support(q):
     return {str(h): round(100.0 * x / (2 * tot), 2) for h, x in acc.items()}
 
 
-def _money(rk, ymd):
+def _money(rk, ymd, off_snaps=None):
     d8 = ymd.replace("_", "")
     p = os.path.join(LATE_DIR, d8 + ".jsonl")
     if not os.path.exists(p):
@@ -164,28 +167,53 @@ def _money(rk, ymd):
         return None
     if not hit:
         return None
-    picks = hit.get("picks") or []
+    # 🔴 카톡 알림(late_drop)은 사설 배당판 틱까지 섞어 계산한다(src 필터 없음).
+    #    방송에는 **공식 틱(off_snaps)으로 다시 계산해 확인된 조합만**, 그 공식 배당·하락률로 싣는다.
+    #    공식 틱이 없거나 공식으로 하락이 확인 안 되면 띠를 안 띄운다(계수 money_unconfirmed).
+    at = hit.get("t") or 0
+    off = [s for s in (off_snaps or []) if (s.get("t") or 0) <= at + 30]
+    picks = []
+    if off:
+        last = off[-1]
+        tl = last.get("t") or 0
+        base_l = [s for s in off if (s.get("t") or 0) <= tl - MONEY_BASE_SEC]
+        base = base_l[-1] if base_l else off[0]
+        for pk in hit.get("picks") or []:
+            cb = pk.get("combo") or []
+            k = "+".join(str(x) for x in sorted(cb))
+            o1 = (last.get("quinella") or {}).get(k)
+            o0 = (base.get("quinella") or {}).get(k)
+            if not (isinstance(o1, (int, float)) and isinstance(o0, (int, float)) and o0 > 0 and o1 > 0):
+                continue
+            dr = round((o1 - o0) / o0 * 100.0, 1)
+            if dr <= -MONEY_OFFICIAL_DROP:
+                picks.append({"combo": cb, "odds": o1, "drop": dr})
+    if not picks:
+        STAT["money_unconfirmed"] += 1
+        return None
     cnt = {}
     for pk in picks:
         for h in pk.get("combo") or []:
             cnt[h] = cnt.get(h, 0) + 1
-    if not cnt:
-        return None
     # 카톡 문구(tools/late_drop.lines)와 같은 기준 — 급락 조합 2개 이상 · 한 번호가 2번 이상일 때만 「N번」
     top = max(cnt.items(), key=lambda x: x[1])
     horse = top[0] if (len(picks) >= 2 and top[1] >= 2) else None
-    return {"horse": horse,
-            "combos": [{"combo": pk.get("combo"), "odds": pk.get("odds"), "drop": pk.get("drop")} for pk in picks][:3],
-            "at": time.strftime("%H:%M:%S", time.localtime(hit.get("t") or 0))}
+    return {"horse": horse, "combos": picks[:3],
+            "at": time.strftime("%H:%M:%S", time.localtime(at))}
 
 
 def _race_view(card, ymd):
     rk = card.get("raceKey")
     d = _read_json(os.path.join(ODDS_DIR, "%s_%s.json" % (ymd, rk.replace(" ", "_")))) or {}
     snaps = []
+    priv = 0
     for s in d.get("snapshots") or []:
         if s.get("src") not in SRC_ALLOW:
-            STAT["blocked_src"] += 1
+            _bk = (rk, s.get("t"))
+            if _bk not in _BLOCKED_SEEN:
+                _BLOCKED_SEEN.add(_bk)
+                STAT["blocked_src"] += 1
+            priv += 1
             continue
         if not s.get("quinella"):
             continue
@@ -220,7 +248,8 @@ def _race_view(card, ymd):
         "no": card.get("raceNo"), "postTime": post_time, "post": post,
         "n": n, "q": q, "q5": q5, "win": w, "win5": w5,
         "support": _support(q), "support5": _support(q5) if q5 else {},
-        "money": _money(rk, ymd), "result": result, "picks": picks, "ticks": len(pre),
+        "money": _money(rk, ymd, pre), "result": result, "picks": picks, "ticks": len(pre),
+        "lastT": (pre[-1].get("t") if pre else None), "privTicks": priv,
     }
 
 
