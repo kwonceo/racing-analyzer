@@ -352,8 +352,17 @@ def _pick(cards, kind, fixed=None):
         return {"kind": kind, "venue": fixed.split(" ")[0], "raceNo": re.sub(r"\D", "", fixed.split(" ")[-1]),
                 "postTime": "", "postEpoch": None, "raceKey": fixed}
     now = time.time()
-    live = [c for c in cs if c["postEpoch"] - now >= -HOLD_AFTER_POST]
-    return min(live, key=lambda c: c["postEpoch"]) if live else None
+    # 다음 경주가 배당표를 켤 시간(ACTIVE_BEFORE)이면 다음 경주가 우선 — 발주 끝난 경주를 5분 붙잡느라
+    # 다음 경주 마감이 화면에 안 나왔다(리허설 2026-12-06 오비히로 4R · 코치 2R 이 15:35 까지 화면 점유).
+    # 결과는 「결과 확정 카드」·「직전 결과」 줄이 늦게 와도 보여 준다.
+    up = [c for c in cs if c["postEpoch"] >= now]
+    nxt = min(up, key=lambda c: c["postEpoch"]) if up else None
+    if nxt and nxt["postEpoch"] - now <= ACTIVE_BEFORE:
+        return nxt
+    recent = [c for c in cs if -HOLD_AFTER_POST <= c["postEpoch"] - now < 0]
+    if recent:
+        return max(recent, key=lambda c: c["postEpoch"])
+    return nxt
 
 
 def _next_of(cards, kind, after):
