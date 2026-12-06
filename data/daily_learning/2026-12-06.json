@@ -1,0 +1,170 @@
+{
+ "date": "2026-12-06",
+ "results_summary": {
+  "total_races": 86,
+  "hits": 68,
+  "hit_rate": 79.1,
+  "profit": {
+   "net": 166800,
+   "settled": 120
+  }
+ },
+ "ai_training_data": {
+  "races_collected": 15390,
+  "quality_score": 73,
+  "ai_ready_races": 56,
+  "patterns_tagged": []
+ },
+ "bigdata": {
+  "by_track": {
+   "벳푸": {
+    "n": 12,
+    "hits": 10,
+    "hit_rate": 83.3
+   },
+   "세이부엔": {
+    "n": 12,
+    "hits": 11,
+    "hit_rate": 91.7
+   },
+   "오비히로": {
+    "n": 12,
+    "hits": 7,
+    "hit_rate": 58.3
+   },
+   "와카야마": {
+    "n": 12,
+    "hits": 11,
+    "hit_rate": 91.7
+   },
+   "다마노": {
+    "n": 11,
+    "hits": 11,
+    "hit_rate": 100.0
+   },
+   "코치경륜": {
+    "n": 7,
+    "hits": 4,
+    "hit_rate": 57.1
+   },
+   "도리데": {
+    "n": 6,
+    "hits": 5,
+    "hit_rate": 83.3
+   },
+   "기후": {
+    "n": 4,
+    "hits": 4,
+    "hit_rate": 100.0
+   },
+   "나라": {
+    "n": 3,
+    "hits": 2,
+    "hit_rate": 66.7
+   },
+   "사가": {
+    "n": 3,
+    "hits": 2,
+    "hit_rate": 66.7
+   },
+   "코치": {
+    "n": 3,
+    "hits": 1,
+    "hit_rate": 33.3
+   },
+   "서울": {
+    "n": 1,
+    "hits": 0,
+    "hit_rate": 0.0
+   }
+  },
+  "by_field_size": {
+   "소두수(≤8)": {
+    "n": 60,
+    "hits": 53,
+    "hit_rate": 88.3
+   },
+   "중두수(9~12)": {
+    "n": 25,
+    "hits": 15,
+    "hit_rate": 60.0
+   },
+   "미상": {
+    "n": 1,
+    "hits": 0,
+    "hit_rate": 0.0
+   }
+  },
+  "by_time_zone": {
+   "저녁": {
+    "n": 35,
+    "hits": 29,
+    "hit_rate": 82.9
+   },
+   "오후": {
+    "n": 34,
+    "hits": 27,
+    "hit_rate": 79.4
+   },
+   "오전": {
+    "n": 17,
+    "hits": 12,
+    "hit_rate": 70.6
+   }
+  },
+  "by_grade": {
+   "미수집": {
+    "n": 86,
+    "hits": 68,
+    "hit_rate": 79.1
+   }
+  },
+  "by_condition": {
+   "미수집": {
+    "n": 86,
+    "hits": 68,
+    "hit_rate": 79.1
+   }
+  },
+  "by_weather": {
+   "미수집": {
+    "n": 86,
+    "hits": 68,
+    "hit_rate": 79.1
+   }
+  },
+  "note": "grade/condition/weather 는 현재 미수집(슬롯 준비됨) — 수집 배선 시 자동 집계."
+ },
+ "cumulative_pattern_reliability": {
+  "마감급락": {
+   "label": "급락 감지 적중",
+   "hit": 52,
+   "n": 65,
+   "rate": 80.0
+  },
+  "쌍승역전": {
+   "label": "쌍승 역전 적중",
+   "hit": 4,
+   "n": 15,
+   "rate": 26.7
+  },
+  "전적이중수렴": {
+   "label": "전적 유력마 적중(이중수렴 근사)",
+   "hit": 405,
+   "n": 714,
+   "rate": 56.7
+  },
+  "추천종합": {
+   "label": "추천 종합 적중",
+   "hit": 1026,
+   "n": 2042,
+   "rate": 50.2
+  }
+ },
+ "key_learnings": [],
+ "missed_opportunities": [],
+ "pattern_discoveries": [],
+ "system_improvements": [],
+ "tomorrow_focus": [],
+ "generated_at": "2026-12-06 22:06:58"
+}
