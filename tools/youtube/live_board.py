@@ -23,7 +23,7 @@
       카톡 발송 기록 파일(data/kakao_sent)은 아직 열지 않는다. 결과·배당은 data/race_results(공식 확정)만
    ④ 본 서버(8011)·추천 경로 무변경 — 저장 파일 읽기만(서버에 요청하지 않는다)
 """
-import os, sys, io, json, time, re
+import os, sys, io, json, time, re, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -45,9 +45,17 @@ MONEY_BASE_SEC = 180         # 돈 몰림 공식 재확인: 알림 시점 공식
 MONEY_OFFICIAL_DROP = 15.0   # 공식 틱으로 이만큼(%) 이상 내린 조합만 띠에 싣는다(카톡 문턱 25 보다 느슨 · 확인용)
 RES_DIR = os.path.join(BASE, "data", "race_results")
 FLASH_SEC = int(os.environ.get("LIVE_BOARD_FLASH_SEC", "75"))               # 결과 확정 뒤 이 시간(초) 동안 「적중」 카드를 띄운다(확정 시각 = race_results 파일 시각)
+# [2026-12-07 대표 「제안대로」] 고배당은 크게 · 본전권은 작게 · 카드 시간은 「처음 화면에 뜬 때」부터 센다.
+BIG_PAY = float(os.environ.get("LIVE_BOARD_BIG_PAY", "10"))          # 이 배당 이상 적중 = 「고배당 적중」 카드
+SMALL_PAY = float(os.environ.get("LIVE_BOARD_SMALL_PAY", "2"))       # 이 배당 미만 적중 = 카드 없이 띠에 「본전권」
+BIG_FLASH_SEC = int(os.environ.get("LIVE_BOARD_BIG_FLASH_SEC", "120"))
+FLASH_PENDING_SEC = int(os.environ.get("LIVE_BOARD_FLASH_PENDING_SEC", "2400"))   # 확정 뒤 이 시간 안이면 화면이 비는 때를 기다려 띄운다
+HIGHLIGHT_DAYS = int(os.environ.get("LIVE_BOARD_HIGHLIGHT_DAYS", "30"))
 STAT = {"blocked_src": 0, "banned_hit": 0, "sched_fail": 0, "money_unconfirmed": 0,
-        "result_flash": 0, "result_seen": 0}
-_EVAL = {}                   # rk -> 회원 추천 채점(결과가 들어온 뒤엔 바뀌지 않으므로 한 번만 읽는다)
+        "result_flash": 0, "result_seen": 0, "big_flash": 0, "small_hit": 0, "flash_wait": 0}
+_FLASH_FIRST = {}            # (ymd, rk) -> 카드를 처음 띄운 시각(재기동하면 비워져 PENDING 안의 적중은 한 번 더 뜬다)
+_HL = {"t": 0, "data": None, "busy": False}
+_EVAL = {}                   # (ymd, rk) -> 회원 추천 채점(결과가 들어온 뒤엔 바뀌지 않으므로 한 번만 읽는다)
 _FLASH_SEEN = set()
 _PICK_LAST = {}               # rk -> 발주 전 마지막 맛보기 픽(발주 뒤 고정용 · 재기동하면 비워진다)
 _BLOCKED_SEEN = set()        # blocked_src 는 (경주·틱) 한 번만 센다 — 폴링마다 늘면 「새로 막힌 것」이 안 보인다
@@ -152,12 +160,24 @@ def _combos(lst, n):
     return out
 
 
+def _hit_pay(ev):
+    """적중 배당(공식 확정만) — 복승·삼복승 중 큰 값. 없으면 0(배당 미확정 적중)."""
+    best = 0.0
+    for k in ("qPay", "tPay"):
+        try:
+            best = max(best, float(ev.get(k) or 0))
+        except (TypeError, ValueError):
+            pass
+    return best
+
+
 def _member_eval(rk, ymd, kind):
     """확정 결과 × 회원 추천(판정 명단 = 회원 수신분에 맞춘 명단) 채점.
     결과·배당은 race_results(공식 확정)만. 결과가 아직 없으면 None.
     반환 confirmedAt = race_results 파일 시각(처음 저장된 시각 ≈ 확정이 들어온 시각)."""
-    if rk in _EVAL:
-        return _EVAL[rk]
+    # 🔴 키에 날짜를 넣는다 — rk 만 쓰면 자정을 넘긴 프로그램이 어제 「다마노 10경주」 채점을 오늘 것으로 낸다(원칙 16)
+    if (ymd, rk) in _EVAL:
+        return _EVAL[(ymd, rk)]
     p = os.path.join(RES_DIR, "%s_%s.json" % (ymd, rk.replace(" ", "_")))
     if not os.path.exists(p):
         return None
@@ -182,34 +202,122 @@ def _member_eval(rk, ymd, kind):
           "qHit": j(top2) if qhit else None, "qPay": pay.get("quinella") if (qhit and off) else None,
           "tHit": j(top3) if thit else None, "tPay": tpay if (thit and off) else None,
           "hit": bool(qhit or thit), "hasPicks": bool(qs or ts),
-          "official": off,
+          "official": off, "kind": kind,
           "confirmedAt": os.path.getmtime(p)}
-    _EVAL[rk] = ev
+    ev["pay"] = _hit_pay(ev)
+    ev["tier"] = ("big" if ev["pay"] >= BIG_PAY else ("small" if 0 < ev["pay"] < SMALL_PAY else "normal")) if ev["hit"] else None
+    _EVAL[(ymd, rk)] = ev
     STAT["result_seen"] += 1
     return ev
 
 
-def _results_of(cards, kind, now, ymd):
-    """그 종목의 「직전 결과」·「적중 카드」·「오늘 적중 n/m」."""
+def _flash_sec(e):
+    return BIG_FLASH_SEC if e.get("tier") == "big" else FLASH_SEC
+
+
+def _results_of(cards, kind, now, ymd, v=None):
+    """그 종목의 「직전 결과」·「적중 카드」·「오늘 적중 n/m」.
+    카드 시간은 확정 시각이 아니라 **처음 화면에 뜬 때**부터 센다 — 결과가 다음 경주 발주 직전에 몰려
+    카드가 한 번도 못 뜨던 것(2026-12-06 기후 3·4·5R 연속). 다음 경주 발주 2분 전 ~ 발주, 발주 전 돈 몰림 때는
+    새 카드를 시작하지 않고 기다렸다가(FLASH_PENDING_SEC 안) 화면이 비면 띄운다. 2배 미만은 카드 없이 띠에만."""
     evs = []
     for c in cards:
         if c["kind"] != kind or c["postEpoch"] > now:
             continue
         ev = _member_eval(c["raceKey"], ymd, kind)
         if ev and ev["hasPicks"]:
+            ev = dict(ev)
+            ev["postTime"] = c.get("postTime")
             evs.append(ev)
     if not evs:
         return None
     last = max(evs, key=lambda e: e["confirmedAt"])
     flash = None
-    hits = [e for e in evs if e["hit"] and 0 <= now - e["confirmedAt"] < FLASH_SEC]
-    if hits:
-        flash = max(hits, key=lambda e: e["confirmedAt"])
-        if flash["rk"] not in _FLASH_SEEN:
-            _FLASH_SEEN.add(flash["rk"])
-            STAT["result_flash"] += 1
+    # ① 이미 띄우는 중이면 끝까지 유지
+    for e in evs:
+        t0 = _FLASH_FIRST.get((ymd, e["rk"]))
+        if t0 and now - t0 < _flash_sec(e):
+            flash = e
+            break
+    if flash is None:
+        cand = [e for e in evs if e["hit"] and e.get("tier") != "small"
+                and 0 <= now - e["confirmedAt"] < FLASH_PENDING_SEC and (ymd, e["rk"]) not in _FLASH_FIRST]
+        if cand:
+            cand.sort(key=lambda e: (0 if e.get("tier") == "big" else 1, e["confirmedAt"]))
+            e = cand[0]
+            left = (v.get("post") - now) if (v and v.get("post")) else None
+            blocked = bool(left is not None and ((0 < left < 120 + _flash_sec(e))
+                                                 or (v.get("money") and left > 0)))
+            if blocked:
+                STAT["flash_wait"] += 1
+            else:
+                _FLASH_FIRST[(ymd, e["rk"])] = now
+                flash = e
+                STAT["result_flash"] += 1
+                if e.get("tier") == "big":
+                    STAT["big_flash"] += 1
+    for e in evs:
+        if e.get("tier") == "small" and e["rk"] not in _FLASH_SEEN:
+            _FLASH_SEEN.add(e["rk"])
+            STAT["small_hit"] += 1
     return {"last": last, "flash": flash,
             "tally": {"hit": sum(1 for e in evs if e["hit"]), "n": len(evs)}}
+
+
+def _highlights_build():
+    """최근 HIGHLIGHT_DAYS 일 회원 추천 적중 중 BIG_PAY 이상(공식 확정 배당) + 같은 기간 적중 n/m."""
+    import datetime
+    since = (datetime.date.today() - datetime.timedelta(days=HIGHLIGHT_DAYS)).strftime("%Y_%m_%d")
+    top, tally = [], {"c": [0, 0], "h": [0, 0]}
+    try:
+        names = sorted(os.listdir(RES_DIR))
+    except Exception:
+        names = []
+    for fn in names:
+        m = re.match(r"(\d{4}_\d{2}_\d{2})_(.+)\.json$", fn)
+        if not m or m.group(1) < since:
+            continue
+        ymd, rk = m.group(1), m.group(2).replace("_", " ")
+        d = _read_json(os.path.join(ALOG_DIR, fn)) or {}
+        sp, cat = d.get("sport"), d.get("category")
+        kind = "c" if sp == "cycle" else ("h" if sp == "horse" and cat == "japan_local" else None)
+        if not kind:
+            continue
+        ev = _member_eval(rk, ymd, kind)
+        if not (ev and ev["hasPicks"]):
+            continue
+        tally[kind][1] += 1
+        if ev["hit"]:
+            tally[kind][0] += 1
+            if ev["pay"] >= BIG_PAY:
+                kinds = []
+                if ev.get("qPay"):
+                    kinds.append("복승 %s %s배" % (ev["qHit"], ev["qPay"]))
+                if ev.get("tPay"):
+                    kinds.append("삼복승 %s %s배" % (ev["tHit"], ev["tPay"]))
+                top.append({"date": "%d/%d" % (int(ymd[5:7]), int(ymd[8:10])), "kind": kind,
+                            "venue": ev["venue"], "no": ev["no"], "pay": ev["pay"], "what": " · ".join(kinds)})
+    top.sort(key=lambda x: -x["pay"])
+    return {"days": HIGHLIGHT_DAYS, "big": BIG_PAY, "n": len(top), "top": top[:12],
+            "nC": sum(1 for x in top if x["kind"] == "c"), "nH": sum(1 for x in top if x["kind"] == "h"),
+            "tally": tally}
+
+
+def _highlights():
+    """30분마다 새로 만든다(수천 파일 · 처음 몇 초) — 요청은 막지 않고 직전 값을 준다."""
+    if (_HL["data"] is None or time.time() - _HL["t"] > 1800) and not _HL["busy"]:
+        _HL["busy"] = True
+
+        def run():
+            try:
+                _HL["data"] = _highlights_build()
+                _HL["t"] = time.time()
+            except Exception as e:
+                print("[방송화면] 고배당 모음 실패:", str(e)[:120])
+            finally:
+                _HL["busy"] = False
+        threading.Thread(target=run, daemon=True).start()
+    return _HL["data"]
 
 
 def _support(q):
@@ -408,10 +516,22 @@ def state(qs):
             except Exception as e:
                 print("[방송화면] 경주 구성 실패:", card.get("raceKey"), str(e)[:120])
         try:
-            out[k + "R"] = _results_of(cards, k, out["now"], ymd)
+            out[k + "R"] = _results_of(cards, k, out["now"], ymd, out[k])
         except Exception as e:
             out[k + "R"] = None
             print("[방송화면] 결과 채점 실패:", k, str(e)[:120])
+    out["hl"] = _highlights()
+    # 미리보기 전용 ?demo=big|normal|small — 지난 적중 하나를 경륜 판에 띄운다(실방송 화면엔 영향 없음)
+    demo = (qs.get("demo") or [None])[0]
+    if demo in ("big", "normal", "small"):
+        pool = [e for (_y, _r), e in list(_EVAL.items()) if e.get("tier") == demo]
+        if pool:
+            e = dict(max(pool, key=lambda x: x["pay"]) if demo != "small" else pool[-1])
+            dk = e.get("kind") if e.get("kind") in ("c", "h") else "c"
+            R = dict(out.get(dk + "R") or {"tally": {"hit": 0, "n": 0}})
+            R["last"] = e
+            R["flash"] = None if demo == "small" else e
+            out[dk + "R"], out[dk] = R, None
     out["stat"] = dict(STAT)
     return _scrub(out)
 
@@ -471,6 +591,16 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .fl .st{font-size:76px;font-weight:900;color:#111;background:#ffd23f;border-radius:18px;padding:6px 40px;box-shadow:0 0 48px rgba(255,210,63,.45)}
 .fl .cb{display:flex;gap:22px;align-items:baseline;justify-content:center;flex-wrap:wrap}.fl .cb span{font-size:30px;color:#c9d3e0}.fl .cb b{font-size:52px;font-weight:900;color:#ffd23f}.fl .cb i{font-style:normal;font-size:40px;font-weight:900;color:#fff}
 .fl .ls{font-size:19px;color:#93a1b5;line-height:1.5}.fl .tl{font-size:22px;color:#c9d3e0}.fl .tl b{color:#ffd23f}
+.fl.big{background:radial-gradient(ellipse at center,#6b4a00 0%,#2a1d05 45%,#131a26 80%)}
+.fl.big .st{font-size:92px;background:linear-gradient(180deg,#ffe27a,#ffb800);box-shadow:0 0 80px rgba(255,190,0,.7)}
+.fl.big .cb i{font-size:72px;color:#ffd23f}.fl .pt{font-size:20px;color:#93a1b5}
+.prv .sm{color:#c9d3e0;background:#2a3550;border-radius:6px;padding:2px 10px;font-weight:700}
+.hl{flex:1;display:flex;flex-direction:column;gap:10px;padding:22px 28px;min-height:0}
+.hl h3{font-size:26px;font-weight:900}.hl h3 em{font-style:normal;color:#ffd23f}
+.hl .hs{font-size:16px;color:#93a1b5;margin-top:-6px}
+.hr{display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:10px;background:#182131;font-size:21px;white-space:nowrap;overflow:hidden}
+.hr .d{width:60px;color:#93a1b5;font-size:18px}.hr .tag{font-size:15px;padding:3px 9px}.hr .r{font-weight:700;width:150px}.hr .w{color:#c9d3e0;overflow:hidden;text-overflow:ellipsis}.hr .hp{margin-left:auto;font-size:28px;font-weight:900;color:#ffd23f}
+.hl .hf{margin-top:auto;font-size:17px;color:#93a1b5}.hl .hf b{color:#e8eef6}
 .wait{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#93a1b5}
 .wait b{font-size:72px;font-weight:900;color:#ffd23f}.wait span{font-size:24px}
 .op{height:944px;display:flex;flex-direction:column;margin-top:0}
@@ -495,7 +625,8 @@ const fmt=v=>v>=100?String(Math.round(v)):Number(v).toFixed(1);
 const key=(a,b)=>a<b?a+"+"+b:b+"+"+a;
 let S=null,T0=0,SIG="";
 const qs=location.search;
-const FORCE=new URLSearchParams(location.search).get("force");   // 미리보기 전용: live | money | wait
+const FORCE=new URLSearchParams(location.search).get("force");
+const DEMO=new URLSearchParams(location.search).get("demo");   // 미리보기 전용: big | normal | small   // 미리보기 전용: live | money | wait
 const nowS=()=>S?S.now+(Date.now()-T0)/1000:Date.now()/1000;
 function mmss(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(x).padStart(2,"0")}
 function modeOf(v,now){
@@ -570,21 +701,27 @@ function hitLine(e){const p=[];
   return p.join('<span style="width:24px"></span>')}
 function flashCard(e,name,R){const o=e.order.filter(x=>x!=null).join(" - ");
   const all=e.q.map(esc).join(" · ")+(e.t.length?"  /  삼복승 "+e.t.map(esc).join(" · "):"");
-  return `<div class="fl"><span class="a">결과 확정 · ${esc(name)}</span><span class="rn">${esc(e.venue)} ${esc(e.no)}R</span><span class="od">${esc(o)}</span>
-  <span class="st">회원 추천 적중</span><div class="cb">${hitLine(e)}</div>
+  const big=e.tier==="big";
+  return `<div class="fl${big?" big":""}"><span class="a">결과 확정 · ${esc(name)}</span><span class="rn">${esc(e.venue)} ${esc(e.no)}R${e.postTime?` <span class="pt">· ${esc(e.postTime)} 발주</span>`:""}</span><span class="od">${esc(o)}</span>
+  <span class="st">${big?"고배당 적중":"회원 추천 적중"}</span><div class="cb">${hitLine(e)}</div>
   <span class="ls">발주 5분 전 회원 카톡으로 나간 조합<br>복승 ${all}</span>
   <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주</span></div>`}
 function prevLine(e,R){const o=e.order.filter(x=>x!=null).join("-");
-  const h=e.hit?`<span class="ok">회원 추천 적중 ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:'<span class="no">회원 추천 빗나감</span>';
+  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:'<span class="no">회원 추천 빗나감</span>';
   return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주</span></div>`}
 function flashOn(v,kind,now){const R=S[kind+"R"];if(!R||!R.flash)return null;
   const m=modeOf(v,now);
   if(m==="money"&&v.post&&v.post>now)return null;               // 발주 전 돈 몰림이 우선(발주 뒤엔 적중 카드가 우선 — 리허설 코치 1R 카드가 가려졌다)
   if(m==="live"&&v.post&&v.post-now>0&&v.post-now<120)return null;   // 발주 2분 전부터 발주까지는 배당표를 가리지 않는다
   return R.flash}
+function hlBoard(rows){const H=S.hl;if(!H||!H.top||!H.top.length)return "";
+  const t=H.tally||{};const tc=t.c||[0,0],th=t.h||[0,0];
+  const li=H.top.slice(0,rows).map(x=>`<div class="hr"><span class="d">${esc(x.date)}</span><span class="tag ${x.kind}">${x.kind==="c"?"경륜":"지방"}</span><span class="r">${esc(x.venue)} ${esc(x.no)}R</span><span class="w">${esc(x.what)}</span><span class="hp">${esc(fmt(x.pay))}배</span></div>`).join("");
+  return `<div class="hl"><h3>최근 ${esc(H.days)}일 회원 추천 <em>고배당 적중</em></h3><span class="hs">${esc(H.big)}배 이상 ${esc(H.n)}건 (경륜 ${esc(H.nC)} · 지방경마 ${esc(H.nH)}) · 공식 확정 배당</span>${li}
+  <span class="hf">같은 기간 회원 추천 적중 · 경륜 <b>${esc(tc[0])}</b> / ${esc(tc[1])}경주 · 지방경마 <b>${esc(th[0])}</b> / ${esc(th[1])}경주 — 빗나간 경주도 함께 셉니다</span></div>`}
 function panel(v,kind,now){
   const name=kind==="c"?"경륜":"지방경마";const mode=modeOf(v,now);const R=S[kind+"R"];const fl=flashOn(v,kind,now);
-  if(mode==="none"&&!fl)return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span></div><div class="wait"><span>오늘 남은 경주가 없습니다</span></div>${R&&R.last?prevLine(R.last,R):""}</div>`;
+  if(mode==="none"&&!fl){const hb=hlBoard(9);return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><span style="font-size:20px">오늘 남은 경주가 없습니다</span></div></div>${hb||'<div class="wait"><span>오늘 남은 경주가 없습니다</span></div>'}${R&&R.last?prevLine(R.last,R):""}</div>`}
   if(mode==="none")return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span></div>${flashCard(fl,name,R)}</div>`;
   const field=v.n?(v.n+(kind==="c"?"차":"두")):"";
   const head=`<div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><b>${esc(v.venue)} ${esc(v.no||"")}R</b><span>발주 ${esc(v.postTime||"")}${field?" · "+field:""} · 공식 배당 ${esc(v.ticks)}틱</span></div><div class="cdw"><span class="cdl"></span><span class="cd" data-post="${esc(v.post)}" data-mode="${mode}"></span></div></div>`;
@@ -598,7 +735,7 @@ function opening(now){
   const vs=S.venues||[];const col=k=>vs.filter(v=>v.kind===k).map(v=>`<div class="vr${v.end<now?" done":""}"><b>${esc(v.name)}</b><span>${esc(v.first)}~${esc(v.last)} · ${esc(v.n)}R</span></div>`).join("")||'<div class="vr"><span>개최 없음</span></div>';
   const d=new Date(now*1000);
   return `<div class="op"><div class="opm"><div class="opl"><span class="a">다음 경주까지</span><span class="b" id="opcd" data-post="${nx?esc(nx.post):""}"></span><span class="c">${nx?(nx.kind==="c"?"경륜 ":"지방경마 ")+esc(nx.venue)+" "+esc(nx.no)+"R · "+esc(nx.postTime)+" 발주":"오늘 남은 경주가 없습니다"}</span><span class="a" style="font-size:24px">발주 10분 전부터 배당표가 자동으로 켜집니다</span></div>
-  <div class="opr"><h2>오늘 방송 일정 · ${d.getMonth()+1}월 ${d.getDate()}일</h2><div class="cols"><div class="col"><span class="tag c">경륜</span>${col("c")}</div><div class="col"><span class="tag h">지방경마</span>${col("h")}</div></div></div></div>
+  ${(!nx&&S.hl&&S.hl.top&&S.hl.top.length)?`<div class="opr" style="padding:0">${hlBoard(10)}</div>`:`<div class="opr"><h2>오늘 방송 일정 · ${d.getMonth()+1}월 ${d.getDate()}일</h2><div class="cols"><div class="col"><span class="tag c">경륜</span>${col("c")}</div><div class="col"><span class="tag h">지방경마</span>${col("h")}</div></div></div>`}</div>
   <div class="how"><div><b>배당표 보는 법</b><span>가로 번호와 세로 번호가 만나는 칸이 그 두 번호의 복승 배당입니다. 노란 테두리는 인기 1~3위입니다.</span></div><div><b>갈색 칸</b><span>5분 전보다 배당이 10% 넘게 떨어진 조합입니다. 그 조합에 돈이 들어오고 있다는 뜻입니다.</span></div><div><b>주황 띠</b><span>마감 2분 안에 한 번호로 돈이 몰리면 뜹니다. 맞을 때도 빗나갈 때도 결과까지 그대로 보여 드립니다.</span></div></div></div>`;
 }
 function render(){
@@ -606,7 +743,7 @@ function render(){
   document.getElementById("ch").textContent=S.channel||"";
   const mc=modeOf(S.c,now),mh=modeOf(S.h,now);
   const fc=flashOn(S.c,"c",now),fh=flashOn(S.h,"h",now);
-  const idle=(mc==="wait"||mc==="none")&&(mh==="wait"||mh==="none")&&!fc&&!fh;
+  const idle=(mc==="wait"||mc==="none")&&(mh==="wait"||mh==="none")&&!fc&&!fh&&!DEMO;
   const sig=JSON.stringify([idle,mc,mh,S.now,fc&&fc.rk,fh&&fh.rk]);
   if(sig!==SIG){SIG=sig;
     document.getElementById("stage").innerHTML=idle?opening(now):`<div class="main">${panel(S.c,"c",now)}${panel(S.h,"h",now)}</div>`;
@@ -622,7 +759,7 @@ function tick(){
     const s=p-now;if(s>0){e.className="cd"+(m==="money"?" m":"");e.textContent=mmss(s);l.textContent="발주까지"}else{e.className="cd off";e.textContent="발주 후";l.textContent=""}});
   document.querySelectorAll(".cdw2,#opcd").forEach(e=>{const p=+e.dataset.post;e.textContent=p?mmss(p-now):""});
   if(!S)return;const mc=modeOf(S.c,now),mh=modeOf(S.h,now),fc=flashOn(S.c,"c",now),fh=flashOn(S.h,"h",now);
-  if(JSON.stringify([(mc==="wait"||mc==="none")&&(mh==="wait"||mh==="none")&&!fc&&!fh,mc,mh,S.now,fc&&fc.rk,fh&&fh.rk])!==SIG)render();
+  if(JSON.stringify([(mc==="wait"||mc==="none")&&(mh==="wait"||mh==="none")&&!fc&&!fh&&!DEMO,mc,mh,S.now,fc&&fc.rk,fh&&fh.rk])!==SIG)render();
 }
 async function load(){
   try{const r=await fetch("/api/state"+qs,{cache:"no-store"});S=await r.json();T0=Date.now();render()}catch(e){}
