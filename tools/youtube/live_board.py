@@ -49,6 +49,7 @@ STAT = {"blocked_src": 0, "banned_hit": 0, "sched_fail": 0, "money_unconfirmed":
         "result_flash": 0, "result_seen": 0}
 _EVAL = {}                   # rk -> 회원 추천 채점(결과가 들어온 뒤엔 바뀌지 않으므로 한 번만 읽는다)
 _FLASH_SEEN = set()
+_PICK_LAST = {}               # rk -> 발주 전 마지막 맛보기 픽(발주 뒤 고정용 · 재기동하면 비워진다)
 _BLOCKED_SEEN = set()        # blocked_src 는 (경주·틱) 한 번만 센다 — 폴링마다 늘면 「새로 막힌 것」이 안 보인다
 
 
@@ -324,6 +325,12 @@ def _race_view(card, ymd):
         result = {"order": [res.get("1st"), res.get("2nd"), res.get("3rd")],
                   "quinella": (res.get("payouts") or {}).get("quinella")}
     picks = _alog_picks(rk, ymd) if SHOW_PICKS else None
+    # 발주 뒤에는 발주 전에 마지막으로 보인 픽으로 고정(분석 기록이 발주 뒤에도 갱신돼 「축 2번→1번」으로 바뀌어 보였다 · 리허설 와카야마 10R)
+    if time.time() < post:
+        if picks:
+            _PICK_LAST[rk] = picks
+    elif rk in _PICK_LAST:
+        picks = _PICK_LAST[rk]
     post_time = card.get("postTime") or (time.strftime("%H:%M", time.localtime(post)) if d.get("deadline_epoch") else "")
     return {
         "kind": card.get("kind"), "rk": rk, "venue": _venue_name(card.get("venue") or rk.split(" ")[0]),
@@ -544,7 +551,7 @@ function prevLine(e,R){const o=e.order.filter(x=>x!=null).join("-");
   return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주</span></div>`}
 function flashOn(v,kind,now){const R=S[kind+"R"];if(!R||!R.flash)return null;
   const m=modeOf(v,now);
-  if(m==="money")return null;                                   // 마감 직전 돈 몰림이 우선
+  if(m==="money"&&v.post&&v.post>now)return null;               // 발주 전 돈 몰림이 우선(발주 뒤엔 적중 카드가 우선 — 리허설 코치 1R 카드가 가려졌다)
   if(m==="live"&&v.post&&v.post-now>0&&v.post-now<120)return null;   // 발주 2분 전부터 발주까지는 배당표를 가리지 않는다
   return R.flash}
 function panel(v,kind,now){
