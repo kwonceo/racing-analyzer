@@ -377,12 +377,14 @@ function modeOf(v,now){
 }
 function matrix(v,mode){
   const n=v.n||0;if(n<2)return '<div class="wait"><span>공식 배당 수집 대기</span></div>';
-  const H=n<=9?66:(n<=12?37:30),F=n<=9?24:(n<=12?14:12);
+  // 위 삼각형만 그린다: 행 1~n-1 · 열 2~n (2026-12-06 리허설 — 9대 경주에서 마지막 빈 줄이 아래 맛보기와 겹쳤다)
+  const H=Math.max(28,Math.min(66,Math.floor(560/n))),F=Math.max(12,Math.min(24,Math.round(H*0.37)));
   const ents=Object.entries(v.q).sort((a,b)=>a[1]-b[1]);const lows=ents.slice(0,3).map(e=>e[0]);
   const hit=v.result&&v.result.order[0]&&v.result.order[1]?key(v.result.order[0],v.result.order[1]):null;
   const mh=mode==="money"&&v.money?v.money.horse:null;
   let h="";
-  for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
+  for(let i=0;i<n;i++)for(let j=0;j<=n;j++){
+    if(j===1)continue;
     if(!i&&!j){h+='<div class="cl"></div>';continue}
     if(!i||!j){const no=i||j;h+=`<div class="cl hd${no===mh?" mh":""}">${no}</div>`;continue}
     if(j<=i){h+=`<div class="cl${i===j?" dg":""}"></div>`;continue}
@@ -395,7 +397,7 @@ function matrix(v,mode){
     if(mode==="result"){c+=(k===hit?" hit":" dim")}
     h+=`<div class="${c}">${fmt(x)}</div>`;
   }
-  return `<div class="grid" style="grid-template-columns:repeat(${n+1},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
+  return `<div class="grid" style="grid-template-columns:repeat(${n},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
   <div class="lg"><span><i style="background:#6b4a12"></i>5분 전보다 10%↓</span><span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
 }
 function side(v,mode){
