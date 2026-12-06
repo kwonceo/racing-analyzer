@@ -1,32 +1,6 @@
 {
   "patterns": [
     {
-      "race": "카나자와 6경주",
-      "horse_no": 7,
-      "recent_avg": 7.0,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-11-29"
-    },
-    {
-      "race": "오비히로 6경주",
-      "horse_no": 1,
-      "recent_avg": 5.0,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-29"
-    },
-    {
-      "race": "오비히로 6경주",
-      "horse_no": 4,
-      "recent_avg": 6.0,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-11-29"
-    },
-    {
       "race": "오비히로 6경주",
       "horse_no": 9,
       "recent_avg": 7.2,
@@ -4593,16 +4567,44 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-06"
+    },
+    {
+      "race": "오비히로 2경주",
+      "horse_no": 3,
+      "recent_avg": 5.4,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-06"
+    },
+    {
+      "race": "오비히로 2경주",
+      "horse_no": 1,
+      "recent_avg": 6.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-06"
+    },
+    {
+      "race": "오비히로 2경주",
+      "horse_no": 2,
+      "recent_avg": 6.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-06"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21168,
-      "hit": 2986
+      "count": 21172,
+      "hit": 2987
     },
     "전체부진마": {
-      "count": 33251,
-      "hit": 8443
+      "count": 33259,
+      "hit": 8446
     },
     "대규모급락": {
       "count": 2,
@@ -4612,8 +4614,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12083,
-      "hit": 5457
+      "count": 12087,
+      "hit": 5459
     },
     "급락동반": {
       "count": 999,
