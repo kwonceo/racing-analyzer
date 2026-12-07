@@ -141,9 +141,18 @@ def _alog_picks(rk, ymd):
     kh = cp.get("keyHorses") or d.get("keyHorses") or []
     fq = cp.get("finalQuinellas") or []
     pair = fq[0].get("combo") if fq and isinstance(fq[0], dict) else None
-    if not kh and not pair:
+    # 대표 2026-12-07 「배당판에 색이 있어야 — 어떤 게 유력이고 추천인지 구분이 어렵다」
+    # rec = 판정 명단(displayedCombos.quinellas · T-5 뒤로는 회원 카톡 수신분과 같은 명단) · kh = 유력마 상위 3
+    rec = _combos(((cp.get("displayedCombos") or {}).get("quinellas")), 2)
+    khs = []
+    for x in kh[:3]:
+        try:
+            khs.append(int(x))
+        except (TypeError, ValueError):
+            pass
+    if not kh and not pair and not rec:
         return None
-    return {"axis": kh[0] if kh else None, "pair": pair}
+    return {"axis": kh[0] if kh else None, "pair": pair, "rec": rec, "kh": khs}
 
 
 def _combos(lst, n):
@@ -567,6 +576,8 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .cl.mr{background:#2e2410}.cl.mr.dr{background:#6b4a12}
 .cl.dim{color:#7d8a9c}.cl.dim.dr{background:#3a2c12;color:#b39a62}
 .cl.hit{background:#ffd23f;color:#111;border-color:#fff;font-weight:900}
+.cl.rc{background:#17773f;color:#fff;font-weight:900}.cl.rc.dr{background:#17773f;color:#ffd98a}.cl.rc.dim{background:#123a24;color:#9fc7ad}
+.cl.hd.kh{background:#2f6fe0;color:#fff}
 .lg{display:flex;gap:18px;font-size:14px;color:#93a1b5;align-items:center;margin-top:4px}
 .lg i{display:inline-block;width:16px;height:16px;border-radius:3px;margin-right:6px;vertical-align:-3px}
 .sd{width:236px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
@@ -574,7 +585,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .sr{display:flex;align-items:center;gap:10px;padding:4px 8px;border-radius:8px}
 .sr.mh{background:#3a2c0c}.sr.win{background:#2a3550}
 .bd{width:34px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;font-weight:900;font-size:17px;background:#24324a}
-.sr.mh .bd{background:#f2a516;color:#111}.sr.win .bd{background:#ffd23f;color:#111}
+.sr.kh .bd{background:#2f6fe0;color:#fff}.sr.mh .bd{background:#f2a516;color:#111}.sr.win .bd{background:#ffd23f;color:#111}
 .bar{flex:1;height:8px;background:#233047;border-radius:4px;overflow:hidden}.bar div{height:100%;background:#4a8cf0}.sr.mh .bar div{background:#f2a516}
 .sv{width:64px;text-align:right;font-weight:700}.ar{width:18px;font-size:16px;color:#7d8a9c}.ar.dn{color:#f2a516}
 .bt{height:112px;flex-shrink:0;padding:0 28px;display:flex;align-items:center;gap:20px;border-top:1px solid #233047}
@@ -647,23 +658,25 @@ function matrix(v,mode){
   const ents=Object.entries(v.q).sort((a,b)=>a[1]-b[1]);const lows=ents.slice(0,3).map(e=>e[0]);
   const hit=v.result&&v.result.order[0]&&v.result.order[1]?key(v.result.order[0],v.result.order[1]):null;
   const mh=mode==="money"&&v.money?v.money.horse:null;
+  const P=v.picks||{},rec=(P.rec||[]).map(c=>key(c[0],c[1])),khs=P.kh||[];
   let h="";
   for(let i=0;i<n;i++)for(let j=0;j<=n;j++){
     if(j===1)continue;
     if(!i&&!j){h+='<div class="cl"></div>';continue}
-    if(!i||!j){const no=i||j;h+=`<div class="cl hd${no===mh?" mh":""}">${no}</div>`;continue}
+    if(!i||!j){const no=i||j;h+=`<div class="cl hd${no===mh?" mh":(khs.indexOf(no)>=0?" kh":"")}">${no}</div>`;continue}
     if(j<=i){h+=`<div class="cl${i===j?" dg":""}"></div>`;continue}
     const k=key(i,j),x=v.q[k],x5=v.q5[k];
     if(!x){h+='<div class="cl od"></div>';continue}
     let c="cl od";
     if(x5&&(x5-x)/x5>=0.10)c+=" dr";
     if(lows.indexOf(k)>=0)c+=" tp";
+    if(rec.indexOf(k)>=0)c+=" rc";
     if(mh&&(i===mh||j===mh))c+=" mr";
     if(mode==="result"){c+=(k===hit?" hit":" dim")}
     h+=`<div class="${c}">${fmt(x)}</div>`;
   }
   return `<div class="grid" style="grid-template-columns:repeat(${n},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
-  <div class="lg"><span><i style="background:#6b4a12"></i>5분 전보다 10%↓</span><span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
+  <div class="lg">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}<span><i style="background:#6b4a12"></i>5분 전보다 10%↓</span><span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
 }
 function side(v,mode){
   const n=v.n||0,win=Object.keys(v.win||{}).length>=2;let rows=[],title,note;
@@ -673,9 +686,9 @@ function side(v,mode){
   }else{title=v.kind==="c"?"차량별 복승 지지율 · 5분 전 대비":"번호별 복승 지지율 · 5분 전 대비";note="지지율 = 그 번호가 든 복승 조합에 걸린 돈의 몫";
     rows=Object.entries(v.support||{}).map(([k,x])=>{const p=(v.support5||{})[k];return {no:+k,val:x.toFixed(1)+"%",ch:p?-(x-p)/10:0,pct:Math.min(100,x*3),s:-x}}).sort((a,b)=>a.s-b.s);
   }
-  const ord=v.result?v.result.order:[],mh=mode==="money"&&v.money?v.money.horse:null;
+  const ord=v.result?v.result.order:[],mh=mode==="money"&&v.money?v.money.horse:null,khs=(v.picks||{}).kh||[];
   const pad=n>12?"1px 8px":(n<=9?"9px 8px":"3px 8px"),fs=n<=9?"20px":"16px";
-  return `<div class="sd"><div class="t">${title}</div>${rows.map(r=>{const c=r.no===mh?" mh":(mode==="result"&&ord.indexOf(r.no)>=0?" win":"");
+  return `<div class="sd"><div class="t">${title}</div>${rows.map(r=>{const c=r.no===mh?" mh":(mode==="result"&&ord.indexOf(r.no)>=0?" win":(khs.indexOf(r.no)>=0?" kh":""));
     const a=r.ch<=-0.10?'<span class="ar dn">▼</span>':(r.ch>=0.10?'<span class="ar">▲</span>':'<span class="ar"></span>');
     return `<div class="sr${c}" style="padding:${pad}"><span class="bd">${r.no}</span><div class="bar"><div style="width:${r.pct.toFixed(0)}%"></div></div><span class="sv" style="font-size:${fs}">${esc(r.val)}</span>${a}</div>`}).join("")}<div class="nt">${note}</div></div>`;
 }
