@@ -92,7 +92,7 @@ def build_html(ymd, rows, channel=""):
         secs.append(
             '<section><h2>%s <span>추천 %d경주</span></h2>'
             '<div class="big3"><div><em>%d</em><small>적중 / %d</small></div>'
-            '<div><em>%d</em><small>와이드(두 말 3착 안)</small></div>'
+            '<div><em>%d</em><small>포착(추천 두 말 3착 안)</small></div>'
             '<div><em>%d</em><small>빗나감</small></div></div>'
             '<p class="tp">최고 배당 · %s</p>'
             '<div class="grid c%d">%s</div></section>'
@@ -126,7 +126,7 @@ footer b{color:#e6edf3}
     ch = (" · " + html.escape(channel)) if channel else ""
     return ("<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'><style>%s</style></head><body>"
             "<header><h1>오늘의 장부 %s.%s.%s</h1><p>회원 추천 %d경주 — 맞힌 것도 빗나간 것도 전부%s</p></header>%s"
-            "<footer><b>읽는 법</b> ✓ 추천 복승·삼복승 적중 · △ 추천 두 말이 3착 안(적중 수에 안 섞음) · ✗ 빗나감<br>"
+            "<footer><b>읽는 법</b> ✓ 추천 복승·삼복승 적중 · △ 포착 = 추천 두 말이 3착 안(적중 수에 안 섞음) · ✗ 빗나감<br>"
             "배당 = 주최 측 공식 확정만 · 집계중 = 착순 확정·배당 대기 · 추천 안 낸 경주는 제외 · 매일 같은 형식</footer>"
             "</body></html>") % (css, y, m, d, tot, ch, "".join(secs))
 
@@ -157,7 +157,7 @@ def main():
     png = render(page, os.path.join(out_dir, ymd + "_ledger.png"))
     for k in ("c", "h"):
         s = _sum([e for e in rows if e["kind"] == k])
-        print("%s 추천 %d · 적중 %d · 와이드 %d · 배당 집계 중 %d" % (KIND_NAME[k], s["n"], s["hit"], s["wide"], s["pend"]))
+        print("%s 추천 %d · 적중 %d · 포착 %d · 배당 집계 중 %d" % (KIND_NAME[k], s["n"], s["hit"], s["wide"], s["pend"]))
     print(png or "렌더 실패(크롬 없음)")
 
 

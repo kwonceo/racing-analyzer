@@ -927,10 +927,10 @@ function flashCard(e,name,R){const o=e.order.filter(x=>x!=null).join(" - ");
   <span class="st">${big?"고배당 적중":"회원 추천 적중"}</span><div class="cb">${hitLine(e)}</div>
   ${(e.prov&&e.prov.length)?`<div class="pv">${e.prov.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
   <div class="pfw">${e.proofImg?`<figure><img src="${esc(e.proofImg)}" alt=""><figcaption>${esc(e.proofAt)} 발주 직전 이 방송 화면</figcaption></figure>`:""}<span class="ls">회원 추천 판정 명단<br>복승 ${all}</span></div>
-  <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 와이드 적중 ${esc(R.tally.wide)}`:""}</span></div>`}
+  <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
 function prevLine(e,R){const o=e.order.filter(x=>x!=null).join("-");
-  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:(e.wHit?`<span class="wd">와이드 적중 · 추천 ${esc(e.wHit)} ${esc(e.wPos)}</span>`:'<span class="no">회원 추천 빗나감</span>');
-  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 와이드 ${esc(R.tally.wide)}`:""}</span></div>`}
+  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:(e.wHit?`<span class="wd">포착 · 추천 두 말 ${esc(e.wHit)} ${esc(e.wPos)}</span>`:'<span class="no">회원 추천 빗나감</span>');
+  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
 function flashOn(v,kind,now){const R=S[kind+"R"];if(!R||!R.flash)return null;
   const m=modeOf(v,now);
   if(m==="money"&&v.post&&v.post>now)return null;               // 발주 전 돈 몰림이 우선(발주 뒤엔 적중 카드가 우선 — 리허설 코치 1R 카드가 가려졌다)
