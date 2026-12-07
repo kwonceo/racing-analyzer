@@ -4593,11 +4593,11 @@
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21471,
+      "count": 21478,
       "hit": 3031
     },
     "전체부진마": {
-      "count": 33692,
+      "count": 33700,
       "hit": 8554
     },
     "대규모급락": {
@@ -4608,7 +4608,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12221,
+      "count": 12222,
       "hit": 5523
     },
     "급락동반": {
@@ -4986,22 +4986,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5462,
+    "count": 5463,
     "hit": 4031,
     "cases": [
-      {
-        "race": "와카야마 4경주",
-        "date": "2026-12-05",
-        "smart_horses": [
-          3,
-          6
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "와카야마 5경주",
         "date": "2026-12-05",
@@ -6522,6 +6509,21 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 4.5,
+        "high_odds": false
+      },
+      {
+        "race": "사가 7경주",
+        "date": "2026-12-07",
+        "smart_horses": [
+          9,
+          5,
+          1,
+          11
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
