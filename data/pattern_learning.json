@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "오이 7경주",
-      "horse_no": 1,
-      "recent_avg": 4.2,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-11-30"
-    },
-    {
-      "race": "오이 7경주",
       "horse_no": 2,
       "recent_avg": 4.2,
       "win_place": 3,
@@ -4589,16 +4579,27 @@
       "win_place": 1,
       "conditions": [],
       "date": "2026-12-07"
+    },
+    {
+      "race": "후나바시 11경주",
+      "horse_no": 7,
+      "recent_avg": 8.2,
+      "win_place": 3,
+      "conditions": [
+        "급락64%",
+        "복승이상감지"
+      ],
+      "date": "2026-12-07"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21527,
+      "count": 21530,
       "hit": 3038
     },
     "전체부진마": {
-      "count": 33762,
-      "hit": 8568
+      "count": 33772,
+      "hit": 8569
     },
     "대규모급락": {
       "count": 2,
@@ -4608,12 +4609,12 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12235,
-      "hit": 5530
+      "count": 12242,
+      "hit": 5531
     },
     "급락동반": {
-      "count": 999,
-      "hit": 278
+      "count": 1004,
+      "hit": 279
     }
   },
   "bokbyeong_patterns": [
@@ -4986,24 +4987,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5473,
+    "count": 5474,
     "hit": 4036,
     "cases": [
-      {
-        "race": "벳푸 8경주",
-        "date": "2026-12-05",
-        "smart_horses": [
-          3,
-          8
-        ],
-        "placed": [
-          3
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "사가 2경주",
         "date": "2026-12-05",
@@ -6509,6 +6495,20 @@
           2,
           12,
           4
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "후나바시 11경주",
+        "date": "2026-12-07",
+        "smart_horses": [
+          11,
+          13,
+          8
         ],
         "placed": [],
         "hit": false,
