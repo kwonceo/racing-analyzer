@@ -203,6 +203,9 @@ def _member_eval(rk, ymd, kind):
     top3 = sorted(int(x) for x in order) if all(order) else None
     qhit = top2 in qs
     thit = bool(top3 and top3 in ts)
+    # 대표 2026-12-07 「추천한 말들이 1등·3등으로 들어오면 그것도 한 개의 적중이니 표시」
+    # = 추천 복승 조합의 두 말이 모두 3착 안(와이드 기준). 복승·삼복승 적중이 아닐 때만 · 적중 n/m 에는 안 섞고 따로 센다
+    wide = [c for c in qs if top3 and set(c) <= set(top3)] if not (qhit or thit) else []
     tpay = pay.get("trifecta") if kind == "c" else (pay.get("trio") or pay.get("trifecta"))  # 경륜·지방 trifecta = 3連複
     off = r.get("payout_source") == "official"   # 원칙 ①: 공식 확정이 아니면 배당은 안 싣는다(적중 표시는 착순으로)
     j = lambda c: "-".join(str(x) for x in c)
@@ -211,6 +214,8 @@ def _member_eval(rk, ymd, kind):
           "qHit": j(top2) if qhit else None, "qPay": pay.get("quinella") if (qhit and off) else None,
           "tHit": j(top3) if thit else None, "tPay": tpay if (thit and off) else None,
           "hit": bool(qhit or thit), "hasPicks": bool(qs or ts),
+          "wHit": j(wide[0]) if wide else None,
+          "wPos": "·".join(str(i) for i in sorted([int(o) if o else None for o in order].index(x) + 1 for x in wide[0])) + "착" if wide else None,
           "official": off, "kind": kind,
           "confirmedAt": os.path.getmtime(p)}
     ev["pay"] = _hit_pay(ev)
@@ -270,7 +275,8 @@ def _results_of(cards, kind, now, ymd, v=None):
             _FLASH_SEEN.add(e["rk"])
             STAT["small_hit"] += 1
     return {"last": last, "flash": flash,
-            "tally": {"hit": sum(1 for e in evs if e["hit"]), "n": len(evs)}}
+            "tally": {"hit": sum(1 for e in evs if e["hit"]), "n": len(evs),
+                      "wide": sum(1 for e in evs if e.get("wHit"))}}
 
 
 def _highlights_build():
@@ -606,6 +612,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .fl.big .st{font-size:92px;background:linear-gradient(180deg,#ffe27a,#ffb800);box-shadow:0 0 80px rgba(255,190,0,.7)}
 .fl.big .cb i{font-size:72px;color:#ffd23f}.fl .pt{font-size:20px;color:#93a1b5}
 .prv .sm{color:#c9d3e0;background:#2a3550;border-radius:6px;padding:2px 10px;font-weight:700}
+.prv .wd{color:#d9f5e3;background:#17773f;border-radius:6px;padding:2px 10px;font-weight:700}
 .hl{flex:1;display:flex;flex-direction:column;gap:10px;padding:22px 28px;min-height:0}
 .hl h3{font-size:26px;font-weight:900}.hl h3 em{font-style:normal;color:#ffd23f}
 .hl .hs{font-size:16px;color:#93a1b5;margin-top:-6px}
@@ -719,10 +726,10 @@ function flashCard(e,name,R){const o=e.order.filter(x=>x!=null).join(" - ");
   return `<div class="fl${big?" big":""}"><span class="a">결과 확정 · ${esc(name)}</span><span class="rn">${esc(e.venue)} ${esc(e.no)}R${e.postTime?` <span class="pt">· ${esc(e.postTime)} 발주</span>`:""}</span><span class="od">${esc(o)}</span>
   <span class="st">${big?"고배당 적중":"회원 추천 적중"}</span><div class="cb">${hitLine(e)}</div>
   <span class="ls">발주 5분 전 회원 카톡으로 나간 조합<br>복승 ${all}</span>
-  <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주</span></div>`}
+  <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 와이드 적중 ${esc(R.tally.wide)}`:""}</span></div>`}
 function prevLine(e,R){const o=e.order.filter(x=>x!=null).join("-");
-  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:'<span class="no">회원 추천 빗나감</span>';
-  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주</span></div>`}
+  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:(e.wHit?`<span class="wd">와이드 적중 · 추천 ${esc(e.wHit)} ${esc(e.wPos)}</span>`:'<span class="no">회원 추천 빗나감</span>');
+  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 와이드 ${esc(R.tally.wide)}`:""}</span></div>`}
 function flashOn(v,kind,now){const R=S[kind+"R"];if(!R||!R.flash)return null;
   const m=modeOf(v,now);
   if(m==="money"&&v.post&&v.post>now)return null;               // 발주 전 돈 몰림이 우선(발주 뒤엔 적중 카드가 우선 — 리허설 코치 1R 카드가 가려졌다)
