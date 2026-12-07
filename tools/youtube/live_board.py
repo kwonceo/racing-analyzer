@@ -628,7 +628,8 @@ const qs=location.search;
 const FORCE=new URLSearchParams(location.search).get("force");
 const DEMO=new URLSearchParams(location.search).get("demo");   // 미리보기 전용: big | normal | small   // 미리보기 전용: live | money | wait
 const nowS=()=>S?S.now+(Date.now()-T0)/1000:Date.now()/1000;
-function mmss(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(x).padStart(2,"0")}
+// 대표 2026-12-07 「13:51」이 오후 1시 51분처럼 읽힌다 → 「13분 51초」로 적는다
+function mmss(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+"시간 "+m+"분":(m?m+"분 "+String(x).padStart(2,"0")+"초":x+"초")}
 function modeOf(v,now){
   if(!v)return "none";
   if(FORCE==="money"&&v.money)return "money";
