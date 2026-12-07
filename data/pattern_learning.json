@@ -4599,11 +4599,11 @@
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21346,
+      "count": 21354,
       "hit": 3017
     },
     "전체부진마": {
-      "count": 33522,
+      "count": 33531,
       "hit": 8523
     },
     "대규모급락": {
@@ -4614,7 +4614,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12176,
+      "count": 12177,
       "hit": 5506
     },
     "급락동반": {
@@ -4992,22 +4992,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5436,
-    "hit": 4009,
+    "count": 5437,
+    "hit": 4010,
     "cases": [
-      {
-        "race": "벳푸 6경주",
-        "date": "2026-12-04",
-        "smart_horses": [
-          6,
-          8
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": 1.4,
-        "high_odds": false
-      },
       {
         "race": "소노다 8경주",
         "date": "2026-12-04",
@@ -6505,9 +6492,26 @@
         "trifecta_odds": null,
         "quinella_odds": 4.2,
         "high_odds": false
+      },
+      {
+        "race": "미즈사와 9경주",
+        "date": "2026-12-07",
+        "smart_horses": [
+          12,
+          11,
+          1,
+          3
+        ],
+        "placed": [
+          11
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 5.2,
+        "high_odds": false
       }
     ],
-    "rate": 73.7,
+    "rate": 73.8,
     "note": "스마트머니(상승후급락) 감지 말 복병 편입 자동 집계. 표본 적으면 참고만(50+ 유의)."
   }
 }
