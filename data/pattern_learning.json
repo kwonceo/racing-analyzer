@@ -1,30 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오이 6경주",
-      "horse_no": 5,
-      "recent_avg": 8.4,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-11-30"
-    },
-    {
-      "race": "미즈사와 10경주",
-      "horse_no": 5,
-      "recent_avg": 7.2,
-      "win_place": 1,
-      "conditions": [],
-      "date": "2026-11-30"
-    },
-    {
-      "race": "미즈사와 10경주",
-      "horse_no": 7,
-      "recent_avg": 8.0,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-11-30"
-    },
-    {
       "race": "오이 7경주",
       "horse_no": 1,
       "recent_avg": 4.2,
@@ -4587,16 +4563,42 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-07"
+    },
+    {
+      "race": "나고야 12경주",
+      "horse_no": 7,
+      "recent_avg": 5.8,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-07"
+    },
+    {
+      "race": "나고야 12경주",
+      "horse_no": 1,
+      "recent_avg": 7.0,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-07"
+    },
+    {
+      "race": "나고야 12경주",
+      "horse_no": 9,
+      "recent_avg": 6.8,
+      "win_place": 1,
+      "conditions": [],
+      "date": "2026-12-07"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21519,
-      "hit": 3036
+      "count": 21527,
+      "hit": 3038
     },
     "전체부진마": {
-      "count": 33750,
-      "hit": 8565
+      "count": 33762,
+      "hit": 8568
     },
     "대규모급락": {
       "count": 2,
@@ -4606,8 +4608,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12231,
-      "hit": 5529
+      "count": 12235,
+      "hit": 5530
     },
     "급락동반": {
       "count": 999,
@@ -4984,24 +4986,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5472,
+    "count": 5473,
     "hit": 4036,
     "cases": [
-      {
-        "race": "벳푸 9경주",
-        "date": "2026-12-05",
-        "smart_horses": [
-          8,
-          5
-        ],
-        "placed": [
-          5
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 7.1,
-        "high_odds": false
-      },
       {
         "race": "벳푸 8경주",
         "date": "2026-12-05",
@@ -6514,9 +6501,23 @@
         "trifecta_odds": null,
         "quinella_odds": 4.0,
         "high_odds": false
+      },
+      {
+        "race": "나고야 12경주",
+        "date": "2026-12-07",
+        "smart_horses": [
+          2,
+          12,
+          4
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
       }
     ],
-    "rate": 73.8,
+    "rate": 73.7,
     "note": "스마트머니(상승후급락) 감지 말 복병 편입 자동 집계. 표본 적으면 참고만(50+ 유의)."
   }
 }
