@@ -27,7 +27,7 @@ import os, sys, io, json, time, re, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
-BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BASE = os.environ.get("LIVE_BOARD_BASE") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # 미리보기: 원본 폴더 코드를 운영 데이터로 띄울 때
 ODDS_DIR = os.path.join(BASE, "data", "odds_history")
 LATE_DIR = os.path.join(BASE, "logs", "late_drop")
 SCHED_FILE = os.path.join(BASE, "data", "today_schedule.json")
@@ -52,7 +52,14 @@ BIG_FLASH_SEC = int(os.environ.get("LIVE_BOARD_BIG_FLASH_SEC", "120"))
 FLASH_PENDING_SEC = int(os.environ.get("LIVE_BOARD_FLASH_PENDING_SEC", "2400"))   # 확정 뒤 이 시간 안이면 화면이 비는 때를 기다려 띄운다
 HIGHLIGHT_DAYS = int(os.environ.get("LIVE_BOARD_HIGHLIGHT_DAYS", "30"))
 STAT = {"blocked_src": 0, "banned_hit": 0, "sched_fail": 0, "money_unconfirmed": 0,
-        "result_flash": 0, "result_seen": 0, "big_flash": 0, "small_hit": 0, "flash_wait": 0}
+        "result_flash": 0, "result_seen": 0, "big_flash": 0, "small_hit": 0, "flash_wait": 0,
+        "late_view": 0, "late_move": 0}
+# 대표 2026-12-07 「처음 저배당으로 시작해서 중간에 크게 바뀌는 게 없었다」 — 실측 10분 전↔5분 전 1번 인기 같음 89~91%.
+# 판이 움직이는 건 마지막 1~2분이라, 발주 LATE_SEC 안에서는 「2분 전 대비」로 칸을 칠하고 위 줄에 움직인 칸을 적는다.
+LATE_SEC = int(os.environ.get("LIVE_BOARD_LATE_SEC", "120"))
+LATE_DROP = float(os.environ.get("LIVE_BOARD_LATE_DROP", "0.10"))
+LATE_MAX_ODDS = float(os.environ.get("LIVE_BOARD_LATE_MAX_ODDS", "100"))   # 이보다 큰 배당은 소액에도 출렁여 뺀다
+_LATE_SEEN = set()           # (rk, "view"|"move") — 계수기는 경주당 한 번(원칙 23)
 _FLASH_FIRST = {}            # (ymd, rk) -> 카드를 처음 띄운 시각(재기동하면 비워져 PENDING 안의 적중은 한 번 더 뜬다)
 _HL = {"t": 0, "data": None, "busy": False}
 _EVAL = {}                   # (ymd, rk) -> 회원 추천 채점(결과가 들어온 뒤엔 바뀌지 않으므로 한 번만 읽는다)
@@ -427,6 +434,7 @@ def _race_view(card, ymd):
     post = d.get("deadline_epoch") or card.get("postEpoch") or time.time()
     pre = [s for s in snaps if (s.get("t") or 0) <= post + 30]
     q, q5, w, w5 = {}, {}, {}, {}
+    q0, q2 = {}, {}
     if pre:
         last = pre[-1]
         tl = last.get("t") or 0
@@ -436,6 +444,15 @@ def _race_view(card, ymd):
         q5 = prev.get("quinella") or {}
         w = {k: v for k, v in (last.get("win") or {}).items() if isinstance(v, (int, float)) and v > 0}
         w5 = prev.get("win") or {}
+        q0 = pre[0].get("quinella") or {}
+        old2 = [s for s in pre if (s.get("t") or 0) <= tl - 120]
+        q2 = (old2[-1] if old2 else pre[0]).get("quinella") or {}
+    late = _late_movers(q, q2, q0)
+    if pre and 0 < post - time.time() <= LATE_SEC:
+        if (rk, "view") not in _LATE_SEEN:
+            _LATE_SEEN.add((rk, "view")); STAT["late_view"] += 1
+        if late and (rk, "move") not in _LATE_SEEN:
+            _LATE_SEEN.add((rk, "move")); STAT["late_move"] += 1
     n = 0
     for k in q:
         try:
@@ -458,12 +475,27 @@ def _race_view(card, ymd):
     return {
         "kind": card.get("kind"), "rk": rk, "venue": _venue_name(card.get("venue") or rk.split(" ")[0]),
         "no": card.get("raceNo"), "postTime": post_time, "post": post,
-        "n": n, "q": q, "q5": q5, "win": w, "win5": w5,
+        "n": n, "q": q, "q5": q5, "q2": q2, "late": late, "win": w, "win5": w5,
         "support": _support(q), "support5": _support(q5) if q5 else {},
         "money": _money(rk, ymd, pre), "result": result, "picks": picks, "ticks": len(pre),
         "lastT": (pre[-1].get("t") if pre else None), "privTicks": priv,
         "member": _member_eval(rk, ymd, card.get("kind")) if result else None,
     }
+
+
+def _late_movers(q, q2, q0, top=3):
+    """2분 전보다 LATE_DROP 이상 떨어진 조합(배당 LATE_MAX_ODDS 이하) — 처음 배당도 함께 싣는다."""
+    out = []
+    for k, x in (q or {}).items():
+        p = (q2 or {}).get(k)
+        if not isinstance(p, (int, float)) or p <= 0 or x > LATE_MAX_ODDS:
+            continue
+        d = (x - p) / p
+        if d <= -LATE_DROP:
+            f = (q0 or {}).get(k)
+            out.append({"k": k, "first": f if isinstance(f, (int, float)) else None, "p2": p, "now": x, "drop": round(d * 100)})
+    out.sort(key=lambda e: e["drop"])
+    return out[:top]
 
 
 DEAD_BEFORE = int(os.environ.get("LIVE_BOARD_DEAD_BEFORE", "300"))
@@ -519,7 +551,7 @@ def state(qs):
         ymd = _today()
     cards, venues = _schedule()
     out = {"now": time.time(), "c": None, "h": None, "channel": CHANNEL,
-           "activeBefore": ACTIVE_BEFORE, "hold": HOLD_AFTER_POST,
+           "activeBefore": ACTIVE_BEFORE, "hold": HOLD_AFTER_POST, "lateSec": LATE_SEC, "lateMax": LATE_MAX_ODDS,
            "venues": venues, "stat": dict(STAT)}
     for k in ("c", "h"):
         card = _pick(cards, k, (qs.get(k) or [None])[0], ymd)
@@ -584,6 +616,11 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .cl.hit{background:#ffd23f;color:#111;border-color:#fff;font-weight:900}
 .cl.rc{background:#17773f;color:#fff;font-weight:900}.cl.rc.dr{background:#17773f;color:#ffd98a}.cl.rc.dim{background:#123a24;color:#9fc7ad}
 .cl.hd.kh{background:#2f6fe0;color:#fff}
+.cl.lt{background:#e8590c;color:#fff;font-weight:900;animation:ltp 1.1s ease-in-out infinite}.cl.rc.lt{box-shadow:inset 0 0 0 4px #17773f}
+@keyframes ltp{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+.lb.late{background:#3a1d08;border:2px solid #e8590c;border-radius:8px;padding:5px 12px;color:#ffd7b5;font-size:18px;align-items:center;white-space:nowrap;overflow:hidden}.lb.late .lr{font-size:14px;color:#c79a76;margin-left:10px}
+.lb.late b{color:#ff9a4d;font-weight:900;margin-right:12px}.lb.late em{font-style:normal;color:#fff;font-weight:800}
+.lb.late.calm{border-color:#46566e;background:#1b2433;color:#c3cede}.lb.late.calm b{color:#e8eef6}
 .lg{display:flex;gap:18px;font-size:14px;color:#93a1b5;align-items:center;margin-top:4px}
 .lg i{display:inline-block;width:16px;height:16px;border-radius:3px;margin-right:6px;vertical-align:-3px}
 .sd{width:236px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
@@ -652,16 +689,23 @@ function modeOf(v,now){
   if(!v)return "none";
   if(FORCE==="money"&&v.money)return "money";
   if(FORCE==="live"&&v.n)return "live";
+  if(FORCE==="late"&&v.n)return "live";
   if(FORCE==="wait")return "wait";
   if(v.result)return "result";
   if(v.post&&v.post-now>S.activeBefore)return "wait";
   if(v.money)return "money";
   return "live";
 }
+function isLate(v,mode){const now=Date.now()/1000;if(FORCE==="late")return !!(v.q2&&Object.keys(v.q2).length);return (mode==="live"||mode==="money")&&v.post&&v.post-now>0&&v.post-now<=(S.lateSec||120)&&v.q2&&Object.keys(v.q2).length>0}
+function lateLabel(v,mode){if(!isLate(v,mode))return '<div class="lb"><span>복승 배당표 (가로 × 세로 번호)</span><span>30초 갱신</span></div>';
+  const L=v.late||[];
+  if(!L.length)return '<div class="lb late calm"><span><b>마감 2분</b>판 그대로 — 처음 인기 순서가 바뀌지 않았습니다</span></div>';
+  const it=L.slice(0,2).map(e=>`<em>${esc(e.k.replace("+","-"))}</em> ${esc(fmt(e.p2))}→<em>${esc(fmt(e.now))}</em> ▼${esc(Math.abs(e.drop))}%`).join("  ·  ");
+  return `<div class="lb late"><span><b>마감 2분 · 돈이 움직인 칸</b>${it}</span><span class="lr">2분 전→지금</span></div>`}
 function matrix(v,mode){
-  const n=v.n||0;if(n<2)return '<div class="wait"><span>공식 배당 수집 대기</span></div>';
+  const n=v.n||0;const late=isLate(v,mode);if(n<2)return '<div class="wait"><span>공식 배당 수집 대기</span></div>';
   // 위 삼각형만 그린다: 행 1~n-1 · 열 2~n (2026-12-06 리허설 — 9대 경주에서 마지막 빈 줄이 아래 맛보기와 겹쳤다)
-  const H=Math.max(26,Math.min(62,Math.floor(512/n))),F=Math.max(12,Math.min(24,Math.round(H*0.37)));
+  const H=Math.max(26,Math.min(62,Math.floor((late?480:512)/n))),F=Math.max(12,Math.min(24,Math.round(H*0.37)));
   const ents=Object.entries(v.q).sort((a,b)=>a[1]-b[1]);const lows=ents.slice(0,3).map(e=>e[0]);
   const hit=v.result&&v.result.order[0]&&v.result.order[1]?key(v.result.order[0],v.result.order[1]):null;
   const mh=mode==="money"&&v.money?v.money.horse:null;
@@ -675,7 +719,8 @@ function matrix(v,mode){
     const k=key(i,j),x=v.q[k],x5=v.q5[k];
     if(!x){h+='<div class="cl od"></div>';continue}
     let c="cl od";
-    if(x5&&(x5-x)/x5>=0.10)c+=" dr";
+    if(late){const x2=v.q2[k];if(x2&&x<=(S.lateMax||100)&&(x2-x)/x2>=0.10)c+=" lt"}
+    else if(x5&&(x5-x)/x5>=0.10)c+=" dr";
     if(lows.indexOf(k)>=0)c+=" tp";
     if(rec.indexOf(k)>=0)c+=" rc";
     if(mh&&(i===mh||j===mh))c+=" mr";
@@ -683,7 +728,7 @@ function matrix(v,mode){
     h+=`<div class="${c}">${fmt(x)}</div>`;
   }
   return `<div class="grid" style="grid-template-columns:repeat(${n},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
-  <div class="lg">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}<span><i style="background:#6b4a12"></i>5분 전보다 10%↓</span><span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
+  <div class="lg">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}${late?'<span><i style="background:#e8590c"></i>2분 전보다 10%↓</span>':'<span><i style="background:#6b4a12"></i>5분 전보다 10%↓</span>'}<span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
 }
 function side(v,mode){
   const n=v.n||0,win=Object.keys(v.win||{}).length>=2;let rows=[],title,note;
@@ -749,7 +794,7 @@ function panel(v,kind,now){
   if(fl)return `<div class="p">${head}${flashCard(fl,name,R)}</div>`;
   const pv=(R&&R.last&&!(mode==="result"&&R.last.rk===v.rk))?prevLine(R.last,R):"";
   if(mode==="wait")return `<div class="p">${head}<div class="wait"><span>발주 10분 전부터 배당표가 켜집니다</span><b class="cdw2" data-post="${esc(v.post)}"></b></div>${pv}</div>`;
-  return `<div class="p">${head}<div class="body"><div class="mx"><div class="lb"><span>복승 배당표 (가로 × 세로 번호)</span><span>30초 갱신</span></div>${matrix(v,mode)}</div>${side(v,mode)}</div>${pv}${bottom(v,mode)}</div>`;
+  return `<div class="p">${head}<div class="body"><div class="mx">${lateLabel(v,mode)}${matrix(v,mode)}</div>${side(v,mode)}</div>${pv}${bottom(v,mode)}</div>`;
 }
 function opening(now){
   const ps=[S.c,S.h].filter(v=>v&&v.post&&v.post>now).sort((a,b)=>a.post-b.post);const nx=ps[0];
