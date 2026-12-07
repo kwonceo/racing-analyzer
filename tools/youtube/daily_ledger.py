@@ -88,11 +88,11 @@ def build_html(ymd, rows, channel=""):
             continue
         s = _sum(rs)
         top = " · ".join("%s %s %.1f배" % (html.escape(e["venue"]), e["no"], e["pay"]) for e in s["top"]) or "공식 배당 집계 중"
-        cols = 6 if len(rs) > 48 else (5 if len(rs) > 30 else 4)
+        cols = 6 if len(rs) > 30 else (5 if len(rs) > 20 else 4)
         secs.append(
             '<section><h2>%s <span>추천 %d경주</span></h2>'
             '<div class="big3"><div><em>%d</em><small>적중 / %d</small></div>'
-            '<div><em>%d</em><small>포착(추천 두 말 3착 안)</small></div>'
+            '<div><em>%d</em><small>포착</small></div>'
             '<div><em>%d</em><small>빗나감</small></div></div>'
             '<p class="tp">최고 배당 · %s</p>'
             '<div class="grid c%d">%s</div></section>'
