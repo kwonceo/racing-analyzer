@@ -141,9 +141,18 @@ def _alog_picks(rk, ymd):
     kh = cp.get("keyHorses") or d.get("keyHorses") or []
     fq = cp.get("finalQuinellas") or []
     pair = fq[0].get("combo") if fq and isinstance(fq[0], dict) else None
-    if not kh and not pair:
+    # 대표 2026-12-07 「배당판에 색이 있어야 — 어떤 게 유력이고 추천인지 구분이 어렵다」
+    # rec = 판정 명단(displayedCombos.quinellas · T-5 뒤로는 회원 카톡 수신분과 같은 명단) · kh = 유력마 상위 3
+    rec = _combos(((cp.get("displayedCombos") or {}).get("quinellas")), 2)
+    khs = []
+    for x in kh[:3]:
+        try:
+            khs.append(int(x))
+        except (TypeError, ValueError):
+            pass
+    if not kh and not pair and not rec:
         return None
-    return {"axis": kh[0] if kh else None, "pair": pair}
+    return {"axis": kh[0] if kh else None, "pair": pair, "rec": rec, "kh": khs}
 
 
 def _combos(lst, n):
@@ -194,6 +203,9 @@ def _member_eval(rk, ymd, kind):
     top3 = sorted(int(x) for x in order) if all(order) else None
     qhit = top2 in qs
     thit = bool(top3 and top3 in ts)
+    # 대표 2026-12-07 「추천한 말들이 1등·3등으로 들어오면 그것도 한 개의 적중이니 표시」
+    # = 추천 복승 조합의 두 말이 모두 3착 안(와이드 기준). 복승·삼복승 적중이 아닐 때만 · 적중 n/m 에는 안 섞고 따로 센다
+    wide = [c for c in qs if top3 and set(c) <= set(top3)] if not (qhit or thit) else []
     tpay = pay.get("trifecta") if kind == "c" else (pay.get("trio") or pay.get("trifecta"))  # 경륜·지방 trifecta = 3連複
     off = r.get("payout_source") == "official"   # 원칙 ①: 공식 확정이 아니면 배당은 안 싣는다(적중 표시는 착순으로)
     j = lambda c: "-".join(str(x) for x in c)
@@ -202,6 +214,8 @@ def _member_eval(rk, ymd, kind):
           "qHit": j(top2) if qhit else None, "qPay": pay.get("quinella") if (qhit and off) else None,
           "tHit": j(top3) if thit else None, "tPay": tpay if (thit and off) else None,
           "hit": bool(qhit or thit), "hasPicks": bool(qs or ts),
+          "wHit": j(wide[0]) if wide else None,
+          "wPos": "·".join(str(i) for i in sorted([int(o) if o else None for o in order].index(x) + 1 for x in wide[0])) + "착" if wide else None,
           "official": off, "kind": kind,
           "confirmedAt": os.path.getmtime(p)}
     ev["pay"] = _hit_pay(ev)
@@ -261,7 +275,8 @@ def _results_of(cards, kind, now, ymd, v=None):
             _FLASH_SEEN.add(e["rk"])
             STAT["small_hit"] += 1
     return {"last": last, "flash": flash,
-            "tally": {"hit": sum(1 for e in evs if e["hit"]), "n": len(evs)}}
+            "tally": {"hit": sum(1 for e in evs if e["hit"]), "n": len(evs),
+                      "wide": sum(1 for e in evs if e.get("wHit"))}}
 
 
 def _highlights_build():
@@ -567,6 +582,8 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .cl.mr{background:#2e2410}.cl.mr.dr{background:#6b4a12}
 .cl.dim{color:#7d8a9c}.cl.dim.dr{background:#3a2c12;color:#b39a62}
 .cl.hit{background:#ffd23f;color:#111;border-color:#fff;font-weight:900}
+.cl.rc{background:#17773f;color:#fff;font-weight:900}.cl.rc.dr{background:#17773f;color:#ffd98a}.cl.rc.dim{background:#123a24;color:#9fc7ad}
+.cl.hd.kh{background:#2f6fe0;color:#fff}
 .lg{display:flex;gap:18px;font-size:14px;color:#93a1b5;align-items:center;margin-top:4px}
 .lg i{display:inline-block;width:16px;height:16px;border-radius:3px;margin-right:6px;vertical-align:-3px}
 .sd{width:236px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
@@ -574,7 +591,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .sr{display:flex;align-items:center;gap:10px;padding:4px 8px;border-radius:8px}
 .sr.mh{background:#3a2c0c}.sr.win{background:#2a3550}
 .bd{width:34px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;font-weight:900;font-size:17px;background:#24324a}
-.sr.mh .bd{background:#f2a516;color:#111}.sr.win .bd{background:#ffd23f;color:#111}
+.sr.kh .bd{background:#2f6fe0;color:#fff}.sr.mh .bd{background:#f2a516;color:#111}.sr.win .bd{background:#ffd23f;color:#111}
 .bar{flex:1;height:8px;background:#233047;border-radius:4px;overflow:hidden}.bar div{height:100%;background:#4a8cf0}.sr.mh .bar div{background:#f2a516}
 .sv{width:64px;text-align:right;font-weight:700}.ar{width:18px;font-size:16px;color:#7d8a9c}.ar.dn{color:#f2a516}
 .bt{height:112px;flex-shrink:0;padding:0 28px;display:flex;align-items:center;gap:20px;border-top:1px solid #233047}
@@ -595,6 +612,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .fl.big .st{font-size:92px;background:linear-gradient(180deg,#ffe27a,#ffb800);box-shadow:0 0 80px rgba(255,190,0,.7)}
 .fl.big .cb i{font-size:72px;color:#ffd23f}.fl .pt{font-size:20px;color:#93a1b5}
 .prv .sm{color:#c9d3e0;background:#2a3550;border-radius:6px;padding:2px 10px;font-weight:700}
+.prv .wd{color:#d9f5e3;background:#17773f;border-radius:6px;padding:2px 10px;font-weight:700}
 .hl{flex:1;display:flex;flex-direction:column;gap:10px;padding:22px 28px;min-height:0}
 .hl h3{font-size:26px;font-weight:900}.hl h3 em{font-style:normal;color:#ffd23f}
 .hl .hs{font-size:16px;color:#93a1b5;margin-top:-6px}
@@ -628,7 +646,8 @@ const qs=location.search;
 const FORCE=new URLSearchParams(location.search).get("force");
 const DEMO=new URLSearchParams(location.search).get("demo");   // 미리보기 전용: big | normal | small   // 미리보기 전용: live | money | wait
 const nowS=()=>S?S.now+(Date.now()-T0)/1000:Date.now()/1000;
-function mmss(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(x).padStart(2,"0")}
+// 대표 2026-12-07 「13:51」이 오후 1시 51분처럼 읽힌다 → 「13분 51초」로 적는다
+function mmss(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+"시간 "+m+"분":(m?m+"분 "+String(x).padStart(2,"0")+"초":x+"초")}
 function modeOf(v,now){
   if(!v)return "none";
   if(FORCE==="money"&&v.money)return "money";
@@ -646,23 +665,25 @@ function matrix(v,mode){
   const ents=Object.entries(v.q).sort((a,b)=>a[1]-b[1]);const lows=ents.slice(0,3).map(e=>e[0]);
   const hit=v.result&&v.result.order[0]&&v.result.order[1]?key(v.result.order[0],v.result.order[1]):null;
   const mh=mode==="money"&&v.money?v.money.horse:null;
+  const P=v.picks||{},rec=(P.rec||[]).map(c=>key(c[0],c[1])),khs=P.kh||[];
   let h="";
   for(let i=0;i<n;i++)for(let j=0;j<=n;j++){
     if(j===1)continue;
     if(!i&&!j){h+='<div class="cl"></div>';continue}
-    if(!i||!j){const no=i||j;h+=`<div class="cl hd${no===mh?" mh":""}">${no}</div>`;continue}
+    if(!i||!j){const no=i||j;h+=`<div class="cl hd${no===mh?" mh":(khs.indexOf(no)>=0?" kh":"")}">${no}</div>`;continue}
     if(j<=i){h+=`<div class="cl${i===j?" dg":""}"></div>`;continue}
     const k=key(i,j),x=v.q[k],x5=v.q5[k];
     if(!x){h+='<div class="cl od"></div>';continue}
     let c="cl od";
     if(x5&&(x5-x)/x5>=0.10)c+=" dr";
     if(lows.indexOf(k)>=0)c+=" tp";
+    if(rec.indexOf(k)>=0)c+=" rc";
     if(mh&&(i===mh||j===mh))c+=" mr";
     if(mode==="result"){c+=(k===hit?" hit":" dim")}
     h+=`<div class="${c}">${fmt(x)}</div>`;
   }
   return `<div class="grid" style="grid-template-columns:repeat(${n},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
-  <div class="lg"><span><i style="background:#6b4a12"></i>5분 전보다 10%↓</span><span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
+  <div class="lg">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}<span><i style="background:#6b4a12"></i>5분 전보다 10%↓</span><span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
 }
 function side(v,mode){
   const n=v.n||0,win=Object.keys(v.win||{}).length>=2;let rows=[],title,note;
@@ -672,9 +693,9 @@ function side(v,mode){
   }else{title=v.kind==="c"?"차량별 복승 지지율 · 5분 전 대비":"번호별 복승 지지율 · 5분 전 대비";note="지지율 = 그 번호가 든 복승 조합에 걸린 돈의 몫";
     rows=Object.entries(v.support||{}).map(([k,x])=>{const p=(v.support5||{})[k];return {no:+k,val:x.toFixed(1)+"%",ch:p?-(x-p)/10:0,pct:Math.min(100,x*3),s:-x}}).sort((a,b)=>a.s-b.s);
   }
-  const ord=v.result?v.result.order:[],mh=mode==="money"&&v.money?v.money.horse:null;
+  const ord=v.result?v.result.order:[],mh=mode==="money"&&v.money?v.money.horse:null,khs=(v.picks||{}).kh||[];
   const pad=n>12?"1px 8px":(n<=9?"9px 8px":"3px 8px"),fs=n<=9?"20px":"16px";
-  return `<div class="sd"><div class="t">${title}</div>${rows.map(r=>{const c=r.no===mh?" mh":(mode==="result"&&ord.indexOf(r.no)>=0?" win":"");
+  return `<div class="sd"><div class="t">${title}</div>${rows.map(r=>{const c=r.no===mh?" mh":(mode==="result"&&ord.indexOf(r.no)>=0?" win":(khs.indexOf(r.no)>=0?" kh":""));
     const a=r.ch<=-0.10?'<span class="ar dn">▼</span>':(r.ch>=0.10?'<span class="ar">▲</span>':'<span class="ar"></span>');
     return `<div class="sr${c}" style="padding:${pad}"><span class="bd">${r.no}</span><div class="bar"><div style="width:${r.pct.toFixed(0)}%"></div></div><span class="sv" style="font-size:${fs}">${esc(r.val)}</span>${a}</div>`}).join("")}<div class="nt">${note}</div></div>`;
 }
@@ -705,10 +726,10 @@ function flashCard(e,name,R){const o=e.order.filter(x=>x!=null).join(" - ");
   return `<div class="fl${big?" big":""}"><span class="a">결과 확정 · ${esc(name)}</span><span class="rn">${esc(e.venue)} ${esc(e.no)}R${e.postTime?` <span class="pt">· ${esc(e.postTime)} 발주</span>`:""}</span><span class="od">${esc(o)}</span>
   <span class="st">${big?"고배당 적중":"회원 추천 적중"}</span><div class="cb">${hitLine(e)}</div>
   <span class="ls">발주 5분 전 회원 카톡으로 나간 조합<br>복승 ${all}</span>
-  <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주</span></div>`}
+  <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 와이드 적중 ${esc(R.tally.wide)}`:""}</span></div>`}
 function prevLine(e,R){const o=e.order.filter(x=>x!=null).join("-");
-  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:'<span class="no">회원 추천 빗나감</span>';
-  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주</span></div>`}
+  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:(e.wHit?`<span class="wd">와이드 적중 · 추천 ${esc(e.wHit)} ${esc(e.wPos)}</span>`:'<span class="no">회원 추천 빗나감</span>');
+  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 와이드 ${esc(R.tally.wide)}`:""}</span></div>`}
 function flashOn(v,kind,now){const R=S[kind+"R"];if(!R||!R.flash)return null;
   const m=modeOf(v,now);
   if(m==="money"&&v.post&&v.post>now)return null;               // 발주 전 돈 몰림이 우선(발주 뒤엔 적중 카드가 우선 — 리허설 코치 1R 카드가 가려졌다)
