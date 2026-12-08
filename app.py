@@ -42247,6 +42247,13 @@ AUTO_PRED_DIR = os.path.join(os.path.dirname(__file__), "data", "auto_prediction
 TIMELINE_SNAP_DIR = os.path.join(os.path.dirname(__file__), "data", "timeline_snapshot")
 TIMELINE_STATS_FILE = os.path.join(os.path.dirname(__file__), "data", "timeline_stats.json")
 _timeline_saved = set()                   # (raceKey, phase) 1회 저장 가드
+# 🔴 [2026-12-08] 날짜가 바뀌면 위 가드를 비운다(TIMELINE_SAVED_DAY_RESET).
+#   키가 「나고야 11경주」처럼 **날짜 없는 경주 이름**인데 한 번도 비우지 않아, 서버를 재기동하지 않은 날엔
+#   전날 같은 이름 경주가 있었던 경주의 T-5 카톡·스냅샷이 **통째로 건너뛰어졌다**(11/08~12/07 약 1,400경주 ·
+#   11/13 은 108경주 중 1통). 재기동한 날만 정상이라 「어떤 날은 카톡이 적다」로만 보였다(원칙 16의 메모리판).
+#   🔧 되돌리기: TIMELINE_SAVED_DAY_RESET = False · 계수기 timeline_saved_dayreset
+TIMELINE_SAVED_DAY_RESET = True
+_timeline_saved_day = [time.strftime("%Y-%m-%d")]
 
 # ══════════════ [카카오톡 알림·신규] T-7/T-5 도달 시 텍스트+링크 전송([5]) ══════════════
 #   ⚠ 실제 발송은 카카오 채널/알림톡(사업자 등록·토큰) 필요. 지금은 페이로드 구성 + 전송을 담당하되:
@@ -43710,6 +43717,17 @@ def _timeline_phase_of(left):
 
 def _timeline_snap_tick(races, now, db):
     """[bg 훅] 각 경주의 잔여시간으로 phase 판정 → 미저장 phase 스냅샷 저장. T-7·T-5는 카카오 알림 트리거."""
+    if TIMELINE_SAVED_DAY_RESET:
+        try:
+            _tsd = time.strftime("%Y-%m-%d")
+            if _timeline_saved_day[0] != _tsd:
+                _n_old = len(_timeline_saved)
+                _timeline_saved.clear()
+                _timeline_saved_day[0] = _tsd
+                _gate_hit("timeline_saved_dayreset", None, "날짜 바뀜 · 지난 가드 %d개 비움" % _n_old)
+                print("[타임스냅샷] 날짜 바뀜(%s) → 1회 저장 가드 %d개 비움" % (_tsd, _n_old))
+        except Exception as _tde:
+            print("[타임스냅샷] 날짜 가드 비우기 실패(무시):", _tde)
     for pe, venue, rno, rk in races:
         left = pe - now
         # [🔁 마감 전 즉시 변경 알림 (2026-07-23 사세보 1R)] T-5 카톡 발송 후 마감까지 표시 명단
