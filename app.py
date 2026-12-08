@@ -23700,6 +23700,16 @@ except Exception as _pv_e:                      # 모듈이 없어도 서버는 
     _LATE_DROP = None
     print("[예상문] 모듈 로드 실패(무시):", str(_pv_e)[:100])
 
+# 🟢 [2026-12-08 대표 「시안 괜찮다 · 우선 시작하자 · 하면서 보완」] 카톡 「━ 예상평」 7줄(판 읽기·축·상대·요주의마·뺀 말·주의).
+#   문장 규칙은 tools/preview7.build_doc 한 곳 · 실패·빈 값이면 종전 「어떻게 봤나」로 돌아간다.
+#   🔧 롤백: PREVIEW7_KAKAO_ENABLED = False · 계수기 preview7_kakao(도달=시도 · 발동=예상평 실림)
+PREVIEW7_KAKAO_ENABLED = True
+try:
+    import preview7 as _PREVIEW7
+except Exception as _pv7_e:
+    _PREVIEW7 = None
+    print("[예상평7] 모듈 로드 실패(무시):", str(_pv7_e)[:100])
+
 
 @app.route("/api/race/preview", methods=["GET"])
 def race_preview_api():
@@ -43006,18 +43016,39 @@ def _kakao_rich_message(rk, phase, an):
                 except (TypeError, ValueError):
                     pass
             _pv_mr = {}
+            _pv_mr_q = {}
             try:
-                _pv_mr = _market_rank_from_quin(
-                    _as_qmap((_triple_load().get(rk) or {}).get("quinella"))) or {}
+                _pv_mr_q = _as_qmap((_triple_load().get(rk) or {}).get("quinella")) or {}
+                _pv_mr = _market_rank_from_quin(_pv_mr_q) or {}
             except Exception:
                 _pv_mr = {}
             _pv_pace = ((cp.get("paceAnalysis") or {}).get("paceLabel")
                         or (cp.get("paceAnalysis") or {}).get("pace"))
-            _pv_lines = _PREVIEW.kakao_lines(_pv_hs, _pv_en, _pv_rp.get("distance"),
-                                             _pv_mr, _pv_pace, 3)
-            if _pv_lines:
-                lines.append("━ 어떻게 봤나")
-                lines.extend(_pv_lines)
+            _pv7 = []
+            if PREVIEW7_KAKAO_ENABLED and _PREVIEW7 is not None:
+                _gate_hit("preview7_kakao", rk, reach_only=True)
+                try:
+                    _pv7 = _PREVIEW7.kakao_lines(
+                        {"sport": an.get("sport"), "corePicks": cp,
+                         "horses": list(_pv_hs.values()), "raw_profile": _pv_rp},
+                        rk, {k: v for k, v in (_pv_mr_q or {}).items()},
+                        sent=[q.get("combo") for q in (_fq3 or []) if isinstance(q, dict)]
+                             + [list(_t) for _t in (_tri_official or [])],
+                        ref=[t.get("combo") for t in (cp.get("finalTrifectas") or [])[:KAKAO_TRIO_MAX]
+                             if isinstance(t, dict)]) or []
+                except Exception as _pv7e:
+                    print("[카톡 예상평7] 생략(무시):", str(_pv7e)[:90])
+                    _pv7 = []
+            if _pv7:
+                _gate_hit("preview7_kakao", rk)
+                lines.append("━ 예상평")
+                lines.extend(_pv7)
+            else:
+                _pv_lines = _PREVIEW.kakao_lines(_pv_hs, _pv_en, _pv_rp.get("distance"),
+                                                 _pv_mr, _pv_pace, 3)
+                if _pv_lines:
+                    lines.append("━ 어떻게 봤나")
+                    lines.extend(_pv_lines)
     except Exception as _pve:
         print("[카톡 예상문] 생략(무시):", str(_pve)[:90])
 

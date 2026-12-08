@@ -167,7 +167,7 @@ def build(base):
     return r
 
 
-def build_doc(d, rk, qm, late=None, sent_qs=None, sent_src="", head=True):
+def build_doc(d, rk, qm, late=None, sent_qs=None, sent_src="", head=True, extra=None, ref=None):
     """분석 문서 d(sport·corePicks·horses·raw_profile) + 현재 복승 배당 qm{(a,b):배당} → 7줄.
     🔴 서버 카톡(T-5)도 이 함수를 부른다 — 문장 규칙은 여기 한 곳에만 둔다."""
     sport = d.get("sport") or ""
@@ -192,6 +192,15 @@ def build_doc(d, rk, qm, late=None, sent_qs=None, sent_src="", head=True):
     axis = int(sb["axis"])
     partners = [int(x) for x in sb.get("partners") or []][:3]
     picked = {axis, *partners}
+    # 🔴 회원에게 나가는 조합(판정 명단 복승·삼복승)에 든 말도 「추천」이다 — 안 넣으면 복승③ 1+5 를 보내면서
+    #   「뺀 말 1번」이라고 쓴다(2026-12-08 코쿠라경륜 5R 실물).
+    _dc = cp.get("displayedCombos") or {}
+    for c in list(_dc.get("quinellas") or []) + list(_dc.get("trifectas") or []) + list(sent_qs or []) + list(extra or []):
+        for x in (c.get("combo") if isinstance(c, dict) else c) or []:
+            try:
+                picked.add(int(x))
+            except (TypeError, ValueError):
+                pass
     F = {no: frags(H[no], ents.get(no), dist, l3, sport, mr) for no in H}
     L = []
 
@@ -269,7 +278,14 @@ def build_doc(d, rk, qm, late=None, sent_qs=None, sent_src="", head=True):
 
     # 5 뺀 말 — 시장 1~3위인데 추천 밖
     wno = watch[0][0] if watch else None
-    cut = [n for n in inv[:3] if n not in picked and n != wno]
+    refd = set()                                   # 참고 줄(삼복승 참고 등)에 실린 말 — 「뺀 말」로만 쓰지 않는다
+    for c in ref or []:
+        for x in (c.get("combo") if isinstance(c, dict) else c) or []:
+            try:
+                refd.add(int(x))
+            except (TypeError, ValueError):
+                pass
+    cut = [n for n in inv[:3] if n not in picked and n != wno and n not in refd]
     if cut:
         n = cut[0]
         neg = []
@@ -282,8 +298,8 @@ def build_doc(d, rk, qm, late=None, sent_qs=None, sent_src="", head=True):
         exc = next((x.get("why") for x in sb.get("excluded") or [] if x.get("no") == n), None)
         why = " · ".join(neg) or (_clean_exc(exc) if exc else "추천 근거에서 밀림")
         L.append(("뺀 말", "%d번  시장 %d위지만 %s" % (n, mr.get(n) or 0, why)))
-    elif [x for x in sb.get("excluded") or [] if x.get("no") != wno]:
-        x = [x for x in sb["excluded"] if x.get("no") != wno][0]
+    elif [x for x in sb.get("excluded") or [] if x.get("no") not in picked | refd | {wno}]:
+        x = [x for x in sb["excluded"] if x.get("no") not in picked | refd | {wno}][0]
         L.append(("뺀 말", "%s번  %s" % (x.get("no"), _clean_exc(x.get("why")))))
 
     # 6 주의
@@ -306,9 +322,10 @@ def build_doc(d, rk, qm, late=None, sent_qs=None, sent_src="", head=True):
     return {"raceKey": rk, "sport": sport, "lines": L, "result": ""}
 
 
-def kakao_lines(d, rk, qm):
-    """카톡 「━ 예상평」 블록 — 머리·복승 줄 없이 판 읽기~주의. 만들 게 없으면 []."""
-    r = build_doc(d, rk, qm, head=False)
+def kakao_lines(d, rk, qm, sent=None, ref=None):
+    """카톡 「━ 예상평」 블록 — 머리·복승 줄 없이 판 읽기~주의. 만들 게 없으면 [].
+    sent = 그 카톡에 실린 조합들(복승·삼복승) — 그 말들은 「뺀 말」·「요주의마」로 쓰지 않는다."""
+    r = build_doc(d, rk, qm, head=False, extra=sent, ref=ref)
     if not r or len(r["lines"]) < 3:
         return []
     return ["%s  %s" % (k, v) for k, v in r["lines"]]
