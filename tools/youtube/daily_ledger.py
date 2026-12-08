@@ -72,7 +72,8 @@ def _chip(e):
         combo = e.get("qHit") or e.get("tHit")
         pay = ("%.1f" % e["pay"]) if e.get("pay") else "집계중"
         cls = "big" if e.get("tier") == "big" else "hit"
-        return '<div class="ch %s"><b>%s</b><i>✓%s <u>%s</u></i></div>' % (cls, name, combo, pay)
+        nt = len(e.get("q") or []) + len(e.get("t") or [])      # 회원이 받은 장수(복승+삼복승) — 「몇 장 중 1장」
+        return '<div class="ch %s"><b>%s</b><i>✓%s <u>%s · 1/%d장</u></i></div>' % (cls, name, combo, pay, nt)
     if e.get("wHit"):
         return '<div class="ch wd"><b>%s</b><i>△%s <u>%s</u></i></div>' % (name, e["wHit"], e.get("wPos") or "")
     o = "-".join(str(x) for x in e.get("order") or [] if x)
@@ -126,9 +127,82 @@ footer b{color:#e6edf3}
     ch = (" · " + html.escape(channel)) if channel else ""
     return ("<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'><style>%s</style></head><body>"
             "<header><h1>오늘의 장부 %s.%s.%s</h1><p>회원 추천 %d경주 — 맞힌 것도 빗나간 것도 전부%s</p></header>%s"
-            "<footer><b>읽는 법</b> ✓ 추천 복승·삼복승 적중 · △ 포착 = 추천 두 말이 3착 안(적중 수에 안 섞음) · ✗ 빗나감<br>"
+            "<footer><b>읽는 법</b> ✓ 추천 복승·삼복승 적중(1/4장 = 받은 4장 중 1장) · △ 포착 = 추천 두 말이 3착 안(적중 수에 안 섞음) · ✗ 빗나감<br>"
             "배당 = 주최 측 공식 확정만 · 집계중 = 착순 확정·배당 대기 · 추천 안 낸 경주는 제외 · 매일 같은 형식</footer>"
             "</body></html>") % (css, y, m, d, tot, ch, "".join(secs))
+
+
+# ── 빗나감 복기 카드(대표 2026-12-08 「회원 입장 · 설명 없는 연패가 이탈 1순위」) ─────────────────
+#   ✗·△ 경주마다 한 줄: 결과 · 우리 축이 몇 착 · 1착 말을 우리가 어떻게 봤나(뺀 말·요주의마·시장 몇 위)
+#   🔴 저장값만(preview7 = 예상평 7줄과 같은 판단) · 사후 해석을 지어내지 않는다
+def _pv7():
+    os.environ.setdefault("PREVIEW_BASE", LB.BASE)
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import preview7
+    return preview7
+
+
+def miss_line(ymd, e, P):
+    base = "%s_%s" % (ymd, e["rk"].replace(" ", "_")) if e.get("rk") else None
+    order = [int(x) for x in (e.get("order") or []) if str(x or "").isdigit()]
+    if not base or len(order) < 3:
+        return None
+    r = P.build(base) or {}
+    L = dict(r.get("lines") or [])
+    ax, cut, watch = P._no(L.get("축")), P._no(L.get("뺀 말")), P._no(L.get("요주의마"))
+    od = P.E._load(os.path.join(P.ROOT, "data", "odds_history", base + ".json"))
+    mr = P.E._market_rank(P.E._qmap(P.E._last_pre_close(od) or {})) or {}
+    bits = ["-".join(map(str, order))]
+    if ax:
+        bits.append("축 %d번 %s" % (ax, ("%d착" % (order.index(ax) + 1)) if ax in order else "착외"))
+    # 축이 1착이면 2착 말을, 아니면 1착 말을 「우리가 어떻게 봤나」로 설명한다
+    k, w = (2, order[1]) if order[0] == ax else (1, order[0])
+    if w == cut:
+        bits.append("%d착 %d번 = 우리가 뺀 말" % (k, w))
+    elif w == watch:
+        bits.append("%d착 %d번 = 요주의마로 짚은 말" % (k, w))
+    else:
+        bits.append("%d착 %d번%s" % (k, w, (" 시장 %d위" % mr[w]) if mr.get(w) else ""))
+    if e.get("wHit"):
+        bits.append("추천 %s 은 %s" % (e["wHit"], e.get("wPos") or ""))
+    return bits
+
+
+def build_miss_html(ymd, rows, channel=""):
+    P = _pv7()
+    y, m, d = ymd.split("_")
+    secs = []
+    for k in ("c", "h"):
+        rs = [e for e in rows if e["kind"] == k and not e["hit"]]
+        items = []
+        for e in rs:
+            b = miss_line(ymd, e, P)
+            if not b:
+                continue
+            mark = "△" if e.get("wHit") else "✗"
+            items.append('<li><b>%s %s %s</b> <span>%s</span></li>' % (
+                mark, html.escape(e["venue"]), e["no"], html.escape(" · ".join(b))))
+        if items:
+            secs.append('<section><h2>%s <span>못 맞힌 %d경주</span></h2><ul>%s</ul></section>' % (KIND_NAME[k], len(items), "".join(items)))
+    n = sum(1 for e in rows if not e["hit"])
+    fs = 25 if n <= 30 else (21 if n <= 44 else 18)
+    css = """
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:%dpx;height:%dpx;background:#0d1117;color:#e6edf3;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+ padding:44px 40px;display:flex;flex-direction:column;gap:18px;overflow:hidden}
+header h1{font-size:60px;font-weight:800;letter-spacing:-1px}header p{font-size:27px;color:#8b949e;margin-top:6px}
+section{background:#161b22;border-radius:20px;padding:18px 22px}
+h2{font-size:34px;margin-bottom:8px}h2 span{font-size:24px;color:#8b949e;margin-left:12px;font-weight:400}
+ul{list-style:none;display:flex;flex-direction:column;gap:5px}
+li{font-size:%dpx;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+li b{font-weight:600;color:#e6edf3}li span{color:#8b949e}
+footer{margin-top:auto;font-size:21px;color:#8b949e;line-height:1.45}
+""" % (W, H, fs)
+    ch = (" · " + html.escape(channel)) if channel else ""
+    return ("<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'><style>%s</style></head><body>"
+            "<header><h1>빗나간 경주 복기 %s.%s.%s</h1><p>왜 못 맞혔나 — 경주 전 우리 판단 그대로%s</p></header>%s"
+            "<footer>결과 1-2-3착 · 축 = 경주 전 우리 축 · 「뺀 말」·「요주의마」 = 경주 전 예상평 그대로 · 시장 n위 = 마감 전 배당 순위<br>"
+            "△ = 추천 두 말이 3착 안(복승은 못 맞힘) · 매일 같은 형식</footer></body></html>") % (css, y, m, d, ch, "".join(secs))
 
 
 def render(page, out_png):
@@ -155,6 +229,12 @@ def main():
     page = build_html(ymd, rows, LB.CHANNEL)
     io.open(os.path.join(out_dir, ymd + "_ledger.html"), "w", encoding="utf-8").write(page)
     png = render(page, os.path.join(out_dir, ymd + "_ledger.png"))
+    try:
+        mp = build_miss_html(ymd, rows, LB.CHANNEL)
+        io.open(os.path.join(out_dir, ymd + "_misses.html"), "w", encoding="utf-8").write(mp)
+        print(render(mp, os.path.join(out_dir, ymd + "_misses.png")) or "복기 카드 렌더 실패")
+    except Exception as ex:
+        print("복기 카드 생략:", repr(ex)[:160])
     for k in ("c", "h"):
         s = _sum([e for e in rows if e["kind"] == k])
         print("%s 추천 %d · 적중 %d · 포착 %d · 배당 집계 중 %d" % (KIND_NAME[k], s["n"], s["hit"], s["wide"], s["pend"]))
