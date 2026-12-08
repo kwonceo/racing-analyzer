@@ -4610,11 +4610,11 @@
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21625,
+      "count": 21629,
       "hit": 3044
     },
     "전체부진마": {
-      "count": 33908,
+      "count": 33912,
       "hit": 8599
     },
     "대규모급락": {
@@ -5003,25 +5003,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5490,
-    "hit": 4048,
+    "count": 5491,
+    "hit": 4049,
     "cases": [
-      {
-        "race": "다마노 5경주",
-        "date": "2026-12-05",
-        "smart_horses": [
-          4,
-          5
-        ],
-        "placed": [
-          4,
-          5
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "사가 7경주",
         "date": "2026-12-05",
@@ -6525,6 +6509,24 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "미즈사와 8경주",
+        "date": "2026-12-08",
+        "smart_horses": [
+          9,
+          10,
+          11,
+          8
+        ],
+        "placed": [
+          9,
+          10
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 5.1,
         "high_odds": false
       }
     ],
