@@ -32846,14 +32846,15 @@ def _kra_backfill_loop():
                 _kra_result_backfill_once()
         except Exception as e:
             print("[KRA 결과 백필] 루프 오류(무시):", e)
-        try:
-            _jp_result_backfill_once()        # [일본 NAR] keiba RaceMarkTable 결과 백필(키 불필요·공개페이지)
-        except Exception as e:
-            print("[일본 결과 백필] 루프 오류(무시):", e)
-        try:
-            _keirin_result_backfill_once()    # [경륜] oddspark RaceKekka 결과 백필(공개페이지·20분 주기)
-        except Exception as e:
-            print("[경륜 결과 백필] 루프 오류(무시):", e)
+        with _RESULT_BF_LOCK:                 # [2026-12-08] 3분 빠른 결과 루프와 동시에 돌지 않게(같은 경주 이중 학습 방지)
+            try:
+                _jp_result_backfill_once()        # [일본 NAR] keiba RaceMarkTable 결과 백필(키 불필요·공개페이지)
+            except Exception as e:
+                print("[일본 결과 백필] 루프 오류(무시):", e)
+            try:
+                _keirin_result_backfill_once()    # [경륜] oddspark RaceKekka 결과 백필(공개페이지·20분 주기)
+            except Exception as e:
+                print("[경륜 결과 백필] 루프 오류(무시):", e)
         try:
             _jp_form_backfill_once()          # [일본 NAR 전적] board 무관·raceKey 기반 oddspark 전적 백필(확장 의존 제거)
         except Exception as e:
@@ -32868,6 +32869,57 @@ def _kra_backfill_loop():
             print("[signal_performance] 스케줄 오류(무시):", e)
 
 
+# 🔴 [2026-12-08 대표 「시작해」] 결과가 발주 뒤 중앙 22~25분에 들어왔다(11/24~12/07 · 경륜 1,010 · 지방 555 · 종목·경기장 무관).
+#   원인: 일본 결과 수집이 위 20분 루프(_KRA_BACKFILL_INTERVAL=1200) 안에만 있었다 — 결과표는 몇 분 안에 뜨는데 다음 스윕까지 기다렸다.
+#   ⇒ 3분마다 「발주 4~90분 지난 · 결과 없는 일본 경주」가 있을 때만 같은 두 함수를 부른다(새 수집 경로 없음 · 요청 대상 동일).
+#   한 번 시도 대상은 3~7경주(로그 실측)라 keiba.go.jp·keirin.jp 요청은 분당 2~3건 수준 · 대상 없으면 요청 0.
+#   계수기 result_fast(reach=점검 · fire=채움) · 🔧 되돌리기 RESULT_FAST_ENABLED = False(20분 루프는 그대로 돈다)
+RESULT_FAST_ENABLED = True
+RESULT_FAST_INTERVAL = 180
+RESULT_FAST_MIN_AFTER = 240       # 발주 4분 뒤부터(경주 2~3분 + 결과표 게시)
+RESULT_FAST_MAX_AFTER = 5400      # 발주 90분 뒤까지(그 뒤는 20분 루프가 맡는다)
+_RESULT_BF_LOCK = threading.Lock()
+
+
+def _result_fast_due():
+    """발주 4~90분 지났는데 결과 없는 일본 경주 수(한국 제외 · 발주시각 모르면 세지 않는다)."""
+    now = time.time()
+    n = 0
+    for m in (_missing_results() or {}).get("missing", []):
+        rk = str(m.get("raceKey") or "")
+        if not rk or _KRA_TRACK_RE.search(rk):
+            continue
+        pe = _sched_post_epoch(rk)
+        if pe and RESULT_FAST_MIN_AFTER <= now - pe <= RESULT_FAST_MAX_AFTER:
+            n += 1
+    return n
+
+
+def _result_fast_loop():
+    while True:
+        time.sleep(RESULT_FAST_INTERVAL)
+        if not RESULT_FAST_ENABLED:
+            continue
+        try:
+            n = _result_fast_due()
+            _gate_hit("result_fast", None, "reach", reach_only=True)
+            if not n:
+                continue
+            if not _RESULT_BF_LOCK.acquire(blocking=False):
+                continue                          # 20분 루프가 도는 중 — 이번엔 건너뛴다
+            try:
+                r1 = _jp_result_backfill_once(verbose=False) or {}
+                r2 = _keirin_result_backfill_once(verbose=False) or {}
+            finally:
+                _RESULT_BF_LOCK.release()
+            f = int(r1.get("filled") or 0) + int(r2.get("filled") or 0)
+            if f:
+                _gate_hit("result_fast", None, "대상 %d · 채움 %d" % (n, f))
+                print("[빠른 결과] 대상 %d · 채움 %d (지방 %d · 경륜 %d)" % (n, f, int(r1.get("filled") or 0), int(r2.get("filled") or 0)))
+        except Exception as e:
+            print("[빠른 결과] 루프 오류(무시):", str(e)[:120])
+
+
 def _kra_backfill_start():
     """KRA 결과 백필 데몬 1회 기동(멱등)."""
     global _kra_backfill_started
@@ -32875,6 +32927,7 @@ def _kra_backfill_start():
         return
     _kra_backfill_started = True
     threading.Thread(target=_kra_backfill_loop, daemon=True, name="kra-backfill").start()
+    threading.Thread(target=_result_fast_loop, daemon=True, name="result-fast").start()
     print("[결과 백필] 데몬 시작(20분 주기·당일 미입력 자동수집 — 한국:KRA rcTime · 일본NAR:keiba RaceMarkTable·watch 무관)")
 
 
