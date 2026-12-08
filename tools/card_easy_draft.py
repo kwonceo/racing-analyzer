@@ -181,6 +181,37 @@ def card(base):
                 risk.append("%d번 %s" % (n, easy_frag(t, sp)))
     if risk:
         out.append("⚠ 조심: " + " · ".join(risk[:2]))
+    # ━ 더 자세히 — 지금 카톡의 쓸 만한 내용을 쉬운 말로(대표 「이런 것도 디테일하고 좋다」)
+    det = []
+    _lp2 = cp.get("keirinLinePairs") or []
+    for n in [n for n, _ in sorted(mr.items(), key=lambda kv: kv[1])][:4]:
+        if n in (axis, *partners) or n == dark:
+            continue
+        w = " · ".join(x for x in ((team_note(n, _lp2) if sp == "cycle" else ""), why(n, F, sp, 1)) if x)
+        if locked and sp == "cycle":
+            det.append("인기 %d번째 %d번%s — 3등에 와도 배당이 작아 삼복승에서는 뺐습니다" % (mr[n], n, (" (" + w + ")") if w else ""))
+        else:
+            det.append("3등 후보 %d번 (인기 %d번째)%s" % (n, mr[n], (" — " + w) if w else ""))
+        break
+    _recd = set(qs)
+    kp = [x for x in (cp.get("keyPairsRef") or []) if isinstance(x, dict) and x.get("combo")
+          and tuple(sorted(int(y) for y in x["combo"])) not in _recd]
+    for x in kp:
+        _o = qm.get(tuple(sorted(int(y) for y in x["combo"])))
+        if _o: x = x.update({"odds": "%.1f" % _o}) or x
+    if kp:
+        det.append("인기 선수끼리인데 추천에서 뺀 짝(참고): " + " · ".join(
+            "%s %s배" % ("+".join(map(str, x["combo"])), x.get("odds")) for x in kp[:2]) if sp == "cycle" else
+            "인기 말끼리인데 추천에서 뺀 짝(참고): " + " · ".join(
+            "%s %s배" % ("+".join(map(str, x["combo"])), x.get("odds")) for x in kp[:2]))
+    nsig = len(d.get("strong_signals") or [])
+    det.append("배당판에 특별한 돈의 움직임 없음 — 인기 그대로 갈 가능성이 큰 판" if nsig == 0
+               else "배당판에 돈이 크게 몰린 신호 %d개" % nsig)
+    if sp == "cycle" and lo < 2.0:
+        det.append("이런 경주(가장 싼 복승 2배 미만 경륜)는 9~11월 우리 추천이 10번 중 7번 맞았습니다 · 대신 배당은 낮습니다")
+    if det:
+        out.append("━ 더 자세히")
+        out += ["· " + x for x in det]
     rec.append("※ 복승 = 고른 두 %s가 1·2등 안에 들면 적중(순서 상관없음)" % ("마리" if unit == "말" else "선수"))
     res = d.get("result") or {}
     return "\n".join(rec + out),"결과 %s-%s-%s" % (res.get("1st"), res.get("2nd"), res.get("3rd"))
