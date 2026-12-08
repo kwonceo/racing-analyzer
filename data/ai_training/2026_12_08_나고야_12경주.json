@@ -1,0 +1,383 @@
+{
+ "schema_version": "1.0",
+ "race_id": "2026_12_08_나고야_12경주",
+ "race_info": {
+  "date": "2026-12-08",
+  "track": "나고야",
+  "round": 12,
+  "distance": null,
+  "condition": null,
+  "weather": null,
+  "horse_count": 12,
+  "grade": null
+ },
+ "horses": [
+  {
+   "no": 12,
+   "name": "ムーヴザニードル",
+   "jockey": "塚本征",
+   "jockey_winrate": 56.7,
+   "recent_results": [
+    2,
+    2,
+    7,
+    7,
+    12
+   ],
+   "record_score": 85.5,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 6,
+   "name": "アージェンタイド",
+   "jockey": "大畑雅",
+   "jockey_winrate": 26.7,
+   "recent_results": [
+    2,
+    6,
+    7,
+    3,
+    17
+   ],
+   "record_score": 82.5,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 3,
+   "name": "アルディメント",
+   "jockey": "今井貴",
+   "jockey_winrate": 60.0,
+   "recent_results": [
+    4,
+    2,
+    6,
+    3,
+    15
+   ],
+   "record_score": 53.0,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 7,
+   "name": "ピグマリオン",
+   "jockey": "加藤聡",
+   "jockey_winrate": 33.3,
+   "recent_results": [
+    5,
+    3,
+    2,
+    9,
+    16
+   ],
+   "record_score": 75.0,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 1,
+   "name": "シシリアンマインド",
+   "jockey": "近藤颯",
+   "jockey_winrate": 20.0,
+   "recent_results": [
+    6,
+    8,
+    3,
+    2,
+    3
+   ],
+   "record_score": 56.2,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 10,
+   "name": "クラリノ",
+   "jockey": "加藤誓",
+   "jockey_winrate": 13.3,
+   "recent_results": [
+    3,
+    5,
+    10,
+    9,
+    6
+   ],
+   "record_score": 70.0,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 5,
+   "name": "アルファリラエ",
+   "jockey": "丹羽克",
+   "jockey_winrate": 26.7,
+   "recent_results": [
+    3,
+    7,
+    10,
+    7,
+    2
+   ],
+   "record_score": 58.8,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 4,
+   "name": "ウォーターハクビ",
+   "jockey": "丸野勝",
+   "jockey_winrate": 50.0,
+   "recent_results": [
+    3,
+    7,
+    9,
+    12,
+    6
+   ],
+   "record_score": 28.0,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 2,
+   "name": "アイファーローレル",
+   "jockey": "大畑慧",
+   "jockey_winrate": 23.3,
+   "recent_results": [
+    10,
+    4,
+    4,
+    4,
+    7
+   ],
+   "record_score": 31.8,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 11,
+   "name": "ショウナンライラ",
+   "jockey": "木之葵",
+   "jockey_winrate": 23.3,
+   "recent_results": [
+    3,
+    5,
+    11,
+    8,
+    7
+   ],
+   "record_score": 55.0,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 9,
+   "name": "ヤマカンドリーミン",
+   "jockey": "深澤杏",
+   "jockey_winrate": 46.7,
+   "recent_results": [
+    4,
+    4,
+    4,
+    8,
+    10
+   ],
+   "record_score": 37.5,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  },
+  {
+   "no": 8,
+   "name": "ファフロツキーズ",
+   "jockey": "小笠羚",
+   "jockey_winrate": 16.7,
+   "recent_results": [
+    6,
+    8,
+    2,
+    6,
+    10
+   ],
+   "record_score": 40.0,
+   "distance_score": null,
+   "interval_days": null,
+   "weight_change": null,
+   "odds": null
+  }
+ ],
+ "odds_features": {
+  "timeline": [
+   {
+    "time": "21:13:19",
+    "quinella": {
+     "3+12": 6.4,
+     "7+12": 9.8,
+     "6+12": 10.5,
+     "3+7": 14.4,
+     "3+6": 15.4,
+     "11+12": 16.3,
+     "3+11": 20.2,
+     "1+3": 24.0,
+     "10+12": 26.2,
+     "1+12": 28.5,
+     "6+7": 30.2,
+     "9+12": 34.2,
+     "7+11": 35.5,
+     "4+12": 37.3,
+     "3+10": 40.4,
+     "6+11": 40.7,
+     "3+4": 41.9,
+     "3+9": 43.8,
+     "1+6": 44.1,
+     "8+12": 50.3,
+     "1+7": 53.0,
+     "4+7": 55.6,
+     "7+10": 57.0,
+     "4+11": 60.0,
+     "1+11": 62.3,
+     "6+10": 63.4,
+     "7+9": 63.9,
+     "9+11": 66.3,
+     "4+6": 67.8,
+     "3+8": 70.3,
+     "6+9": 70.9,
+     "1+10": 81.0,
+     "10+11": 82.1,
+     "8+11": 98.7,
+     "7+8": 119.5,
+     "2+12": 121.5,
+     "6+8": 123.1,
+     "4+9": 124.0,
+     "2+3": 132.9,
+     "4+10": 133.3,
+     "1+8": 139.8,
+     "1+4": 140.3,
+     "1+2": 154.1,
+     "5+12": 174.6,
+     "9+10": 179.1,
+     "8+10": 179.5,
+     "8+9": 187.2,
+     "2+10": 192.0,
+     "3+5": 201.4,
+     "4+8": 210.8,
+     "2+7": 214.8,
+     "1+9": 223.8,
+     "2+6": 241.0,
+     "2+11": 263.5,
+     "5+6": 278.9,
+     "5+11": 280.6,
+     "5+10": 284.1,
+     "1+5": 285.9,
+     "5+7": 294.3,
+     "2+8": 338.2,
+     "2+4": 384.1,
+     "5+8": 457.8,
+     "2+9": 474.6,
+     "5+9": 559.5,
+     "2+5": 570.1,
+     "4+5": 573.7
+    }
+   }
+  ],
+  "drop_rates": {},
+  "excess_drops": {},
+  "drop_speed": {},
+  "exacta_reversal": false,
+  "reversal_ratio": null,
+  "quinella_mismatch": null,
+  "refund_rate": 0.749,
+  "consecutive_drops": {},
+  "fake_betting": false,
+  "large_scale_drop": false
+ },
+ "thresholds_used": {
+  "excess_drop_min": 10.0,
+  "reversal_ratio_max": 0.95,
+  "consecutive_min": 3,
+  "pre_close_min": 30
+ },
+ "prediction": {
+  "candidates": [
+   1,
+   3,
+   4,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   2,
+   5
+  ],
+  "eliminated": [],
+  "recommend": "3+12",
+  "strategy": "BMED_보험형",
+  "confidence": 0,
+  "signal_quality": "하"
+ },
+ "result": {
+  "1st": 7,
+  "2nd": 12,
+  "3rd": 3,
+  "4th": null,
+  "quinella_odds": null,
+  "exacta_odds": null,
+  "hit": true,
+  "hit_pattern": "적중"
+ },
+ "labels": {
+  "quinella_hit": true,
+  "winner": 7,
+  "second": 12,
+  "odds_range": null
+ },
+ "signal_hit": {
+  "excess_drop_horse": null,
+  "excess_drop_horse_placed": null,
+  "excess_drop_value": null,
+  "reversal_horse": null,
+  "reversal_horse_placed": null,
+  "reversal_ratio": null,
+  "consecutive_horse": null,
+  "consecutive_horse_placed": null
+ },
+ "saved_at": "2026-12-08 21:15:02",
+ "quality": {
+  "score": 40,
+  "grade": "제외",
+  "complete": false,
+  "ai_ready": false,
+  "missing": [
+   "배당 타임라인(2회+)",
+   "이상감지 결과",
+   "확정 배당"
+  ],
+  "errors": []
+ }
+}
