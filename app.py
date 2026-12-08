@@ -43277,9 +43277,10 @@ def _kakao_card_v2(rk, phase, an):
     url = "%s/?race=%s" % (PUBLIC_BOARD_URL.rstrip("/"), urllib.parse.quote(rk))
     tail = []
     if phase == "T-5":
-        tail.append("※ 마감 전에 바뀌면 🔁 변경 알림을 바로 보냅니다")
+        tail.append("🔁 마감 전에 바뀌면 바로 알려드립니다")
     tail.append("📊 배당판 → " + url)
-    text = "\n".join(r["lines"]) + "\n━━━━━━━━━━━━\n" + "\n".join(tail)
+    # [2026-12-08 대표 「글자가 너무 촘촘하다」] 구분선 대신 빈 줄로 띄운다
+    text = "\n".join(r["lines"]) + "\n" + "\n".join(tail)
     return {"race": rk, "phase": phase, "text": text, "url": url, "card": "v2",
             "at": time.strftime("%Y-%m-%d %H:%M:%S"), "cardRef": r.get("ref"), "cardDark": r.get("dark")}
 
