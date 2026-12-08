@@ -314,7 +314,10 @@ def build(ctx):
     if dark is not None:
         out.append("🐎 복병 %d번 (인기 %s번째) — %s" % (dark, mr.get(dark, "?"), dwhy))
     inv = [n for n, _ in sorted(mr.items(), key=lambda kv: kv[1])]
-    cut = [n for n in inv[:3] if n not in inl and n != dark]
+    # 카드 위쪽에 이미 보인 말(삼복승 참고 · 💥/🎯 한 장)은 「뺀 인기말」로 쓰지 않는다 — 앞뒤 모순 방지
+    shown = {x for t, _ in (ctx.get("trios_ref") or [])[:1] for x in t}
+    shown |= {x for c in ((ref or {}).get("combos") or []) for x in c}
+    cut = [n for n in inv[:3] if n not in inl and n != dark and n not in shown]
     locked_keirin = bool(lk and sp == "cycle")
     cut_n = None
     if cut and not locked_keirin:          # 굳은 경륜은 ③ 「더 자세히」 한 줄로 설명한다(같은 선수를 두 번 쓰지 않는다)
@@ -330,7 +333,7 @@ def build(ctx):
             pass
         pa = (cp.get("paceAnalysis") or {}).get("counts") or {}
         if sp != "cycle" and (_i(pa.get("선행")) or 0) >= 4 and gait(n) == "선행":
-            r.append("앞에서 달리는 %s가 많아 버티기 어려움" % unit)
+            r.append("앞에서 달리는 말이 많아 버티기 어려움")
         out.append("❌ 뺀 인기%s  %d번 (인기 %d번째) — %s" % (unit, n, mr.get(n), " · ".join(r) or "우리 분석에서 점수가 낮음"))
     risk = []
     for n in [axis] + partners:
