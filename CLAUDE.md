@@ -1574,6 +1574,18 @@ c8105d75a · e825326a3   「결과 자동백업: 이토 5경주 2-5-3」
 
 # ═══ 최근 일지 (2026-09-07) ═══
 
+# ✅ [2026-12-08 16:2x] **카톡 카드 v2 · 🔒 굳은 경륜 경주 — 대표 「둘다 승인 진행해」** (원본 acfaea984 · 🔴 운영은 오늘 밤 pull_after_races)
+```
+카드   tools/kakao_card.py · _kakao_card_v2 — 추천(사는 것) → 「━ 왜 이렇게 골랐나」 → 「━ 더 자세히」 · 쉬운 말 · 실패·빈 값이면 종전 본문 · KAKAO_CARD_V2_ENABLED · 계수기 kakao_card_v2
+       사는 조합 = 판정 명단(_judge_quinellas) + 정식 삼복승 + 💎 1 = _KAKAO_SENT 기록 규칙 · 🐎 복병/💥 고배당/인기끼리 뺀 짝 = 「참고」(성적 미포함)
+       배당은 그 순간 배당판(_locked_qmap(triple_store quinella)) 먼저 · 🎯 한방 승부 계수·logs/hanbang 유지 · 「━ 예상평」·권장 비중·확신도·최근 실적 줄은 빠짐
+굳은   _locked_race_plan(_apply_bet_rules 뒤 · T-5 동결 앞): 경륜 · 최저 복승 <2.5 · 조합 6+ → 복승 1장(인기 둘) + 삼복승 3장(인기 둘 + 나머지 시장순 [2:5])
+       mb<=5 첫 분석에서 (날짜, rk) 고정 · 그 전엔 조건 맞을 때만 미리 표시 · 5분 전에 안 맞으면 그날 종전 · LOCKED_RACE_ENABLED · 계수기 locked_race
+       판정: _build_analysis_log 맨 끝(편입 전부 뒤 · judgeMatch 앞) 덮기 + _judge_trifectas lockedRace 분기 · 계수기 locked_race_judge
+검증   오늘 실경주 8건 카드 · 실제 _build_analysis_log(빈 기록 경로) 판정 복승 [4,5] · 삼복승 [2,4,5][3,4,5][4,5,6] · 끄면 종전 · 저장 가로챔
+⏳     다음 경주일: kakao_card_v2 발동 · locked_race 고정 수 · 굳은 경주 「복승 추가/제외」 알림 0 · 경륜 삼복승 배당은 5분 전 거의 없어 카드에 배당 없음
+```
+
 # ✅ [2026-12-08 15:xx] **대표 「모두 승인」 — T-5 카톡 누락 수정 master 반영 · 🎯 한방 승부 칸 시험 배선** (원본 3bde25847 · 3e5e855f8 · 🔴 운영은 오늘 밤 pull_after_races)
 ```
 ①  TIMELINE_SAVED_DAY_RESET — 날짜 바뀌면 _timeline_saved 비움 · 계수기 timeline_saved_dayreset(자정 1회 떠야 함)
