@@ -53,6 +53,17 @@ def why(no, F, sport, k=2):
             break
     return " · ".join(out)
 
+def team_note(no, lp):
+    """경륜 라인에서 이 선수의 자리 — 「N번 바로 뒤에 붙는 같은 팀」 / 「같은 팀 N번을 앞에서 끄는」."""
+    for q in lp or []:
+        c = [int(x) for x in (q.get("combo") or [])]
+        if no in c and len(c) >= 2:
+            i = c.index(no)
+            if i == 0:
+                return "같은 팀 %s번을 앞에서 끄는 선수" % "·".join(map(str, c[1:]))
+            return "같은 팀 %d번 바로 뒤에 붙어 달리는 선수" % c[i - 1]
+    return ""
+
 def card(base):
     d = jl(ROOT + "/data/analysis_log/%s.json" % base); oh = jl(ROOT + "/data/odds_history/%s.json" % base)
     qm = qmap(t5(oh)["quinella"]); rk = d["raceKey"]; sp = d.get("sport"); cp = d["corePicks"]
@@ -90,12 +101,16 @@ def card(base):
         if lp:
             teams = " / ".join("-".join(map(str, q.get("combo") or [])) for q in lp)
             out.append("🚴 같이 달리는 팀: %s (팀끼리 앞뒤로 붙어 달립니다)" % teams)
+    _lp = cp.get("keirinLinePairs") or []
     _wa = why(axis, F, sp)
+    if sp == "cycle" and team_note(axis, _lp):
+        _wa = " · ".join(x for x in (team_note(axis, _lp), _wa) if x)
     _pop = ("인기 %d번째" % mr[axis]) if mr.get(axis) else ""
     out.append("✅ 가장 믿는 %s  %d번 — %s" % (unit, axis, " · ".join(x for x in (_wa, _pop) if x) or "배당판에서 많이 사는 %s" % unit))
     if partners:
         out.append("🤝 같이 들어올 %s  " % unit + "  /  ".join(
-            "%d번%s" % (n, (" — " + why(n, F, sp, 1)) if why(n, F, sp, 1) else "") for n in partners))
+            "%d번%s" % (n, (" — " + w) if w else "") for n, w in
+            ((n, " · ".join(x for x in ((team_note(n, cp.get("keirinLinePairs")) if sp == "cycle" else ""), why(n, F, sp, 1)) if x)) for n in partners)))
     (fa, fb), lo = min(qm.items(), key=lambda kv: kv[1])
     locked = lo < 2.5
     if locked:
