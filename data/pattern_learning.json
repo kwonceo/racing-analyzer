@@ -1,44 +1,6 @@
 {
   "patterns": [
     {
-      "race": "소노다 1경주",
-      "horse_no": 8,
-      "recent_avg": 4.6,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-02"
-    },
-    {
-      "race": "소노다 1경주",
-      "horse_no": 4,
-      "recent_avg": 5.0,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-02"
-    },
-    {
-      "race": "소노다 1경주",
-      "horse_no": 5,
-      "recent_avg": 7.0,
-      "win_place": 1,
-      "conditions": [],
-      "date": "2026-12-02"
-    },
-    {
-      "race": "카사마츠 1경주",
-      "horse_no": 1,
-      "recent_avg": 5.7,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-02"
-    },
-    {
       "race": "카사마츠 1경주",
       "horse_no": 4,
       "recent_avg": 6.0,
@@ -4630,16 +4592,52 @@
       "win_place": 1,
       "conditions": [],
       "date": "2026-12-08"
+    },
+    {
+      "race": "후나바시 11경주",
+      "horse_no": 9,
+      "recent_avg": 4.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-08"
+    },
+    {
+      "race": "카나자와 10경주",
+      "horse_no": 7,
+      "recent_avg": 4.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-08"
+    },
+    {
+      "race": "카나자와 10경주",
+      "horse_no": 2,
+      "recent_avg": 6.0,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-08"
+    },
+    {
+      "race": "카나자와 10경주",
+      "horse_no": 1,
+      "recent_avg": 4.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-08"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21803,
-      "hit": 3064
+      "count": 21816,
+      "hit": 3066
     },
     "전체부진마": {
-      "count": 34159,
-      "hit": 8663
+      "count": 34178,
+      "hit": 8667
     },
     "대규모급락": {
       "count": 2,
@@ -4649,8 +4647,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12356,
-      "hit": 5599
+      "count": 12362,
+      "hit": 5601
     },
     "급락동반": {
       "count": 1004,
@@ -5027,22 +5025,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5522,
-    "hit": 4074,
+    "count": 5523,
+    "hit": 4075,
     "cases": [
-      {
-        "race": "세이부엔 2경주",
-        "date": "2026-12-06",
-        "smart_horses": [
-          5,
-          3
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": 1.4,
-        "high_odds": false
-      },
       {
         "race": "오비히로 6경주",
         "date": "2026-12-06",
@@ -6558,6 +6543,20 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 2.2,
+        "high_odds": false
+      },
+      {
+        "race": "카나자와 10경주",
+        "date": "2026-12-08",
+        "smart_horses": [
+          1
+        ],
+        "placed": [
+          1
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 7.4,
         "high_odds": false
       }
     ],
