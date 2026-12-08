@@ -22,6 +22,9 @@ KIM = {"도주": "처음부터 앞에서 버텨 이기는", "젖히기": "중간
        "차입": "마지막에 앞 선수를 제치고 이기는", "마크": "앞 선수 바로 뒤에 붙어 가는"}
 MAX_CHARS = 1800          # 카톡 상한 1,900자 — 넘으면 「더 자세히」부터 줄인다
 LOCK_Q = 2.5              # 굳은 경주 표시 문턱(app.LOCKED_RACE_MAX_Q 와 같은 값)
+# [2026-12-08 대표 「복병은 빼자 고배당만 넣어」] 🐎 복병 한 장·「왜」의 복병 줄을 끈다 — 30일 소급 회수 경륜 51.5 · 지방 57.8(고배당 69.2·83.1보다 낮다).
+#   끄면 그 자리는 💥 고배당 한 장(시장 10배+ 중 가장 싼 참고 짝)이 맡는다. 🔧 되돌리기: SHOW_DARK = True
+SHOW_DARK = False
 
 
 def _i(x):
@@ -230,6 +233,8 @@ def build(ctx):
             if (_i(e.get("anomCount")) or 0) >= 1:
                 dark, dwhy = n, "배당이 이상하게 %d번 움직인 %s" % (_i(e.get("anomCount")), unit)
                 break
+    if not SHOW_DARK:
+        dark, dwhy = None, None
     ref = None
     hb = ctx.get("hanbang")
     if hb:
