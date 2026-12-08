@@ -21422,6 +21422,16 @@ def _build_race_result(rk, an, record, result, top4, inputs=None):
                                               and _safe_num((record.get("payouts") or {}).get("quinella")))
                           else "market_est" if _payouts_top.get("quinella") is not None
                           else None),
+        # 🔴 [2026-12-08 대표 「시작해」] 위 payout_source 는 실측상 **「우리가 맞혔나」를 나타낸다**
+        #   (record.payouts 가 적중일 때만 배당을 담는다 · 11/08~12/07 경륜 official 1,285 중 적중 1,276).
+        #   ⇒ 「확정만」으로 거르면 적중 경주만 남는다. 결과표(keirin.jp·keiba.go.jp)의 공식 복승은
+        #   `result.payouts` 에 적중과 무관하게 들어오므로 그 값을 따로 남긴다(추가만 · 기존 키·동작 무변경).
+        #   측정 도구는 앞으로 이 키만 읽는다. 없으면 None(근사로 채우지 않는다 — 원칙 24).
+        "payout_official": (_safe_num(inputs.get("quinella_odds"))
+                            or _safe_num(((result or {}).get("payouts") or {}).get("quinella")) or None),
+        "payout_official_src": ("input" if _safe_num(inputs.get("quinella_odds"))
+                                else "result_table" if _safe_num(((result or {}).get("payouts") or {}).get("quinella"))
+                                else None),
         # 🔴 확정배당이 마감 배당판과 크게 어긋날 때만 붙는다(정상이면 None). 막지 않는다 — 표식이다.
         "payouts_suspect": _pay_suspect,
         "odds_at_start": odds_start,
