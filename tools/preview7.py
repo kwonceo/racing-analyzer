@@ -19,7 +19,7 @@
 ⚠ 축·상대·뺀 말은 corePicks.summaryBox(📌 결론 상자)를 따른다 — 마감 직전 최종값이라 T-5 와 조금 다를 수 있다(시안 한계).
 사용: python tools/preview7.py 2026_12_07_사가_10경주 [더 ...]   ·  패턴: python tools/preview7.py "2026_12_07_*" --n 5
 """
-import os, io, re, sys, json, glob
+import os, io, re, sys, json, glob, time
 
 ROOT = os.environ.get("PREVIEW_BASE") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
@@ -149,10 +149,27 @@ def _late(ymd8, rk):
 
 
 def build(base):
-    p = os.path.join(ALOG, base + ".json")
-    d = E._load(p)
+    """저장된 analysis_log 한 경주로 7줄을 만든다(시안·소급용)."""
+    d = E._load(os.path.join(ALOG, base + ".json"))
     if not isinstance(d, dict):
         return None
+    _od = E._load(os.path.join(ROOT, "data", "odds_history", base + ".json"))
+    qm = E._qmap(E._last_pre_close(_od) or {})      # ⚠ BP._mkt_rank 는 자기 폴더(ROOT)를 봐서 원본 폴더에선 빈 값이 된다
+    ymd8 = base[:10].replace("_", "")
+    rk = " ".join(base[11:].split("_"))
+    k = _kakao_t5(ymd8, rk)
+    cp = d.get("corePicks") or {}
+    qs = (k or {}).get("sentQuinellas") or [c.get("combo") for c in ((cp.get("displayedCombos") or {}).get("quinellas") or []) if isinstance(c, dict)]         or (cp.get("displayedCombos") or {}).get("quinellas") or []
+    r = build_doc(d, rk, qm, late=_late(ymd8, rk), sent_qs=qs, sent_src="" if k else " · 판정 명단")
+    if r:
+        res = d.get("result") or {}
+        r["result"] = "-".join(str(res.get(x)) for x in ("1st", "2nd", "3rd") if res.get(x))
+    return r
+
+
+def build_doc(d, rk, qm, late=None, sent_qs=None, sent_src="", head=True):
+    """분석 문서 d(sport·corePicks·horses·raw_profile) + 현재 복승 배당 qm{(a,b):배당} → 7줄.
+    🔴 서버 카톡(T-5)도 이 함수를 부른다 — 문장 규칙은 여기 한 곳에만 둔다."""
     sport = d.get("sport") or ""
     cp = d.get("corePicks") or {}
     sb = cp.get("summaryBox") or {}
@@ -168,12 +185,9 @@ def build(base):
             ents[int(e.get("no"))] = e
         except Exception:
             pass
-    _od = E._load(os.path.join(ROOT, "data", "odds_history", base + ".json"))
-    _tk = E._last_pre_close(_od) or {}
-    mr = E._market_rank(E._qmap(_tk)) or {}          # ⚠ BP._mkt_rank 는 자기 폴더(ROOT)를 봐서 원본 폴더에선 빈 값이 된다
+    qm = qm or {}
+    mr = E._market_rank(qm) or {}
     l3 = _l3rank(hs)
-    ymd8 = base[:10].replace("_", "")
-    rk = " ".join(base[11:].split("_"))
     venue, rno = rk.split(" ")[0], re.sub(r"\D", "", rk.split(" ")[-1])
     axis = int(sb["axis"])
     partners = [int(x) for x in sb.get("partners") or []][:3]
@@ -182,10 +196,11 @@ def build(base):
     L = []
 
     # 0 머리
-    head = "%s %s경주 · %d두" % (venue, rno, len(hs))
+    hd = "%s %s경주 · %d두" % (venue, rno, len(hs))
     if dist and sport != "cycle":
-        head += " · %sm" % dist
-    L.append(("머리", "[" + head + "]"))
+        hd += " · %sm" % dist
+    if head:
+        L.append(("머리", "[" + hd + "]"))
 
     # 1 판 읽기
     pa = cp.get("paceAnalysis") or {}
@@ -209,7 +224,6 @@ def build(base):
         else:
             parts.append("선행 %d두 · 평범한 흐름" % ld)
     inv = [n for n, _ in sorted(mr.items(), key=lambda kv: kv[1])]
-    qm = E._qmap(_tk)
     if qm:
         (a, b), lo = min(qm.items(), key=lambda kv: kv[1])
         if lo < 5:
@@ -232,7 +246,7 @@ def build(base):
 
     # 4 요주의마 — 추천 밖 · 배당 흐름(마감 급락 · 초반 급락) 또는 전적표 「꾸준함」+ 시장 4위↓
     watch = []
-    for pk in _late(ymd8, rk):
+    for pk in (late or []):
         for n in pk.get("combo") or []:
             if n not in picked and n in H:
                 watch.append((n, "마감 2분 전 %s 조합이 %.0f%% 내림(돈이 움직임)" % ("+".join(map(str, pk["combo"])), abs(pk.get("drop") or 0)), "배당 흐름"))
@@ -284,18 +298,123 @@ def build(base):
     if risk:
         L.append(("주의", " · ".join(risk[:2])))
 
-    # 7 복승 — 회원이 받은 것
-    k = _kakao_t5(ymd8, rk)
-    qs = (k or {}).get("sentQuinellas") or [c.get("combo") for c in ((cp.get("displayedCombos") or {}).get("quinellas") or []) if isinstance(c, dict)] \
-        or (cp.get("displayedCombos") or {}).get("quinellas") or []
-    qs = [c.get("combo") if isinstance(c, dict) else c for c in qs]
+    # 7 복승 — 회원이 받은 것(카톡 본문에는 이미 복승 줄이 있어 sent_qs=None 으로 부른다)
+    qs = [c.get("combo") if isinstance(c, dict) else c for c in (sent_qs or [])]
     qs = ["+".join(map(str, c)) for c in qs if c]
     if qs:
-        L.append(("복승", "%s (%d장)%s" % (" · ".join(qs), len(qs), "" if k else " · 판정 명단")))
+        L.append(("복승", "%s (%d장)%s" % (" · ".join(qs), len(qs), sent_src)))
+    return {"raceKey": rk, "sport": sport, "lines": L, "result": ""}
 
-    res = d.get("result") or {}
-    return {"raceKey": rk, "sport": sport, "lines": L,
-            "result": "-".join(str(res.get(x)) for x in ("1st", "2nd", "3rd") if res.get(x))}
+
+def kakao_lines(d, rk, qm):
+    """카톡 「━ 예상평」 블록 — 머리·복승 줄 없이 판 읽기~주의. 만들 게 없으면 []."""
+    r = build_doc(d, rk, qm, head=False)
+    if not r or len(r["lines"]) < 3:
+        return []
+    return ["%s  %s" % (k, v) for k, v in r["lines"]]
+
+
+# ── 실시간 기록(대표 2026-12-08 「시안 괜찮다 · 우선 시작하자 · 하면서 보완」) ──────────────
+# 카톡이 나간 경주마다 **그 시각** 예상평을 남기고, 결과가 나오면 줄별로 채점한다(보완 근거).
+#   logs/preview7/<YYYYMMDD>.jsonl   {t, rk, sentAt, sport, lines, grade?}
+#   grade: 축 1·2착 · 축 3착내 · 상대 3착내 수 · 요주의마 3착내 · 뺀 말 3착내(빼서 틀림) · 복승 적중
+LOG = os.path.join(ROOT, "logs", "preview7")
+
+
+def _log_load(ymd8):
+    out = []
+    try:
+        for l in io.open(os.path.join(LOG, ymd8 + ".jsonl"), encoding="utf-8"):
+            out.append(json.loads(l))
+    except FileNotFoundError:
+        pass
+    return out
+
+
+def _log_save(ymd8, rows):
+    os.makedirs(LOG, exist_ok=True)
+    p = os.path.join(LOG, ymd8 + ".jsonl")
+    tmp = "%s.%d.tmp" % (p, os.getpid())
+    with io.open(tmp, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    os.replace(tmp, p)
+
+
+def _no(v):
+    m = re.match(r"\s*(\d+)번", v or "")
+    return int(m.group(1)) if m else None
+
+
+def grade(r, res):
+    """줄 → 결과(1·2·3착) 채점. 없는 줄은 None."""
+    top = [res.get(k) for k in ("1st", "2nd", "3rd")]
+    top = [int(x) for x in top if str(x or "").isdigit()]
+    if len(top) < 3:
+        return None
+    L = dict(r["lines"])
+    g = {"order": top}
+    ax = _no(L.get("축"))
+    if ax:
+        g["axisTop2"] = ax in top[:2]
+        g["axisTop3"] = ax in top
+    pts = [int(x) for x in re.findall(r"(?:^|/)\s*(\d+)번", L.get("상대") or "")]
+    if pts:
+        g["partnersTop3"] = sum(1 for n in pts if n in top)
+    w = _no(L.get("요주의마"))
+    if w:
+        g["watchTop3"] = w in top
+    c = _no(L.get("뺀 말"))
+    if c:
+        g["cutTop3"] = c in top          # True = 빼서 틀렸다
+    qs = re.findall(r"(\d+)\+(\d+)", (L.get("복승") or "").split("(")[0])
+    if qs:
+        g["quinellaHit"] = any({int(a), int(b)} == set(top[:2]) for a, b in qs)
+    return g
+
+
+def live_once(ymd8):
+    ymd_ = "%s_%s_%s" % (ymd8[:4], ymd8[4:6], ymd8[6:])
+    rows = _log_load(ymd8)
+    have = {r["rk"] for r in rows}
+    changed = 0
+    try:
+        sends = json.load(io.open(os.path.join(KAKAO, ymd8 + ".json"), encoding="utf-8"))
+    except Exception:
+        sends = []
+    for e in sends:
+        rk = e.get("raceKey")
+        if not rk or rk in have or not str(e.get("phase", "")).startswith("T-") or e.get("kakaoOk") is False:
+            continue
+        r = build("%s_%s" % (ymd_, rk.replace(" ", "_")))
+        have.add(rk)
+        if not r:
+            continue
+        rows.append({"t": time.strftime("%H:%M:%S"), "rk": rk, "sentAt": e.get("sentAt"),
+                     "sport": r["sport"], "lines": r["lines"]})
+        changed += 1
+    for r in rows:
+        if r.get("grade"):
+            continue
+        d = E._load(os.path.join(ALOG, "%s_%s.json" % (ymd_, r["rk"].replace(" ", "_")))) or {}
+        g = grade(r, d.get("result") or {})
+        if g:
+            r["grade"] = g
+            changed += 1
+    if changed:
+        _log_save(ymd8, rows)
+    return changed, rows
+
+
+def summary(rows):
+    def rate(key):
+        xs = [r["grade"][key] for r in rows if r.get("grade") and key in r["grade"]]
+        return "%d/%d" % (sum(1 for x in xs if x), len(xs)) if xs else "-"
+    gr = [r for r in rows if r.get("grade")]
+    pt = [r["grade"]["partnersTop3"] for r in gr if "partnersTop3" in r["grade"]]
+    return ("기록 %d · 채점 %d | 축 1·2착 %s · 축 3착내 %s · 상대 3착내 평균 %s · 요주의마 3착내 %s · 뺀 말 3착내(빼서 틀림) %s · 복승 적중 %s"
+            % (len(rows), len(gr), rate("axisTop2"), rate("axisTop3"),
+               ("%.2f" % (sum(pt) / len(pt))) if pt else "-", rate("watchTop3"), rate("cutTop3"), rate("quinellaHit")))
 
 
 def render(r):
@@ -307,6 +426,20 @@ def render(r):
 
 
 def main():
+    if "--live" in sys.argv or "--summary" in sys.argv:
+        ymd8 = next((a for a in sys.argv[1:] if re.fullmatch(r"\d{8}", a)), time.strftime("%Y%m%d"))
+        if "--summary" in sys.argv:
+            print(summary(live_once(ymd8)[1]))
+            return
+        while True:
+            try:
+                ymd8 = time.strftime("%Y%m%d")
+                c, rows = live_once(ymd8)
+                if c:
+                    print(time.strftime("%H:%M:%S"), summary(rows), flush=True)
+            except Exception as ex:
+                print("오류:", repr(ex)[:200], flush=True)
+            time.sleep(20)
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     n = int(sys.argv[sys.argv.index("--n") + 1]) if "--n" in sys.argv else 99
     show_res = "--result" in sys.argv
