@@ -42,6 +42,7 @@
 - **🧭 전적표 예측 관측 계층(2026-09-09 · 대표 승인)**(`tools/form_forecast.py` 신규 · 별도 프로세스): 출마표 원문을 발주 5~14분 전에 Claude 가 읽어 축·상대·근거를 기록 · 자동 채점 · 시장 상위3두 대조. 추천 경로 무개입.
 
 ### 수정된 버그
+- 첫 카톡(T-5·T-7)이 판정 명단 없이 finalQuinellas(1장 58%)로 나가고 44초 뒤 「복승 추가」가 따라가던 것 — 발송 직전 판정 명단 부착(KAKAO_T5_ATTACH_JUDGE) · 본문 3장 자르기 해제(KAKAO_Q_MAX=6 · 💎 중복 제외) · 「보낸 것」 기록 = 본문(판정 명단+💎) · 계수기 kakao_t5_judge_attach · 12/06~07 246경주 허깨비 추가 148→0
 - 한국 경주 키에 일본 반에이 데이터 혼입(11/29 서울 2경주 8번 アリチャン · 같은 사고 세 번째) — 서버 `_korea_foreign_check`(배당·출마표·결과 입구 · keiba.go.jp/keiba_ext/PLACE_TYPE=J 발신 · 가나 이름 과반 · 기수 ばんえい → 409 · 계수기 korea_foreign_block · `KOREA_FOREIGN_BLOCK`) · 확장 2.1.187 BABA_CODE 전 경마장(오비히로 3 등) · 일본 페이지는 저장된 한국 경주 이름을 안 빌림
 - 지방경마가 경정(boat)으로 들어오면 「최대 마번 7~9 → 경륜 추정」으로 바뀌던 문제(11/15 코치 7경주 경마 9두 → cycle · horse↔cycle 4번씩 오가며 배당·전적 초기화 · 경륜 전용 「삼복승 짝」이 경마 명단에) — NAR 경마장 이름(`_jp_baba_code_from_rk`)이면 경마로 · 계수기 `boat_fix_nar_horse`(보낸 쪽 src 기록) · 되돌리기 `BOAT_FIX_NAR_HORSE=False`
 - Claude API 하루 약 10달러 — 자동 예측 데몬 두 개(tools/form_forecast.py·keirin_forecast.py --daemon)가 경주마다 claude-opus-5 호출(하루 경마 33~54 · 경륜 56~82경주 · 경륜은 10/29 출주표 복구 뒤 급증) · 추천에 안 쓰이고 경륜은 장당 시장보다 못함 → 대표가 「조원」 키 비활성화 · scripts/start_aux.bat 자동시작에서 두 데몬 제외(8012·8013 유지) · 「원할 때만」

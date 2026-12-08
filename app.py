@@ -42341,6 +42341,12 @@ KAKAO_ANCHOR_DIR = os.path.join(os.path.dirname(__file__), "data", "kakao_sent")
 # 🔴 [카톡 삼복승 개수 (2026-08-10 대표 결정)] 발송 전용 상한. 화면·판정에는 영향 없다.
 #   1 = 대표 결정(trifecta_main 만) · 2 = 종전 · 0 = 완전 제외(측정상 99.5%지만 고배당 기회를 버린다)
 KAKAO_TRIO_MAX = 1
+# 🔴 [2026-12-08 대표 승인] 카톡 본문 복승 장수 상한 — 판정 명단 전체(30일 실측 3장 38% · 4장 37% · 5장+ 14%).
+KAKAO_Q_MAX = 6
+# 🔴 [2026-12-08 대표 승인] 첫 카톡(T-7·T-5) 직전에 화면과 같은 판정 명단을 붙인다.
+#   종전엔 타임라인 경로(_triple_analyze 직접 호출)라 displayedCombos 가 없어 finalQuinellas(1장 58%)로 나가고
+#   44초 뒤 「복승 추가」가 따라갔다(10배+ 적중 64건 중 55건이 그 추가분). 🔧 되돌리기: False · 계수기 kakao_t5_judge_attach
+KAKAO_T5_ATTACH_JUDGE = True
 
 # 🔴 [경륜 삼복승 1순위 해제 (2026-08-20 승인)] 섀도우로 통째 막던 것 중 1순위 하나만 판정 명단에 넣는다.
 #   ⚠ 카톡 발송 개수는 안 바뀐다(KAKAO_TRIO_MAX=1 그대로) — 바뀌는 것은 **성적표에 들어가느냐**다.
@@ -42919,8 +42925,18 @@ def _kakao_rich_message(rk, phase, an):
 
     def _star(n):
         return "★" * max(0, min(3, int(n or 0)))
-    _circ = "①②③"
-    _fq3 = _judge_quinellas(cp)[:3]          # 🔴 화면=판정 (2026-08-22)
+    _circ = "①②③④⑤⑥"
+    # 🔴 [2026-12-08 대표 승인 「회원 입장」] 판정 명단을 **3장으로 자르지 않는다**(최대 KAKAO_Q_MAX).
+    #   종전 [:3] 이라 판정 명단 4장+ 경주(30일 약 50%)는 4번째부터 「복승 추가」 카톡으로만 갔다.
+    #   💎 로 따로 한 줄 나가는 조합은 여기서 빼서 두 번 쓰지 않는다. 🔧 되돌리기: KAKAO_Q_MAX = 3
+    _dia_line = set()
+    for _s in ((cp.get("bmedSpecial") or [])[:1] if KAKAO_PRODUCT_SPLIT_VIEW else []):   # 💎 줄은 분리 보기에서만 나간다
+        try:
+            _dia_line.add(tuple(sorted(int(x) for x in (_s.get("combo") or []))))
+        except (TypeError, ValueError):
+            pass
+    _fq3 = [q for q in _judge_quinellas(cp)
+            if tuple(sorted(int(x) for x in (q.get("combo") or []))) not in _dia_line][:KAKAO_Q_MAX]   # 🔴 화면=판정 (2026-08-22)
     # 🔴 [2026-08-29 대표 승인] 정식 삼복승 = **판정 명단에 실제로 들어간 삼복승**(KAKAO_TRIO_OFFICIAL).
     _tri_official = set(_kakao_trio_official(cp, an.get("sport")))
     _tri_odds = {}
@@ -43543,8 +43559,14 @@ def _kakao_notify_race(rk, phase, an, snap):
                                     for t in (_cpn.get("finalTrifectas") or [])[:2] if t.get("combo")]
                     _KAKAO_SENT[rk] = {
                         "day": time.strftime("%Y-%m-%d"), "phase": phase, "nsent": 0,
-                        "quinellas": [sorted(int(x) for x in (q.get("combo") or []))
-                                      for q in (_cpn.get("finalQuinellas") or [])[:3] if q.get("combo")],
+                        # 🔴 [2026-12-08 대표 승인] **본문에 실린 것** = 판정 명단(최대 KAKAO_Q_MAX) + 💎 1개.
+                        #   종전 finalQuinellas[:3] 이라 본문(판정 명단)과 달라 변경 감시가 허깨비 「복승 추가」를 보냈다.
+                        "quinellas": (lambda _l: [c for i, c in enumerate(_l) if c not in _l[:i]])(
+                            [sorted(int(x) for x in (q.get("combo") or []))
+                             for q in ((_judge_quinellas(_cpn)[:KAKAO_Q_MAX + 1]
+                                        + (_cpn.get("bmedSpecial") or [])[:1])
+                                       if KAKAO_T5_ATTACH_JUDGE else (_cpn.get("finalQuinellas") or [])[:3])
+                             if q.get("combo")]),
                         "trifectas": _snt_tri}
                     _kakao_sent_save()   # [리로드 생존] 발송 즉시 영속화
                 except Exception:
@@ -43774,6 +43796,23 @@ def _timeline_snap_tick(races, now, db):
             continue
         try:
             an = _triple_analyze(rk, db.get(rk) or {})
+            # 🔴 [2026-12-08 대표 승인] 첫 카톡 전에 화면과 **같은 판정 명단**을 붙인다(KAKAO_T5_ATTACH_JUDGE).
+            #   화면 경로는 _analysis_log_save 가 돌려준 displayedCombos 를 붙이는데(DISPLAY_FOLLOWS_JUDGE)
+            #   이 경로는 _triple_analyze 만 불러 판정 명단이 비었고, 카톡은 finalQuinellas 로 대신 나갔다.
+            #   ⚠ 같은 저장 함수를 한 번 더 부르는 것뿐이다(30초 분석 주기와 같은 일) · 실패해도 종전대로 나간다.
+            if KAKAO_T5_ATTACH_JUDGE and phase in ("T-7", "T-5") and isinstance((an or {}).get("corePicks"), dict) \
+                    and not an["corePicks"].get("displayedCombos"):
+                _gate_hit("kakao_t5_judge_attach", rk, reach_only=True)
+                try:
+                    _lo5 = _analysis_log_save(rk, an)
+                    _dc5 = ((_lo5 or {}).get("corePicks") or {}).get("displayedCombos")
+                    if isinstance(_dc5, dict) and (_dc5.get("quinellas") or _dc5.get("trifectas")):
+                        an["corePicks"]["displayedCombos"] = _dc5
+                        _gate_hit("kakao_t5_judge_attach", rk,
+                                  "판정 %d장 · fq %d장" % (len(_dc5.get("quinellas") or []),
+                                                         len(an["corePicks"].get("finalQuinellas") or [])))
+                except Exception as _a5e:
+                    print("[T-5 판정명단] 생략(무시):", str(_a5e)[:90])
             snap = _timeline_snap_save(rk, phase, an)
             _timeline_saved.add((rk, phase))
             # [등급 핀 고정 (2026-07-22)] 카톡 발송과 동일한 이 시점 분석의 등급을 마감 후 기록
