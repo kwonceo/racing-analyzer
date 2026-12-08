@@ -42528,6 +42528,41 @@ def _kakao_sent_save():
 KAKAO_PRODUCT_SPLIT_VIEW = True
 # [2026-11-22] 🎯 적중 유력 경주 줄(경륜 · 시장 최저 복승 2배 미만 · 명단 적중 71%) · 되돌리기 False
 HIT_LIKELY_TAG_ENABLED = True
+# 🎯 [2026-12-08 대표 승인 「모두 승인」] 애매한 경주(돈이 흩어진 경주)에서는 ⚡ 급락×유력 짝을 「🎯 한방 승부」 칸으로 올린다.
+#   리플레이(reports/한방 경주 리플레이.md · 9/26~12/07 지방경마 집중도<0.55 411경주): 명단 대박3뺀 45.9 ↔ ⚡ 짝 63.8 ·
+#   적중 24(<30) · 무작위≥ 42/300 ⇒ 판정 불가 → **시험 표시**다. 명단·판정·조합 수 무변경 · 문구만 바뀐다.
+#   집중도 = 서버 식과 같음(상위 3두 복승 내재확률 합 ÷ 전체) · 문턱 0.55 는 옮기지 않는다(30건 판정).
+#   기록 logs/hanbang/<YYYYMMDD>.jsonl · 계수기 hanbang_slot · 🔧 되돌리기: HANBANG_SLOT_ENABLED = False
+HANBANG_SLOT_ENABLED = True
+HANBANG_CONC_MAX = 0.55
+
+
+def _qmap_conc(q):
+    """복승 맵(키 '1+2' · (1,2) · 리스트 형식 모두) → 상위 3두 내재확률 비중. 못 구하면 None."""
+    try:
+        m = {}
+        if isinstance(q, dict):
+            for k, v in q.items():
+                try:
+                    ns = tuple(int(y) for y in k) if isinstance(k, (tuple, list)) \
+                        else tuple(int(y) for y in str(k).replace("-", "+").split("+"))
+                    o = float(v)
+                except (TypeError, ValueError):
+                    continue
+                if o > 0 and len(ns) == 2:
+                    m[tuple(sorted(ns))] = min(o, m.get(tuple(sorted(ns)), o))
+        else:
+            m = _as_qmap(q) or {}
+        im = {}
+        for ns, o in m.items():
+            for x in ns:
+                im[x] = im.get(x, 0.0) + 1.0 / o
+        tot = sum(im.values())
+        if not im or tot <= 0:
+            return None
+        return round(sum(sorted(im.values(), reverse=True)[:3]) / tot, 4)
+    except Exception:
+        return None
 HIT_LIKELY_LOW_Q = 2.0
 KAKAO_WHY_LINE = True
 _PS_STAT_CACHE = {"t": 0.0, "v": None}
@@ -43132,7 +43167,26 @@ def _kakao_rich_message(rk, phase, an):
     # [⚡ 급락마 × 유력마 짝 참고 (2026-09-26 대표 승인)] 경마 · 10~30배 · 명단 밖 · 해당 짝 전부 최대 3(_drop_key_ref 주석)
     try:
         _dkr = [x for x in (cp.get("dropKeyRef") or []) if isinstance(x, dict) and x.get("combo")]
-        if _dkr:
+        _hb_conc = None
+        if _dkr and HANBANG_SLOT_ENABLED and str(an.get("sport") or "") == "horse" and not _is_korea_rk(rk):
+            _gate_hit("hanbang_slot", rk, reach_only=True)
+            _hb_conc = _qmap_conc((_triple_load().get(rk) or {}).get("quinella"))
+        if _dkr and _hb_conc is not None and _hb_conc < HANBANG_CONC_MAX:
+            lines.append("🎯 한방 승부 (돈이 흩어진 경주): " + " · ".join(
+                "%s (%s배)" % ("+".join(map(str, x["combo"])), x.get("odds")) for x in _dkr))
+            lines.append("  ※ 맞힐 확률은 낮고 배당은 큰 자리 · 시험 중(적중 30건에 판정)")
+            _gate_hit("hanbang_slot", rk, "집중도 %.2f · %d장" % (_hb_conc, len(_dkr)))
+            try:
+                _hb_dir = os.path.join(os.path.dirname(__file__), "logs", "hanbang")
+                os.makedirs(_hb_dir, exist_ok=True)
+                with open(os.path.join(_hb_dir, time.strftime("%Y%m%d") + ".jsonl"), "a", encoding="utf-8") as _hbf:
+                    _hbf.write(json.dumps({"at": time.strftime("%H:%M:%S"), "rk": rk, "phase": phase,
+                                           "conc": _hb_conc,
+                                           "combos": [[list(x["combo"]), x.get("odds")] for x in _dkr]},
+                                          ensure_ascii=False) + "\n")
+            except Exception:
+                pass
+        elif _dkr:
             lines.append("⚡ 급락×유력 짝 · 참고: " + " · ".join(
                 "%s (%s배)" % ("+".join(map(str, x["combo"])), x.get("odds")) for x in _dkr))
     except Exception:
