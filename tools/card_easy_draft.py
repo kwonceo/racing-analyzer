@@ -81,7 +81,10 @@ def card(base):
     pa = (cp.get("paceAnalysis") or {}).get("counts") or {}
     if sp != "cycle" and pa.get("선행", 0) >= 4:
         pic += " (앞에서 달리려는 말이 %d마리라 초반부터 빠를 듯)" % pa["선행"]
-    out = ["[적중왕] %s · 5분 전 추천" % rk, "📌 한 줄 요약: " + pic]
+    out = []
+    rec = ["[적중왕] %s · 5분 전 추천" % rk]
+    out.append("━ 왜 이렇게 골랐나")
+    out.append("📌 " + pic)
     if sp == "cycle":
         lp = cp.get("keirinLinePairs") or []
         if lp:
@@ -93,8 +96,22 @@ def card(base):
     if partners:
         out.append("🤝 같이 들어올 %s  " % unit + "  /  ".join(
             "%d번%s" % (n, (" — " + why(n, F, sp, 1)) if why(n, F, sp, 1) else "") for n in partners))
-    out.append("━ 추천 복승 %d장  (고른 두 %s가 1·2등 안에 들면 적중 · 순서 상관없음)" % (len(qs), "마리" if unit == "말" else "선수"))
-    out.append("   " + " · ".join("%s+%s %s배" % (c[0], c[1], ("%.1f" % qm[c]) if qm.get(c) else "?") for c in qs))
+    (fa, fb), lo = min(qm.items(), key=lambda kv: kv[1])
+    locked = lo < 2.5
+    if locked:
+        rec.append("🔒 굳은 경주 — %d·%d번에 돈이 몰렸습니다(복승 %.1f배)" % (fa, fb, lo))
+    if locked and sp == "cycle":
+        # 굳은 경륜: 복승 1장(금액 집중) + 3등 노림 삼복승 3장(인기 둘 고정 + 나머지 중 인기 3번째 이하 3명)
+        _inv = [n for n, _ in sorted(mr.items(), key=lambda kv: kv[1])]
+        _oth = [n for n in _inv if n not in (fa, fb)][2:5]
+        rec.append("✅ 복승 1장  %d+%d %.1f배  ← 금액은 여기에" % (fa, fb, lo))
+        if _oth:
+            rec.append("🎯 3등 노림 삼복승 %d장  %s" % (len(_oth), " · ".join("%d+%d+%d" % (fa, fb, x) for x in _oth)))
+            rec.append("   %d·%d번이 들어오고 3등에 의외의 선수가 오는 자리 (소액)" % (fa, fb))
+        qs = [tuple(sorted((fa, fb)))]
+    else:
+        rec.append("✅ 추천 복승 %d장" % len(qs))
+        rec.append("   " + " · ".join("%s+%s %s배" % (c[0], c[1], ("%.1f" % qm[c]) if qm.get(c) else "?") for c in qs))
     # 숨은 복병
     dark = None; dwhy = None
     try:
@@ -117,10 +134,9 @@ def card(base):
                 dark, dwhy = n, s[0]; break
     if dark:
         pr = tuple(sorted((axis, dark))); o = qm.get(pr)
-        out.append("🐎 숨은 복병  %d번 (인기 %s번째)" % (dark, mr.get(dark, "?")))
-        out.append("   " + dwhy)
         if o:
-            out.append("   %d+%d %.1f배 — 맞으면 크게 받는 한 장 (소액만)" % (pr[0], pr[1], o))
+            rec.append("🐎 복병 한 장  %d+%d %.1f배 (소액만)" % (pr[0], pr[1], o))
+        out.append("🐎 복병 %d번 (인기 %s번째) — %s" % (dark, mr.get(dark, "?"), dwhy))
     else:
         alt = []
         for k in ("dropKeyRef", "keyPairsRef", "quinellaRef"):
@@ -131,7 +147,7 @@ def card(base):
                         alt.append((o, c))
         if alt:
             o, c = min(alt)
-            out.append("💥 고배당 한 장  %d+%d %.1f배 — 이변이 나면 크게 받는 자리 (소액만)" % (c[0], c[1], o))
+            rec.append("💥 고배당 한 장  %d+%d %.1f배 (소액만 · 이변 노림)" % (c[0], c[1], o))
     # 뺀 인기마
     inv = [n for n, _ in sorted(mr.items(), key=lambda kv: kv[1])][:3]
     cut = [n for n in inv if n not in inl and n != dark]
@@ -150,8 +166,9 @@ def card(base):
                 risk.append("%d번 %s" % (n, easy_frag(t, sp)))
     if risk:
         out.append("⚠ 조심: " + " · ".join(risk[:2]))
+    rec.append("※ 복승 = 고른 두 %s가 1·2등 안에 들면 적중(순서 상관없음)" % ("마리" if unit == "말" else "선수"))
     res = d.get("result") or {}
-    return "\n".join(out), "결과 %s-%s-%s" % (res.get("1st"), res.get("2nd"), res.get("3rd"))
+    return "\n".join(rec + out),"결과 %s-%s-%s" % (res.get("1st"), res.get("2nd"), res.get("3rd"))
 
 if __name__ == "__main__":
     for b in sys.argv[1:]:
