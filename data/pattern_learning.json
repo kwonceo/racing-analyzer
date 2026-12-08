@@ -1,24 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오이 9경주",
-      "horse_no": 3,
-      "recent_avg": 10.0,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-01"
-    },
-    {
-      "race": "오이 9경주",
-      "horse_no": 10,
-      "recent_avg": 8.2,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-01"
-    },
-    {
       "race": "오이 10경주",
       "horse_no": 3,
       "recent_avg": 4.6,
@@ -4630,16 +4612,36 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-08"
+    },
+    {
+      "race": "카나자와 7경주",
+      "horse_no": 7,
+      "recent_avg": 8.0,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-08"
+    },
+    {
+      "race": "카나자와 7경주",
+      "horse_no": 9,
+      "recent_avg": 5.0,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-08"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21769,
+      "count": 21774,
       "hit": 3059
     },
     "전체부진마": {
-      "count": 34112,
-      "hit": 8651
+      "count": 34119,
+      "hit": 8653
     },
     "대규모급락": {
       "count": 2,
@@ -4649,8 +4651,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12343,
-      "hit": 5592
+      "count": 12345,
+      "hit": 5594
     },
     "급락동반": {
       "count": 1004,
@@ -5027,23 +5029,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5514,
-    "hit": 4069,
+    "count": 5515,
+    "hit": 4070,
     "cases": [
-      {
-        "race": "코치 2경주",
-        "date": "2026-12-06",
-        "smart_horses": [
-          10,
-          7,
-          1
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "벳푸 11경주",
         "date": "2026-12-06",
@@ -6563,6 +6551,21 @@
         "hit": false,
         "trifecta_odds": null,
         "quinella_odds": 3.7,
+        "high_odds": false
+      },
+      {
+        "race": "카나자와 7경주",
+        "date": "2026-12-08",
+        "smart_horses": [
+          9,
+          1
+        ],
+        "placed": [
+          9
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
