@@ -1584,6 +1584,8 @@ c8105d75a · e825326a3   「결과 자동백업: 이토 5경주 2-5-3」
        판정: _build_analysis_log 맨 끝(편입 전부 뒤 · judgeMatch 앞) 덮기 + _judge_trifectas lockedRace 분기 · 계수기 locked_race_judge
 검증   오늘 실경주 8건 카드 · 실제 _build_analysis_log(빈 기록 경로) 판정 복승 [4,5] · 삼복승 [2,4,5][3,4,5][4,5,6] · 끄면 종전 · 저장 가로챔
 ⏳     다음 경주일: kakao_card_v2 발동 · locked_race 고정 수 · 굳은 경주 「복승 추가/제외」 알림 0 · 경륜 삼복승 배당은 5분 전 거의 없어 카드에 배당 없음
+추가   (11a119db6 · 대표 「복병 고배당 참고도 넣어」) 카드 🐎/💥/🎯 한 줄 = 사는 조합 · cardRef → _KAKAO_SENT·앵커 sentRef → _kakao_sent_quinellas → judgeMatch · KAKAO_CARD_REF_JUDGE · 계수기 kakao_card_ref
+       30일 소급(근사): 경륜 💥 810구좌 회수 69.2/3뺀 58.6 · 🐎 683 51.5/33.6 · 지방 💥 403 83.1/67.8 · 🐎 523 57.8/42.3 ⇒ 성적표 회수율 소폭 하락 감수(대표 결정)
 ```
 
 # ✅ [2026-12-08 15:xx] **대표 「모두 승인」 — T-5 카톡 누락 수정 master 반영 · 🎯 한방 승부 칸 시험 배선** (원본 3bde25847 · 3e5e855f8 · 🔴 운영은 오늘 밤 pull_after_races)
