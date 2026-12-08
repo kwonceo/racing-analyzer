@@ -2,26 +2,6 @@
   "patterns": [
     {
       "race": "오이 10경주",
-      "horse_no": 3,
-      "recent_avg": 4.6,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-01"
-    },
-    {
-      "race": "오이 10경주",
-      "horse_no": 1,
-      "recent_avg": 8.2,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-01"
-    },
-    {
-      "race": "오이 10경주",
       "horse_no": 5,
       "recent_avg": 7.2,
       "win_place": 3,
@@ -4632,16 +4612,32 @@
         "복승이상감지"
       ],
       "date": "2026-12-08"
+    },
+    {
+      "race": "후나바시 9경주",
+      "horse_no": 8,
+      "recent_avg": 8.8,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-08"
+    },
+    {
+      "race": "후나바시 9경주",
+      "horse_no": 3,
+      "recent_avg": 4.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-08"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21774,
-      "hit": 3059
+      "count": 21781,
+      "hit": 3061
     },
     "전체부진마": {
-      "count": 34119,
-      "hit": 8653
+      "count": 34128,
+      "hit": 8655
     },
     "대규모급락": {
       "count": 2,
@@ -4651,7 +4647,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12345,
+      "count": 12347,
       "hit": 5594
     },
     "급락동반": {
@@ -5029,25 +5025,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5516,
+    "count": 5517,
     "hit": 4070,
     "cases": [
-      {
-        "race": "와카야마 11경주",
-        "date": "2026-12-06",
-        "smart_horses": [
-          1,
-          5,
-          7
-        ],
-        "placed": [
-          7
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "코치 3경주",
         "date": "2026-12-06",
@@ -6564,6 +6544,19 @@
         "hit": false,
         "trifecta_odds": 2.5,
         "quinella_odds": 2.2,
+        "high_odds": false
+      },
+      {
+        "race": "후나바시 9경주",
+        "date": "2026-12-08",
+        "smart_horses": [
+          12,
+          2
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
