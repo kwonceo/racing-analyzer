@@ -7,7 +7,8 @@
   ③ ━ 더 자세히           3등 후보 · 인기끼리 뺀 짝(참고) · 돈의 움직임 · 이런 경주 성적
 
 🔴 「사라」고 적는 조합(✅·🎯 정식·💎)은 app.py 가 넘겨준 **판정 명단과 같은 것**만 쓴다(받은 것 = 재는 것).
-   그 밖은 전부 「참고」 꼬리표를 단다(종전 ⭐·⚡·🧠 참고 줄과 같은 지위 — 성적에 넣지 않는다).
+   🐎 복병 / 💥 고배당 / 🎯 한방 한 줄(ref)은 [2026-12-08 대표 「복병 고배당 참고도 넣어」] 사는 조합이다 —
+   app.py 가 발송 기록(_KAKAO_SENT · kakao_sent sentRef)에 넣어 판정 명단에 편입한다. 「더 자세히」의 뺀 짝만 참고다.
 🔴 환각 금지 — 저장된 값(전적표·라인·배당)에서만 쓴다. 값이 없으면 그 줄을 뺀다.
 ⚠ 배당은 그 순간 배당판(qm) 값을 먼저 쓴다(명단 항목에 남은 이월 배당은 낡을 수 있다 · 2026-09-05 히스테리시스 이월 배당 사례).
 """
@@ -235,15 +236,15 @@ def build(ctx):
         rec.append("🎯 한방 승부 (돈이 흩어진 경주): " + " · ".join(
             "%d+%d (%s배)" % (c[0], c[1], odds_of(c, o) or "?") for c, o in hb))
         rec.append("  ※ 맞힐 확률은 낮고 배당은 큰 자리 · 시험 중(적중 30건에 판정)")
-        ref = {"kind": "hanbang", "combos": [list(c) for c, _ in hb]}
+        ref = {"kind": "hanbang", "combos": [list(c) for c, _ in hb], "odds": [_fmt_o(qm.get(c)) or _fmt_o(o) for c, o in hb]}
     elif not ctx.get("dia"):
         if dark is not None:
             pr = tuple(sorted((axis, dark)))
             o = odds_of(pr)
             if o:
-                rec.append("🐎 복병 참고  %d+%d %s배 (%s)" % (pr[0], pr[1], o,
+                rec.append("🐎 복병 한 장  %d+%d %s배 (%s)" % (pr[0], pr[1], o,
                                                           "볼거리 · 소액" if sp == "cycle" else "이변 노림 · 소액"))
-                ref = {"kind": "dark", "combos": [list(pr)]}
+                ref = {"kind": "dark", "combos": [list(pr)], "odds": [o]}
         if ref is None:
             have = {c for c, _ in picks}
             alt = []
@@ -256,8 +257,8 @@ def build(ctx):
                             alt.append((o, c))
             if alt:
                 o, c = min(alt)
-                rec.append("💥 고배당 참고  %d+%d %.1f배 (이변 노림 · 소액)" % (c[0], c[1], o))
-                ref = {"kind": "alt", "combos": [list(c)]}
+                rec.append("💥 고배당 한 장  %d+%d %.1f배 (이변 노림 · 소액)" % (c[0], c[1], o))
+                ref = {"kind": "alt", "combos": [list(c)], "odds": ["%.1f" % o]}
     rec.append("※ 복승 = 고른 두 %s가 1·2등 안에 들면 적중(순서 상관없음)" % pair_word)
     if trios or ctx.get("trios_ref"):
         rec.append("※ 삼복승 = 세 %s가 1·2·3등을 모두 차지하면 적중(순서 상관없음)" % pair_word)

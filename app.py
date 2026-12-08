@@ -19523,7 +19523,8 @@ def _kakao_sent_quinellas(rk):
                     continue
                 cur = m.setdefault(k, [])
                 _has_dia_field = row.get("sentDia") is not None
-                for q in (row.get("sentDia") or []):
+                # [2026-12-08] 카드 v2 의 🐎/💥/🎯 한 줄(sentRef)도 회원이 산 조합이다 — 💎 와 같이 편입한다
+                for q in list(row.get("sentDia") or []) + list(row.get("sentRef") or []):
                     cb = q.get("combo") if isinstance(q, dict) else q
                     if cb and len(cb) == 2:
                         s = sorted(int(x) for x in cb)
@@ -20770,6 +20771,13 @@ def _build_analysis_log(rk, an=None):
                              if isinstance(q, dict) and sorted(int(x) for x in (q.get("combo") or [0])) == _lfav]
                     core_picks_out["finalQuinellas"] = _fq_l[:1] or [{"combo": _lfav, "odds": _lk.get("lo"),
                                                                      "lockedRace": True}]
+                    # 회원이 카드로 산 🐎/💥 한 장(발송 기록)은 화면에도 남긴다 — 판정은 아래 정렬이 더한다
+                    if KAKAO_CARD_REF_JUDGE and KAKAO_JUDGE_ENABLED:
+                        for _c in (_kakao_sent_quinellas(rk) or []):
+                            if sorted(_c) != _lfav:
+                                core_picks_out["finalQuinellas"].append(
+                                    {"combo": sorted(_c), "odds": None, "kakaoSync": True,
+                                     "reason": "회원에게 발송된 한 장 — 화면·판정 일치"})
                     _cp_dc = core_picks_out
                     _gate_hit("locked_race_judge", rk, "판정 복승 1 · 삼복승 %d" % len(_dc_out["trifectas"]),
                               once_key=rk)
@@ -20803,9 +20811,18 @@ def _build_analysis_log(rk, an=None):
                                 return None
                         return None
                     _real, _seen = [], set()
+                    # [2026-12-08 대표 「복병 고배당 참고도 넣어」] 카드 v2 🐎/💥/🎯 한 줄은 발송 기록(sentRef)에서 직접 읽는다 —
+                    #   kakaoExtra 는 위 유형 좁히기·굳은 경주 덮기에서 잘릴 수 있다(회원은 이미 샀다 · 받은 것 = 재는 것)
+                    _sent_ref = []
+                    if KAKAO_CARD_REF_JUDGE and KAKAO_JUDGE_ENABLED:
+                        try:
+                            _sent_ref = _kakao_sent_quinellas(rk)
+                        except Exception:
+                            _sent_ref = []
                     for _src in ((_cp_dc.get("finalQuinellas") or []),
                                  (_cp_dc.get("bmedSpecial") or [])[:1],      # 카톡 💎 1개
-                                 (_dc_out.get("kakaoExtra") or [])):
+                                 (_dc_out.get("kakaoExtra") or []),
+                                 _sent_ref):
                         for _x in _src:
                             _c = _jm_cb(_x)
                             if _c and tuple(_c) not in _seen:
@@ -23883,6 +23900,7 @@ except Exception as _pv7_e:
 #   문장 규칙은 tools/kakao_card.build 한 곳 · 실패·빈 값이면 종전 본문(_kakao_rich_message 아래쪽)으로 돌아간다.
 #   🔧 롤백: KAKAO_CARD_V2_ENABLED = False · 계수기 kakao_card_v2(도달=시도 · 발동=카드로 나감)
 KAKAO_CARD_V2_ENABLED = True
+KAKAO_CARD_REF_JUDGE = True          # [2026-12-08 대표 「복병 고배당 참고도 넣어」] 카드 🐎/💥/🎯 한 줄을 발송·판정에 넣는다
 try:
     import kakao_card as _KCARD
 except Exception as _kc_e:
@@ -42580,6 +42598,8 @@ def _kakao_anchor_log(rk, phase, text, result, an=None):
             #   구좌만 늘었다(한계 회수율 56.0%). 고배당을 얻는 거래가 아니었다.
             #   💎 단독은 적중배당 중앙 13.2배 · 10배 이상 적중 61% 로 「한방」 기준을 충족한다.
             "sentDia": _combos("bmedSpecial"),
+            # 🔴 [2026-12-08 대표 「복병 고배당 참고도 넣어」] 카드 v2 의 🐎 복병 / 💥 고배당 / 🎯 한방 한 줄(사는 조합)
+            "sentRef": _combos("cardRef"),
             "trifectas": _combos("finalTrifectas"),
             "displayedCombos": cp.get("displayedCombos"),
             "betGrade": cp.get("betGrade"),
@@ -43240,6 +43260,19 @@ def _kakao_card_v2(rk, phase, an):
                       "hanbang": hb, "sig": _sig})
     if not r or not r.get("lines"):
         return None
+    # 🔴 [2026-12-08 대표 「복병 고배당 참고도 넣어」] 카드의 🐎 복병 / 💥 고배당 / 🎯 한방 한 줄 = **사는 조합**.
+    #   corePicks.cardRef 에 남기면 ① 발송 기록(_KAKAO_SENT) ② 발송 앵커 sentRef ③ 판정 명단(_kakao_sent_quinellas →
+    #   judgeMatch)이 같은 조합을 갖는다(💎 와 같은 경로 · 받은 것 = 재는 것). 🔧 되돌리기: KAKAO_CARD_REF_JUDGE = False
+    try:
+        _ref = r.get("ref") or {}
+        if KAKAO_CARD_REF_JUDGE and _ref.get("combos"):
+            _ods = list(_ref.get("odds") or [])
+            cp["cardRef"] = [{"combo": sorted(int(x) for x in c), "kind": _ref.get("kind"),
+                              "odds": (_ods[i] if i < len(_ods) else None)}
+                             for i, c in enumerate(_ref["combos"]) if c and len(c) == 2]
+            _gate_hit("kakao_card_ref", rk, "%s %s" % (_ref.get("kind"), _ref["combos"]), once_key=rk)
+    except Exception as _cre:
+        print("[카톡 카드v2] 참고→사는 조합 기록 실패(무시):", str(_cre)[:80])
     url = "%s/?race=%s" % (PUBLIC_BOARD_URL.rstrip("/"), urllib.parse.quote(rk))
     tail = []
     if phase == "T-5":
@@ -43927,7 +43960,8 @@ def _kakao_notify_race(rk, phase, an, snap):
                         "quinellas": (lambda _l: [c for i, c in enumerate(_l) if c not in _l[:i]])(
                             [sorted(int(x) for x in (q.get("combo") or []))
                              for q in ((_judge_quinellas(_cpn)[:KAKAO_Q_MAX + 1]
-                                        + (_cpn.get("bmedSpecial") or [])[:1])
+                                        + (_cpn.get("bmedSpecial") or [])[:1]
+                                        + ((_cpn.get("cardRef") or []) if KAKAO_CARD_REF_JUDGE else []))   # [2026-12-08] 카드 🐎/💥/🎯
                                        if KAKAO_T5_ATTACH_JUDGE else (_cpn.get("finalQuinellas") or [])[:3])
                              if q.get("combo")]),
                         "trifectas": _snt_tri}
