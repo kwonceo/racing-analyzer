@@ -25,6 +25,10 @@ LOCK_Q = 2.5              # 굳은 경주 표시 문턱(app.LOCKED_RACE_MAX_Q �
 # [2026-12-08 대표 「복병은 빼자 고배당만 넣어」] 🐎 복병 한 장·「왜」의 복병 줄을 끈다 — 30일 소급 회수 경륜 51.5 · 지방 57.8(고배당 69.2·83.1보다 낮다).
 #   끄면 그 자리는 💥 고배당 한 장(시장 10배+ 중 가장 싼 참고 짝)이 맡는다. 🔧 되돌리기: SHOW_DARK = True
 SHOW_DARK = False
+# [2026-12-08 대표 「경륜은 빼고 지방경마만 넣어」] 💥 고배당 한 장은 일본 지방경마(category=japan_local)만 —
+#   30일 소급 지방경마 907구좌 회수 89.7 · 3뺀 80.6 ↔ 경륜 1,236구좌 65.9 · 58.9. 중앙·한국은 잰 적이 없어 뺀다.
+#   🔧 되돌리기: ALT_CATEGORIES = None (전 종목)
+ALT_CATEGORIES = ("japan_local",)
 
 
 def _i(x):
@@ -250,7 +254,9 @@ def build(ctx):
                 rec.append("🐎 복병 한 장  %d+%d %s배 (%s)" % (pr[0], pr[1], o,
                                                           "볼거리 · 소액" if sp == "cycle" else "이변 노림 · 소액"))
                 ref = {"kind": "dark", "combos": [list(pr)], "odds": [o]}
-        if ref is None:
+        _alt_ok = (ALT_CATEGORIES is None
+                   or (sp != "cycle" and not ctx.get("korea") and str(ctx.get("category") or "") in ALT_CATEGORIES))
+        if ref is None and _alt_ok:
             have = {c for c, _ in picks}
             alt = []
             for k in ("dropKeyRef", "keyPairsRef", "quinellaRef"):

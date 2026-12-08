@@ -43255,6 +43255,7 @@ def _kakao_card_v2(rk, phase, an):
     else:
         title = "[적중왕] %s · 현재 추천" % _disp_rk(rk)
     r = _KCARD.build({"title": title, "sport": sport, "korea": bool(_is_korea_rk(rk)), "cp": cp,
+                      "category": an.get("category"),
                       "horses": _src or [], "entries": ents, "dist": _rp.get("distance"), "qm": qm,
                       "picks_q": picks, "trios": trios, "trios_ref": trios_ref, "dia": dia,
                       "hanbang": hb, "sig": _sig})
