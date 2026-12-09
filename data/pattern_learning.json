@@ -4620,11 +4620,11 @@
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 21967,
+      "count": 21972,
       "hit": 3087
     },
     "전체부진마": {
-      "count": 34404,
+      "count": 34410,
       "hit": 8716
     },
     "대규모급락": {
@@ -4635,7 +4635,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12437,
+      "count": 12438,
       "hit": 5629
     },
     "급락동반": {
@@ -5013,24 +5013,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5551,
-    "hit": 4093,
+    "count": 5552,
+    "hit": 4094,
     "cases": [
-      {
-        "race": "나고야 7경주",
-        "date": "2026-12-07",
-        "smart_horses": [
-          10,
-          4
-        ],
-        "placed": [
-          4
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 7.0,
-        "high_odds": false
-      },
       {
         "race": "사가 6경주",
         "date": "2026-12-07",
@@ -6545,6 +6530,21 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 3.4,
+        "high_odds": false
+      },
+      {
+        "race": "소노다 10경주",
+        "date": "2026-12-09",
+        "smart_horses": [
+          11,
+          6
+        ],
+        "placed": [
+          6
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
