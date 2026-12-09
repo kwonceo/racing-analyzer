@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "카사마츠 6경주",
-      "horse_no": 5,
-      "recent_avg": 4.2,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-03"
-    },
-    {
-      "race": "카사마츠 6경주",
       "horse_no": 2,
       "recent_avg": 6.4,
       "win_place": 2,
@@ -4609,16 +4599,24 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-12-09"
+    },
+    {
+      "race": "후나바시 8경주",
+      "horse_no": 5,
+      "recent_avg": 7.0,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-09"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 22078,
-      "hit": 3104
+      "count": 22087,
+      "hit": 3105
     },
     "전체부진마": {
-      "count": 34568,
-      "hit": 8753
+      "count": 34578,
+      "hit": 8754
     },
     "대규모급락": {
       "count": 2,
@@ -4628,7 +4626,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12490,
+      "count": 12491,
       "hit": 5649
     },
     "급락동반": {
@@ -5006,25 +5004,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5574,
-    "hit": 4108,
+    "count": 5575,
+    "hit": 4109,
     "cases": [
-      {
-        "race": "사가 12경주",
-        "date": "2026-12-07",
-        "smart_horses": [
-          4,
-          9,
-          13
-        ],
-        "placed": [
-          4
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "나라 2경주",
         "date": "2026-12-07",
@@ -6537,6 +6519,23 @@
         ],
         "placed": [],
         "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "후나바시 8경주",
+        "date": "2026-12-09",
+        "smart_horses": [
+          13,
+          5,
+          7
+        ],
+        "placed": [
+          5,
+          7
+        ],
+        "hit": true,
         "trifecta_odds": null,
         "quinella_odds": null,
         "high_odds": false
