@@ -1,22 +1,6 @@
 {
   "patterns": [
     {
-      "race": "소노다 5경주",
-      "horse_no": 9,
-      "recent_avg": 7.0,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-03"
-    },
-    {
-      "race": "카사마츠 5경주",
-      "horse_no": 3,
-      "recent_avg": 5.4,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-03"
-    },
-    {
       "race": "카사마츠 6경주",
       "horse_no": 5,
       "recent_avg": 4.2,
@@ -4609,16 +4593,32 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-09"
+    },
+    {
+      "race": "소노다 12경주",
+      "horse_no": 5,
+      "recent_avg": 4.8,
+      "win_place": 1,
+      "conditions": [],
+      "date": "2026-12-09"
+    },
+    {
+      "race": "소노다 12경주",
+      "horse_no": 9,
+      "recent_avg": 5.0,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-09"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 22070,
-      "hit": 3102
+      "count": 22078,
+      "hit": 3104
     },
     "전체부진마": {
-      "count": 34558,
-      "hit": 8751
+      "count": 34568,
+      "hit": 8753
     },
     "대규모급락": {
       "count": 2,
@@ -4628,7 +4628,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12488,
+      "count": 12490,
       "hit": 5649
     },
     "급락동반": {
@@ -5006,23 +5006,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5572,
-    "hit": 4107,
+    "count": 5573,
+    "hit": 4108,
     "cases": [
-      {
-        "race": "나고야 12경주",
-        "date": "2026-12-07",
-        "smart_horses": [
-          2,
-          12,
-          4
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "후나바시 11경주",
         "date": "2026-12-07",
@@ -6538,6 +6524,23 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 7.4,
+        "high_odds": false
+      },
+      {
+        "race": "소노다 12경주",
+        "date": "2026-12-09",
+        "smart_horses": [
+          9,
+          11,
+          5
+        ],
+        "placed": [
+          9,
+          5
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
