@@ -161,6 +161,14 @@ def _alog_picks(rk, ymd):
     # 대표 2026-12-07 「배당판에 색이 있어야 — 어떤 게 유력이고 추천인지 구분이 어렵다」
     # rec = 판정 명단(displayedCombos.quinellas · T-5 뒤로는 회원 카톡 수신분과 같은 명단) · kh = 유력마 상위 3
     rec = _combos(((cp.get("displayedCombos") or {}).get("quinellas")), 2)
+    # 대표 2026-12-09 — 초록 칸 = 회원이 실제로 받은 명단(T-5 카톡 + 변경 카톡). 판정 명단과 오늘 22경주 중 11경주가 달랐다
+    # (막판 변경 카톡으로 보낸 조합이 판정 명단에서 빠짐 · 미즈사와 5R 5+10 ↔ 5+8). 발송 기록이 없으면(T-5 전) 종전 판정 명단.
+    ms = _member_set(rk, ymd) if MEMBER_GREEN else None
+    if ms is not None:
+        rec = ms["q"]
+        STAT["rec_member"] = STAT.get("rec_member", 0) + 1
+    else:
+        STAT["rec_judge"] = STAT.get("rec_judge", 0) + 1
     khs = []
     for x in kh[:3]:
         try:
@@ -246,6 +254,28 @@ def _kakao_events(rk, ymd):
     return out
 
 
+MEMBER_GREEN = os.environ.get("LIVE_BOARD_MEMBER_GREEN", "1") != "0"
+
+
+def _member_set(rk, ymd, until=None):
+    """회원이 실제로 받은 명단 — T-5 카톡 + 즉시변경 추가/제외를 시각순으로 접는다.
+    반환 {"q": [[a,b],..], "t": [[a,b,c],..]} · 발송 기록이 없으면 None(그때는 판정 명단으로 대신한다 · 계수 rec_judge/eval_judge)."""
+    evts = [e for e in _kakao_events(rk, ymd) if until is None or e["t"] <= until]
+    if not evts:
+        return None
+    q, t = [], []
+    for e in evts:
+        for lst, add, dele in ((q, e["qAdd"], e["qDel"]), (t, e["tAdd"], e["tDel"])):
+            for c in add:
+                if c not in lst:
+                    lst.append(c)
+            for c in dele:
+                if c in lst:
+                    lst.remove(c)
+    conv = lambda xs: [sorted(int(y) for y in c.split("-")) for c in xs]
+    return {"q": conv(q), "t": conv(t)}
+
+
 def _mmss_kr(sec):
     sec = max(0, int(round(sec)))
     return ("%d분 %02d초" % (sec // 60, sec % 60)) if sec >= 60 else ("%d초" % sec)
@@ -271,6 +301,44 @@ def _provenance(ev, ymd, post):
         when = ("발주 %s 전" % _mmss_kr(gap)) if gap is not None and gap > 0 else "발주 뒤"
         lines.append("%s · 회원 카톡 %s %s · %s" % (lab, first["hm"], kind, when))
     return lines
+
+
+_FP_CACHE = {}               # day -> (mtime, {(sentAt, rk): sha256})
+
+
+def _proof_fp(ev, ymd):
+    """적중 조합이 처음 나간 카톡의 공개 증거 장부 지문(youtube_out/proof_repo/<날짜>/commits.txt · GitHub 공개 저장소와 같은 파일).
+    대표 2026-12-09 「다른 곳과 비교해 보충」 — 조사한 방송·서비스 어디에도 사전 공개 증명이 없었다. 없으면 None."""
+    evts = _kakao_events(ev["rk"], ymd)
+    first = None
+    for combo, key in ((ev.get("qHit"), "qAdd"), (ev.get("tHit"), "tAdd")):
+        if combo:
+            f = next((e for e in evts if combo in e[key]), None)
+            if f and (first is None or f["t"] < first["t"]):
+                first = f
+    if not first:
+        return None
+    day = ymd.replace("_", "-")
+    p = os.path.join(BASE, "youtube_out", "proof_repo", day, "commits.txt")
+    try:
+        mt = os.path.getmtime(p)
+    except OSError:
+        return None
+    c = _FP_CACHE.get(day)
+    if not c or c[0] != mt:
+        m = {}
+        try:
+            for line in io.open(p, encoding="utf-8"):
+                x = line.rstrip("\r\n").split("\t")
+                if len(x) >= 4:
+                    m[(x[0], x[1])] = x[3]
+        except Exception:
+            pass
+        c = (mt, m)
+        _FP_CACHE[day] = c
+    h = c[1].get((time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(first["t"])), ev["rk"]))
+    STAT["fp_found" if h else "fp_missing"] = STAT.get("fp_found" if h else "fp_missing", 0) + 1
+    return {"hm": first["hm"], "h": h[:16]} if h else None
 
 
 def _proof_path(ymd, rk):
@@ -328,6 +396,12 @@ def _member_eval(rk, ymd, kind):
     d = _read_json(os.path.join(ALOG_DIR, "%s_%s.json" % (ymd, rk.replace(" ", "_")))) or {}
     dc = ((d.get("corePicks") or {}).get("displayedCombos") or {})
     qs, ts = _combos(dc.get("quinellas"), 2), _combos(dc.get("trifectas"), 3)
+    # 대표 2026-12-09 — 「회원 추천 적중」은 회원이 실제로 받은 명단으로 채점한다(초록 칸과 같은 출처). 발송 기록 없으면 판정 명단.
+    ms = _member_set(rk, ymd) if MEMBER_GREEN else None
+    src = "member" if ms is not None else "judge"
+    if ms is not None:
+        qs, ts = ms["q"], ms["t"]
+    STAT["eval_" + src] = STAT.get("eval_" + src, 0) + 1
     top2 = sorted(int(x) for x in order[:2])
     top3 = sorted(int(x) for x in order) if all(order) else None
     qhit = top2 in qs
@@ -345,7 +419,7 @@ def _member_eval(rk, ymd, kind):
           "hit": bool(qhit or thit), "hasPicks": bool(qs or ts),
           "wHit": j(wide[0]) if wide else None,
           "wPos": "·".join(str(i) for i in sorted([int(o) if o else None for o in order].index(x) + 1 for x in wide[0])) + "착" if wide else None,
-          "official": off, "kind": kind,
+          "official": off, "kind": kind, "src": src,
           "confirmedAt": os.path.getmtime(p)}
     ev["pay"] = _hit_pay(ev)
     ev["tier"] = ("big" if ev["pay"] >= BIG_PAY else ("small" if 0 < ev["pay"] < SMALL_PAY else "normal")) if ev["hit"] else None
@@ -373,6 +447,7 @@ def _results_of(cards, kind, now, ymd, v=None):
             ev["postTime"] = c.get("postTime")
             if ev["hit"]:
                 ev["prov"] = _provenance(ev, ymd, c.get("postEpoch"))
+                ev["fp"] = _proof_fp(ev, ymd)
                 pp = _proof_path(ymd, ev["rk"])
                 if os.path.exists(pp):
                     ev["proofImg"] = "/proof/%s/%s.png" % (ymd, ev["rk"].replace(" ", "_"))
@@ -418,6 +493,9 @@ def _highlights_build():
     """최근 HIGHLIGHT_DAYS 일 회원 추천 적중 중 BIG_PAY 이상(공식 확정 배당) + 같은 기간 적중 n/m."""
     import datetime
     since = (datetime.date.today() - datetime.timedelta(days=HIGHLIGHT_DAYS)).strftime("%Y_%m_%d")
+    # 대표 2026-12-09 「다른 곳과 비교해 보충」 — Racing Post Naps 표처럼 기간 성적을 상시 띠로(빗나감 포함 · 같은 채점)
+    wk_since = (datetime.date.today() - datetime.timedelta(days=6)).strftime("%Y_%m_%d")
+    week = {"c": [0, 0], "h": [0, 0]}
     top, tally = [], {"c": [0, 0], "h": [0, 0]}
     try:
         names = sorted(os.listdir(RES_DIR))
@@ -437,6 +515,9 @@ def _highlights_build():
         if not (ev and ev["hasPicks"]):
             continue
         tally[kind][1] += 1
+        if ymd >= wk_since:
+            week[kind][1] += 1
+            week[kind][0] += 1 if ev["hit"] else 0
         if ev["hit"]:
             tally[kind][0] += 1
             if ev["pay"] >= BIG_PAY:
@@ -450,7 +531,7 @@ def _highlights_build():
     top.sort(key=lambda x: -x["pay"])
     return {"days": HIGHLIGHT_DAYS, "big": BIG_PAY, "n": len(top), "top": top[:12],
             "nC": sum(1 for x in top if x["kind"] == "c"), "nH": sum(1 for x in top if x["kind"] == "h"),
-            "tally": tally}
+            "tally": tally, "week": week}
 
 
 def _highlights():
@@ -669,6 +750,78 @@ def _pick(cards, kind, fixed=None, ymd=None):
     return nxt
 
 
+TT_N = int(os.environ.get("LIVE_BOARD_TT_N", "3"))            # 시간표 띠에 보일 다음 경주 수
+TT_WITHIN = int(os.environ.get("LIVE_BOARD_TT_WITHIN", "3600"))  # 이 초 안에 발주하는 경주만
+_TT_CACHE = {}               # (ymd, rk) -> (t, pan, axis)
+_P7 = {"m": None, "err": False}
+
+
+def _p7():
+    """예상평 문장 규칙(tools/preview7.build_doc)을 그대로 쓴다 — 카톡과 같은 문장. 못 읽으면 None(띠는 시각만)."""
+    if _P7["m"] is None and not _P7["err"]:
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            os.environ.setdefault("PREVIEW_BASE", BASE)
+            import preview7 as _m
+            _P7["m"] = _m
+        except Exception as e:
+            _P7["err"] = True
+            STAT["tt_p7_fail"] = STAT.get("tt_p7_fail", 0) + 1
+            print("[방송화면] 예상평 모듈 실패:", str(e)[:120])
+    return _P7["m"]
+
+
+def _tt_pan(rk, ymd, sent):
+    """다음 경주 한 줄 = 예상평의 「판 읽기」(라인·페이스·시장 쏠림 — 추천 아님).
+    축은 **회원 카톡이 나간 뒤에만** 붙인다(회원 먼저 · 대표 2026-12-09 「시간표에 예상평을 미리」).
+    시장 문장은 공식 배당(SRC_ALLOW)만으로 만든다(원칙 ①)."""
+    key = (ymd, rk)
+    c = _TT_CACHE.get(key)
+    if c and time.time() - c[0] < 60:
+        return c[1], (c[2] if sent else None)
+    pan, axis = "", None
+    m = _p7()
+    d = _read_json(os.path.join(ALOG_DIR, "%s_%s.json" % (ymd, rk.replace(" ", "_"))))
+    if m and d:
+        od = _read_json(os.path.join(ODDS_DIR, "%s_%s.json" % (ymd, rk.replace(" ", "_")))) or {}
+        qm = {}
+        for s in reversed(od.get("snapshots") or []):
+            if s.get("src") in SRC_ALLOW and s.get("quinella"):
+                for k, v in s["quinella"].items():
+                    try:
+                        a, b = sorted(int(x) for x in str(k).split("+"))
+                        qm[(a, b)] = float(v)
+                    except Exception:
+                        pass
+                break
+        try:
+            r = m.build_doc(d, rk, qm, head=False) or {}
+            for lab, txt in r.get("lines") or []:
+                if lab == "판 읽기":
+                    pan = _clean(txt)
+                elif lab == "축" and axis is None:
+                    axis = _clean(txt.split("  ")[0])
+            STAT["tt_pan"] = STAT.get("tt_pan", 0) + (1 if pan else 0)
+        except Exception as e:
+            STAT["tt_fail"] = STAT.get("tt_fail", 0) + 1
+            print("[방송화면] 시간표 판 읽기 실패:", rk, str(e)[:120])
+    _TT_CACHE[key] = (time.time(), pan, axis)
+    return pan, (axis if sent else None)
+
+
+def _timetable(cards, ymd, now):
+    """다음 발주 TT_N 경주(경륜·지방경마 섞어 시각순) — 시각·경주·판 읽기·(발송 뒤) 축."""
+    up = sorted((c for c in cards if 0 < c["postEpoch"] - now <= TT_WITHIN), key=lambda c: c["postEpoch"])[:TT_N]
+    out = []
+    for c in up:
+        sent = bool(_kakao_events(c["raceKey"], ymd))
+        pan, axis = _tt_pan(c["raceKey"], ymd, sent)
+        out.append({"hm": c.get("postTime") or time.strftime("%H:%M", time.localtime(c["postEpoch"])),
+                    "kind": c["kind"], "name": "%s %sR" % (_venue_name(c["venue"]), c["raceNo"]),
+                    "pan": pan, "axis": axis, "sent": sent})
+    return out
+
+
 def _next_of(cards, kind, after):
     cs = [c for c in cards if c["kind"] == kind and c["postEpoch"] > after]
     c = min(cs, key=lambda c: c["postEpoch"]) if cs else None
@@ -698,6 +851,11 @@ def state(qs):
             out[k + "R"] = None
             print("[방송화면] 결과 채점 실패:", k, str(e)[:120])
     out["hl"] = _highlights()
+    try:
+        out["tt"] = _timetable(cards, ymd, out["now"])
+    except Exception as e:
+        out["tt"] = []
+        print("[방송화면] 시간표 실패:", str(e)[:120])
     # 미리보기 전용 ?demo=big|normal|small — 지난 적중 하나를 경륜 판에 띄운다(실방송 화면엔 영향 없음)
     demo = (qs.get("demo") or [None])[0]
     if demo in ("big", "normal", "small"):
@@ -730,7 +888,10 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .top{height:72px;display:flex;align-items:center;gap:18px;padding:0 32px;border-bottom:1px solid #1c2638}
 .top .ch{font-size:28px;font-weight:900}.top .ti{font-size:22px;color:#93a1b5}
 .live{padding:4px 12px;border-radius:6px;background:#d92d2d;color:#fff;font-size:17px;font-weight:900}
-.top .clk{margin-left:auto;font-size:24px;color:#c9d3e0}
+.top .clk{margin-left:auto;font-size:24px;color:#c9d3e0}.top .wk{margin-left:auto;font-size:19px;color:#93a1b5}.top .wk b{color:#e8eef6}.top .wk+.clk{margin-left:28px}
+.fpz{font-size:16px;color:#93a1b5;margin-top:6px}.fpz b{color:#c9d3e0;font-family:Consolas,monospace}
+.foot .tt{flex:1;min-width:0;display:flex;gap:28px;overflow:hidden;white-space:nowrap}.foot .tt>span{max-width:600px;overflow:hidden;text-overflow:ellipsis;color:#c9d3e0}
+.foot .tt b{color:#ffd23f;margin-right:8px}.foot .tt i{font-style:normal;color:#7fd1a0}.foot .tt em{font-style:normal;color:#93a1b5}.foot .dis{flex:none;font-size:15px}
 .main{height:944px;display:flex;gap:32px;padding:32px 32px 32px 32px}
 .foot{height:64px;display:flex;align-items:center;gap:16px;padding:0 32px;font-size:17px;color:#93a1b5;margin-top:-32px}
 .foot .nx{margin-left:auto}
@@ -814,9 +975,9 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .how div{background:#131a26;border-radius:14px;padding:20px 24px;display:flex;flex-direction:column;gap:8px}
 .how b{font-size:22px;font-weight:900}.how span{font-size:18px;color:#c9d3e0;line-height:1.5}
 </style></head><body>
-<div class="top"><span class="ch" id="ch"></span><span class="ti">실시간 배당 흐름 · 경륜 × 지방경마</span><span class="live">LIVE</span><span class="clk" id="clock"></span></div>
+<div class="top"><span class="ch" id="ch"></span><span class="ti">실시간 배당 흐름 · 경륜 × 지방경마</span><span class="live">LIVE</span><span class="wk" id="wk"></span><span class="clk" id="clock"></span></div>
 <div id="stage"></div>
-<div class="foot"><span>정보·연구용 화면입니다 · 베팅 권유가 아닙니다 · 배당은 공식 공개 배당 기준</span><span class="nx" id="nx"></span></div>
+<div class="foot"><span class="tt" id="tt"></span><span class="dis">정보·연구용 화면 · 베팅 권유 아님 · 공식 공개 배당 기준</span><span class="nx" id="nx" style="display:none"></span></div>
 <script>
 {
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -926,7 +1087,8 @@ function flashCard(e,name,R){const o=e.order.filter(x=>x!=null).join(" - ");
   return `<div class="fl${big?" big":""}${hp?" hasp":""}"><span class="a">결과 확정 · ${esc(name)}</span><span class="rn">${esc(e.venue)} ${esc(e.no)}R${e.postTime?` <span class="pt">· ${esc(e.postTime)} 발주</span>`:""}</span><span class="od">${esc(o)}</span>
   <span class="st">${big?"고배당 적중":"회원 추천 적중"}</span><div class="cb">${hitLine(e)}</div>
   ${(e.prov&&e.prov.length)?`<div class="pv">${e.prov.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
-  <div class="pfw">${e.proofImg?`<figure><img src="${esc(e.proofImg)}" alt=""><figcaption>${esc(e.proofAt)} 발주 직전 이 방송 화면</figcaption></figure>`:""}<span class="ls">회원 추천 판정 명단<br>복승 ${all}</span></div>
+  ${e.fp?`<div class="fpz">${esc(e.fp.hm)} 발송 카톡 지문 <b>${esc(e.fp.h)}…</b> · 발송 즉시 공개 증거 장부(GitHub)에 기록 — 결과 뒤 원문 공개</div>`:""}
+  <div class="pfw">${e.proofImg?`<figure><img src="${esc(e.proofImg)}" alt=""><figcaption>${esc(e.proofAt)} 발주 직전 이 방송 화면</figcaption></figure>`:""}<span class="ls">${e.src==="member"?"회원이 받은 명단(카톡)":"회원 추천 판정 명단"}<br>복승 ${all}</span></div>
   <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
 function prevLine(e,R){const o=e.order.filter(x=>x!=null).join("-");
   const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:(e.wHit?`<span class="wd">포착 · 추천 두 말 ${esc(e.wHit)} ${esc(e.wPos)}</span>`:'<span class="no">회원 추천 빗나감</span>');
@@ -971,6 +1133,11 @@ function render(){
     document.getElementById("stage").innerHTML=idle?opening(now):`<div class="main">${panel(S.c,"c",now)}${panel(S.h,"h",now)}</div>`;
     const nx=[];if(S.c&&S.c.next)nx.push("경륜 "+S.c.next);if(S.h&&S.h.next)nx.push("지방경마 "+S.h.next);
     document.getElementById("nx").textContent=idle?"":(nx.length?"다음: "+nx.join(" · "):"");}
+  // 시간표 띠(대표 2026-12-09) — 다음 경주 · 판 읽기 · 축은 회원 카톡이 나간 뒤에만
+  const tt=(S.tt||[]).map(t=>`<span><b>${esc(t.hm)}</b>${t.kind==="c"?"경륜":"지방경마"} ${esc(t.name)} · ${t.sent&&t.axis?`<i>축 ${esc(t.axis)}</i>`:"<em>추천 5분 전 공개</em>"} · ${t.pan?esc(t.pan):"<em>판 읽기 준비 중</em>"}</span>`).join("");
+  document.getElementById("tt").innerHTML=idle?"":(tt||(document.getElementById("nx").textContent?`<span>${esc(document.getElementById("nx").textContent)}</span>`:""));
+  const W=S.hl&&S.hl.week;
+  document.getElementById("wk").innerHTML=W?`최근 7일 회원 추천 적중 · 경륜 <b>${W.c[0]}/${W.c[1]}</b> · 지방경마 <b>${W.h[0]}/${W.h[1]}</b>`:"";
   tick();
 }
 function tick(){
