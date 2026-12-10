@@ -4996,24 +4996,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5630,
-    "hit": 4156,
+    "count": 5631,
+    "hit": 4157,
     "cases": [
-      {
-        "race": "나라 5경주",
-        "date": "2026-12-08",
-        "smart_horses": [
-          2,
-          5
-        ],
-        "placed": [
-          5
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 1.3,
-        "high_odds": false
-      },
       {
         "race": "기후 5경주",
         "date": "2026-12-08",
@@ -6532,6 +6517,23 @@
         ],
         "placed": [
           5
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "세이부엔 2경주",
+        "date": "2026-12-10",
+        "smart_horses": [
+          5,
+          1,
+          4
+        ],
+        "placed": [
+          1,
+          4
         ],
         "hit": true,
         "trifecta_odds": null,
