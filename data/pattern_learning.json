@@ -2,26 +2,6 @@
   "patterns": [
     {
       "race": "오비히로 2경주",
-      "horse_no": 7,
-      "recent_avg": 4.8,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-04"
-    },
-    {
-      "race": "오비히로 2경주",
-      "horse_no": 9,
-      "recent_avg": 6.4,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-04"
-    },
-    {
-      "race": "오비히로 2경주",
       "horse_no": 3,
       "recent_avg": 5.6,
       "win_place": 1,
@@ -4611,16 +4591,32 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-10"
+    },
+    {
+      "race": "후나바시 8경주",
+      "horse_no": 2,
+      "recent_avg": 8.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-10"
+    },
+    {
+      "race": "후나바시 8경주",
+      "horse_no": 4,
+      "recent_avg": 7.4,
+      "win_place": 1,
+      "conditions": [],
+      "date": "2026-12-10"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 22310,
-      "hit": 3133
+      "count": 22318,
+      "hit": 3135
     },
     "전체부진마": {
-      "count": 34895,
-      "hit": 8824
+      "count": 34903,
+      "hit": 8826
     },
     "대규모급락": {
       "count": 2,
@@ -5008,25 +5004,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5627,
-    "hit": 4154,
+    "count": 5628,
+    "hit": 4155,
     "cases": [
-      {
-        "race": "기후 2경주",
-        "date": "2026-12-08",
-        "smart_horses": [
-          5,
-          6,
-          7
-        ],
-        "placed": [
-          6
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 1.2,
-        "high_odds": false
-      },
       {
         "race": "기후 1경주",
         "date": "2026-12-08",
@@ -6550,6 +6530,21 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 1.7,
+        "high_odds": false
+      },
+      {
+        "race": "후나바시 8경주",
+        "date": "2026-12-10",
+        "smart_horses": [
+          3,
+          5
+        ],
+        "placed": [
+          3
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
