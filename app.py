@@ -33233,6 +33233,80 @@ def _keiba_result_payouts(baba, ymd, rno, timeout=15):
         return None
 
 
+# ══ [2026-12-11 대표 「반영해」] 복연승식(ワイド)·연승식(複勝) 공식 확정배당 — **추가만** ══
+#  계기: 지방경마 「포착」(추천 두 마리가 3등 안 · 복승 빗나감) 30일 314경주(26.7%) — 그대로 돈이 되는 승식이 복연승식인데
+#    결과표에 실려 있는 값을 버리고 있어 「포착이 공식 복연승식으로 얼마였나」를 잴 수 없었다.
+#  ⚠ 기존 payouts(quinella·trifecta) 구조·학습·판정은 건드리지 않는다 — 별도 파일 data/official_extra/<YYYY_MM_DD>.jsonl 에만 쌓는다.
+#  ⚠ 회원이 사는 사설 배당판에는 이 승식이 없다 — 측정·방송 근거용이다.
+#  요청 수: 같은 결과표 캐시(_KEIBA_PAGE_CACHE)를 다시 읽으므로 추가 요청 없음.
+#  계수기 official_extra(도달 · 발동=복연승식 3개 확보) · 🔧 되돌리기 OFFICIAL_EXTRA_ENABLED = False
+OFFICIAL_EXTRA_ENABLED = True
+OFFICIAL_EXTRA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "official_extra")
+
+
+def _keiba_parse_extra_payouts(html):
+    """RaceMarkTable HTML → {"wide": {"a-b": 배당}, "place": {"n": 배당}} (값 = 円 ÷ 100 · 공제 후 실지급). 없으면 {}."""
+    body = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", _htmllib.unescape(html or "")))
+    i = body.rfind("払戻金")
+    if i < 0:
+        return {}
+    pay = body[i:]
+    out = {}
+    m = re.search(r"ワイド(.*?)(?:三連複|三連単|タイム|$)", pay)
+    if m:
+        w = {}
+        for a, b, y in re.findall(r"(\d{1,2})\s*-\s*(\d{1,2})\s+([\d,]+)円", m.group(1)):
+            w["%d-%d" % tuple(sorted((int(a), int(b))))] = round(int(y.replace(",", "")) / 100.0, 1)
+        if w:
+            out["wide"] = w
+    m = re.search(r"複勝(.*?)(?:枠連|馬連|ワイド|三連|$)", pay)
+    if m:
+        pl = {}
+        for n, y in re.findall(r"(?<![\d-])(\d{1,2})\s+([\d,]+)円", m.group(1)):
+            pl[str(int(n))] = round(int(y.replace(",", "")) / 100.0, 1)
+        if pl:
+            out["place"] = pl
+    # [대표 「삼쌍승식도 있다」] 순서가 있는 승식은 순서 그대로 키로 둔다(정렬하지 않는다)
+    for key, name, pat in (("exacta", "馬連単", r"(\d{1,2})\s*-\s*(\d{1,2})\s+([\d,]+)円"),
+                           ("trifecta_exact", "三連単", r"(\d{1,2})\s*-\s*(\d{1,2})\s*-\s*(\d{1,2})\s+([\d,]+)円")):
+        m = re.search(name + r"(.*?)(?:ワイド|三連複|三連単|タイム|$)", pay)
+        if m:
+            d = {}
+            for g in re.findall(pat, m.group(1)):
+                d["-".join(str(int(x)) for x in g[:-1])] = round(int(g[-1].replace(",", "")) / 100.0, 1)
+            if d:
+                out[key] = d
+    return out
+
+
+def _official_extra_save(rk, ymd, baba, rno, top3):
+    """결과표 캐시에서 복연승식·연승식을 읽어 별도 파일에 한 줄. 어떤 실패도 결과 저장에 번지지 않는다."""
+    if not OFFICIAL_EXTRA_ENABLED:
+        return None
+    try:
+        _gate_hit("official_extra", rk, "도달", reach_only=True)
+        html = _keiba_fetch_page(baba, ymd, str(rno))
+        ex = _keiba_parse_extra_payouts(html) if html else {}
+        if not ex:
+            _gate_hit("official_extra", rk, "결과표에 없음", reach_only=True)
+            return None
+        row = {"raceKey": rk, "date": "%s-%s-%s" % (ymd[:4], ymd[4:6], ymd[6:8]), "baba": str(baba),
+               "raceNo": int(rno), "top3": [int(x) for x in (top3 or [])][:3],
+               "wide": ex.get("wide") or {}, "place": ex.get("place") or {},
+               "exacta": ex.get("exacta") or {}, "trifecta_exact": ex.get("trifecta_exact") or {},
+               "src": "keiba.go.jp RaceMarkTable", "t": time.strftime("%Y-%m-%d %H:%M:%S")}
+        os.makedirs(OFFICIAL_EXTRA_DIR, exist_ok=True)
+        with open(os.path.join(OFFICIAL_EXTRA_DIR, "%s_%s_%s.jsonl" % (ymd[:4], ymd[4:6], ymd[6:8])), "a",
+                  encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        if len(row["wide"]) >= 3:
+            _gate_hit("official_extra", rk, "복연승 %d · 연승 %d" % (len(row["wide"]), len(row["place"])))
+        return row
+    except Exception as _xe:
+        print("[복연승·연승 배당] 저장 스킵(무시):", str(_xe)[:80])
+        return None
+
+
 def _official_payouts_for_rk(rk, top3=None, timeout=8):
     """[확정배당 자동 충전 (2026-07-29 A-3)] raceKey → 공식 확정환급 {'quinella','trifecta'} 또는 None.
 
@@ -34777,6 +34851,7 @@ def _jp_result_backfill_once(date=None, verbose=True):
                         result["payouts"]["trifecta"] = _po["trifecta"]
             except Exception as _pe:
                 print("[일본 결과 백필] 환급 조회 실패(무시):", str(_pe)[:80])
+            _official_extra_save(rk, ymd, baba, rno, top3)   # [2026-12-11] 복연승식·연승식 — 별도 파일·추가 요청 없음
             _apply_result_learning(rk, result, top3)
             filled += 1
             done_list.append({"raceKey": rk, "top3": top3,
