@@ -1,4 +1,39 @@
 <!--REPORT-->
+# [2026-12-11 14:20] 결과 학습 전체 재스캔 30분 1회 + 구간별 소요 시간 기록 — 원본 커밋 f1b1f6925 · 오늘 밤 자동 반영 대기
+
+- 시각: 2026-12-11 14:19:00
+- 커밋(작성 시점 HEAD): 2681d1c4f
+  ⚠ 이 보고가 담긴 커밋은 보통 **그 다음 커밋**이다(작성 후 커밋하므로).
+
+## 1부. 쉬운 설명
+
+대표 「둘 다 진행」. 결과 1건 학습마다 저장소 전체를 다시 읽던 집계 3개(패턴발견·복병통계·전개통계)를 같은 집계당 30분에 1번만 돌게 했다. 건너뛴 것은 3분 빠른 결과 루프가 30분이 지나면 반드시 한 번 돌린다. 결과 1건 학습의 구간별 소요 시간을 logs/result_learn_time 에 남긴다. 운영 반영은 경주가 끝난 뒤 자동(pull_after_races 대기 중 · 반영 = 서버 재기동).
+
+## 2부. 예상
+
+예상: 재스캔이 병목이면 결과 1건 학습이 수십 초로 줄고 빠른 결과 루프가 발동해 결과가 발주 5~10분 뒤 들어온다. 아니면 구간 기록이 진짜 병목을 보여준다. 대가: 세 통계 파일이 최대 30분 낡는다.
+
+## 3부. 결과
+
+- 원본 app.py: _recompute_throttled · _recompute_flush_due · _learn_timer_start/_learn_mark/_learn_timer_end · 호출부 3곳 교체 · 학습 함수 표식
+- 상수 RECOMPUTE_THROTTLE_ENABLED=True · RECOMPUTE_MIN_SEC=1800 · RESULT_LEARN_TIMING=True
+- 계수기 result_learn_time(fire=기록 · 「총 N초 · 최대 구간」) · recompute_throttle(reach=호출 · fire=실행) · recompute_flush
+- 자기검증 16/16: 첫 호출 실행 · 30분 안 건너뜀+밀림 · 30분 전 flush 없음 · 30분 뒤 flush 실행 · 이름별 독립 · 끄면 종전 · flush 예외 격리 · MIN_SEC=0 주입 시 검사가 실패로 드러남(원칙 17) · jsonl 기록 · 학습 함수 배선
+- 커밋 게이트 통과 · push origin master f1b1f6925 · pull_after_races.ps1 대기(PID 26600 · 21:30 이후 + 20분 무수집)
+⏳ 다음 경주일: result_learn_time 총 초·최대 구간 · recompute_throttle 실행 비율 · result_fast fire > 0 · 발주→결과 지연 중앙값
+⚠ 수동 엔드포인트(/api/patterns/discovered POST 등)는 종전처럼 즉시 실행
+
+## 메타
+
+```
+{
+ "kind": "수정",
+ "commit": "f1b1f6925",
+ "date": "2026-12-11"
+}
+```
+
+<!--REPORT-->
 # [2026-12-11 14:10] 결과가 10분에 1건씩만 들어온다 — 결과 1건 학습마다 저장소 전체 재스캔 · 빠른 결과 루프는 같은 줄에 서서 발동 0
 
 - 시각: 2026-12-11 14:06:08
