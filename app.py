@@ -11454,7 +11454,7 @@ def _pace_log_record(rk, date, pace_analysis, top3, form, scenario_plan=None):
         # 🔴 [2026-08-22] 날짜 접두. 종전엔 **564/580(97.2%)** 이 날짜 없이 날마다 덮어썼다.
         fn = _dated_race_path(PACE_LOG_DIR, rk)
         json.dump(rec, open(fn, "w", encoding="utf-8"), ensure_ascii=False)
-        _pace_stats_recompute()
+        _recompute_throttled("전개통계", _pace_stats_recompute)   # [2026-12-11] 결과마다 전체 재스캔 → 30분 1회
     except Exception as e:
         print("[각질편성 학습] 기록 실패:", e)
 
@@ -11774,7 +11774,7 @@ def _dark_log_apply_result(rk, top3, an, quinella_odds=None):
         doc["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
         os.makedirs(DARK_LOG_DIR, exist_ok=True)
         json.dump(doc, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        _dark_stats_recompute()
+        _recompute_throttled("복병통계", _dark_stats_recompute)   # [2026-12-11] 결과마다 전체 재스캔 → 30분 1회
         return doc
     except Exception as e:
         print("[복병로그] 결과 분석 실패:", e)
@@ -25363,6 +25363,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
     """경주 결과 → 히스토리 기록 + 자동학습 레코드/통계 갱신(공용).
     keiba/asyukk 결과 자동수집(results_auto)과 수동 입력(record-result)이 함께 사용.
     이상감지·추천·전적유력마·제거 판정의 실제 적중 여부를 판정해 learning.json 누적."""
+    _learn_timer_start(rk)   # [2026-12-11] 구간별 소요 시간 기록(logs/result_learn_time · 학습 무개입)
     # ══════════ [중복학습 방지·raceKey 변형 (2026-07-18)] ══════════
     #   같은 경주가 거리접미('제주 6경주 900M')·날짜접두('2026-07-18 제주 6경주') 등 다른 표기로 두 번 들어오면
     #   dark_horse·패턴·failure_review 등 학습이 이중 반영돼 통계가 왜곡됐다(오늘 한국 7경주 중복).
@@ -25376,6 +25377,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         #   스윕 직전 오기록 학습이 2시간 게이트로 공식 정정을 막던 문제(몬베츠 6R 103.5배 잔존).
         if _prev and not force_relearn and _prev[0] != rk and _prev[1] == _rt and (time.time() - _prev[2]) < 7200:
             print(f"[중복학습 방지] {rk}: 같은 경주 다른 표기('{_prev[0]}')로 이미 학습됨 → 이번 학습 스킵(이중 반영 차단)")
+            _learn_timer_end(rk, "중복 스킵")
             return ({"was_hit": None, "skipped_duplicate": True, "canonical": _cid, "raceKey": rk},
                     (_learning_load().get("stats") or {}))
     except Exception as _de:
@@ -25406,7 +25408,9 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
     rec = _triple_load().get(rk) or {}
     if not (rec.get("quinella") or rec.get("history")):
         rec = _rec_from_history(rk) or rec
+    _learn_mark("결과부착·채점")
     an = _triple_analyze(rk, rec)
+    _learn_mark("재분석")
 
     # [적중 판정 버그 수정] 결과 입력 시 재분석 betRecommend + 저장된 라이브 최종추천(corePicks)을 '병합'해 판정.
     #   ⚠ 재분석 betRecommend(결과입력 시점 재계산)가 라이브 최종추천(corePicks·사용자가 실제 본 것)과 다를 수 있음
@@ -25490,6 +25494,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
                          (an.get("corePicks") or {}).get("scenarioPlan"))
     except Exception as e:
         print("[각질편성학습] 실패:", e)
+    _learn_mark("세부학습(경고·스냅샷·강한신호·각질)")
 
     # ── [4번] 복승/삼복승 정확 적중 + 수익 + 고배당 하이라이트 ──
     rec_bets = _bet_for_judge   # [적중 판정 버그 수정] 재분석 공백 시 저장 추천이력 폴백(위에서 계산)
@@ -25987,8 +25992,10 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         record["win_odds"] = _rep.get("win_odds")
     except Exception as e:
         print("[경주리포트] 생성 실패:", e)
+    _learn_mark("판정·학습 레코드")
     # [분석 로그] 결과 입력 시 로그에 실제 결과·적중 반영
     _analysis_log_save(rk)
+    _learn_mark("분석로그 저장")
     # [결과 완전 저장] 경주별 완전 파일(data/race_results/) 저장 + 검증(AI 학습용)
     try:
         _rr = _save_race_result(rk, an, record, result, top4, inputs)
@@ -25996,6 +26003,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         record["race_result_errors"] = _rr.get("errors") or []
     except Exception as e:
         print("[결과완전저장] 실패:", e)
+    _learn_mark("결과파일 저장")
     # [AI 학습 Phase1] AI 학습용 완전 데이터(data/ai_training/) 저장 + 품질점수
     try:
         _ai = _save_ai_training(rk, an, record, result, top4, inputs)
@@ -26010,9 +26018,10 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         _build_daily_summary(_dt)
     except Exception as e:
         print("[일별요약] 갱신 실패:", e)
+    _learn_mark("AI학습·일별요약")
     # [전체데이터·패턴발견] 결과 반영된 로그까지 포함해 적중 경주 공통점 자동 발견
     try:
-        _discover_patterns()
+        _recompute_throttled("패턴발견", _discover_patterns)   # [2026-12-11] 결과마다 1.3GB 재스캔 → 30분 1회
     except Exception as e:
         print("[패턴발견] 실패:", e)
     # [실패 복기 학습] 미적중 경주 → 실패 유형 자동 분류 + 정답말 역추적 + 놓친 신호 패턴 누적
@@ -26045,6 +26054,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
                 print("[복기사례] 적중 기록 실패(무시):", str(_hce)[:80])
     except Exception as e:
         print("[실패복기] 분류/학습 실패:", e)
+    _learn_mark("실패복기")
     print(f"[자동학습] {rk} 결과 {top3} → 추천적중 {was_hit}, 급락적중 {anomaly_correct}, "
           f"전적유력마 {form_pick}({'적중' if form_pick_hit else '실패'}), 제거적중 {elimination_correct}")
     # [데이터 보호·2번] 결과 입력마다 학습 코퍼스를 GitHub에 자동 백업(5초 디바운스·비동기)
@@ -26069,6 +26079,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         _ml_append_row(rk, an, result, top3, payouts, was_hit)
     except Exception as _me:
         print("[ML수집] 스킵(무시):", _me)
+    _learn_timer_end(rk)
     return record, L["stats"]
 
 
@@ -32880,6 +32891,127 @@ RESULT_FAST_MIN_AFTER = 240       # 발주 4분 뒤부터(경주 2~3분 + 결과
 RESULT_FAST_MAX_AFTER = 5400      # 발주 90분 뒤까지(그 뒤는 20분 루프가 맡는다)
 _RESULT_BF_LOCK = threading.Lock()
 
+# ══ [2026-12-11 대표 「둘 다 진행」] 결과 학습 ① 소요 시간 기록 ② 전체 재스캔 30분 1회 ══
+#  🔴 실측: 결과 파일이 아침부터 **약 10.5분에 1건**씩만 생겼다(발주→결과 20~82분 · 미입력 8경주 적체).
+#    결과표는 keiba.go.jp 에 이미 떠 있었다 ⇒ 느린 곳은 가져오기가 아니라 _apply_result_learning.
+#    그 안에서 결과 1건마다 **저장소 전체를 처음부터 다시 읽는** 집계가 셋 돈다:
+#      _discover_patterns(analysis_log 18,492개 · 1.3GB) · _dark_stats_recompute(15,617개) · _pace_stats_recompute(11,342개)
+#    그래서 3분 빠른 결과 루프(result_fast)는 자물쇠를 못 잡아 reach 24 · fire 0 이었다.
+#  ② 셋을 결과마다 돌리지 않고 **같은 집계는 30분에 1번만** 돌린다. 건너뛴 것은 「밀림」 표식을 남기고
+#     빠른 결과 루프(3분)가 30분이 지나면 반드시 한 번 돌린다(마지막 결과가 통계에서 빠지지 않게).
+#     ⚠ 그 30분 동안 discovered_patterns.json · dark_horse_stats.json · pace_stats.json 이 최대 30분 낡는다(대가).
+#     수동 엔드포인트(/api/patterns/discovered POST 등)는 종전처럼 즉시 돈다(이 경로를 안 탄다).
+#  ① 결과 1건 학습의 구간별 초를 logs/result_learn_time/<YYYYMMDD>.jsonl 에 남긴다(원칙 23 — 추정을 실측으로).
+#     계수기: result_learn_time(fire=기록 · reason 「총 N초 · 최대 구간」) · recompute_throttle(reach=호출 · fire=실제 실행)
+#     · recompute_flush(fire=밀린 집계를 루프가 돌림)
+#  🔧 되돌리기: RECOMPUTE_THROTTLE_ENABLED = False(종전대로 결과마다 즉시) · RESULT_LEARN_TIMING = False
+RECOMPUTE_THROTTLE_ENABLED = True
+RECOMPUTE_MIN_SEC = 1800
+RESULT_LEARN_TIMING = True
+LEARN_TIME_DIR = os.path.join(os.path.dirname(__file__), "logs", "result_learn_time")
+_RECOMP_LAST = {}            # 집계 이름 → 마지막 실행(시작) 시각
+_RECOMP_DIRTY = set()        # 건너뛰어 아직 안 돈 집계
+_RECOMP_LOCK = threading.Lock()
+_LEARN_TL = threading.local()
+
+
+def _learn_timer_start(rk):
+    """이 스레드의 결과 학습 시간 측정 시작(완전 방어)."""
+    if not RESULT_LEARN_TIMING:
+        return
+    try:
+        _now = time.time()
+        _LEARN_TL.st = {"rk": rk, "t0": _now, "last": _now, "seg": []}
+    except Exception:
+        pass
+
+
+def _learn_mark(label):
+    """앞 표식 이후 걸린 초를 label 로 쌓는다. 측정 중이 아니면 아무것도 안 한다."""
+    try:
+        st = getattr(_LEARN_TL, "st", None)
+        if not st:
+            return
+        _now = time.time()
+        st["seg"].append([label, round(_now - st["last"], 2)])
+        st["last"] = _now
+    except Exception:
+        pass
+
+
+def _learn_timer_end(rk, note=""):
+    """측정 종료 → jsonl 1줄 + 계수기. 실패해도 학습엔 영향 없다."""
+    try:
+        st = getattr(_LEARN_TL, "st", None)
+        _LEARN_TL.st = None
+        if not st:
+            return
+        _now = time.time()
+        if _now - st["last"] > 0.01:
+            st["seg"].append(["마무리", round(_now - st["last"], 2)])
+        total = round(_now - st["t0"], 1)
+        _top = max(st["seg"], key=lambda x: x[1]) if st["seg"] else ["-", 0]
+        row = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "rk": rk, "total": total,
+               "seg": st["seg"], "note": note, "thread": threading.current_thread().name,
+               "throttle": bool(RECOMPUTE_THROTTLE_ENABLED)}
+        os.makedirs(LEARN_TIME_DIR, exist_ok=True)
+        with open(os.path.join(LEARN_TIME_DIR, time.strftime("%Y%m%d") + ".jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        _gate_hit("result_learn_time", rk, "총 %.0f초 · 최대 %s %.0f초" % (total, _top[0], _top[1]))
+    except Exception as _lte:
+        print("[학습시간] 기록 실패(무시):", str(_lte)[:80])
+
+
+def _recompute_throttled(name, fn):
+    """전체 재스캔 집계를 같은 이름당 RECOMPUTE_MIN_SEC 에 1번만 돌린다. 건너뛰면 밀림 표식 + None."""
+    if not RECOMPUTE_THROTTLE_ENABLED:
+        _learn_mark("~" + name)
+        _r = fn()
+        _learn_mark(name)
+        return _r
+    _now = time.time()
+    with _RECOMP_LOCK:
+        _due = (_now - _RECOMP_LAST.get(name, 0.0)) >= RECOMPUTE_MIN_SEC
+        if _due:
+            _RECOMP_LAST[name] = _now          # 먼저 차지 — 두 스레드가 같이 돌지 않게
+            _RECOMP_DIRTY.discard(name)
+        else:
+            _RECOMP_DIRTY.add(name)
+    if not _due:
+        _gate_hit("recompute_throttle", None, reason=name, reach_only=True)
+        return None
+    _learn_mark("~" + name)
+    try:
+        return fn()
+    finally:
+        _learn_mark(name)
+        _gate_hit("recompute_throttle", None, reason="%s 실행" % name)
+
+
+def _recompute_flush_due():
+    """밀린 집계 중 30분이 지난 것을 돌린다(빠른 결과 루프가 3분마다 부른다). 돌린 이름 목록."""
+    if not RECOMPUTE_THROTTLE_ENABLED:
+        return []
+    done = []
+    _now = time.time()
+    with _RECOMP_LOCK:
+        _names = [n for n in list(_RECOMP_DIRTY)
+                  if (_now - _RECOMP_LAST.get(n, 0.0)) >= RECOMPUTE_MIN_SEC]
+        for n in _names:
+            _RECOMP_LAST[n] = _now
+            _RECOMP_DIRTY.discard(n)
+    _fmap = {"패턴발견": _discover_patterns, "복병통계": _dark_stats_recompute,
+             "전개통계": _pace_stats_recompute}
+    for n in _names:
+        try:
+            _t = time.time()
+            _fmap[n]()
+            done.append(n)
+            _gate_hit("recompute_flush", None, "%s %.0f초" % (n, time.time() - _t))
+        except Exception as _fe:
+            print("[재스캔 묶기] %s 실행 실패(무시):" % n, str(_fe)[:80])
+    return done
+
 
 def _result_fast_due():
     """발주 4~90분 지났는데 결과 없는 일본 경주 수(한국 제외 · 발주시각 모르면 세지 않는다)."""
@@ -32898,6 +33030,18 @@ def _result_fast_due():
 def _result_fast_loop():
     while True:
         time.sleep(RESULT_FAST_INTERVAL)
+        # [2026-12-11] 결과마다 건너뛴 전체 재스캔 집계를 30분이 지나면 여기서 한 번 돌린다.
+        #   결과 학습과 겹치지 않게 같은 자물쇠를 잡을 수 있을 때만(못 잡으면 다음 3분에 다시).
+        try:
+            if _RECOMP_DIRTY and _RESULT_BF_LOCK.acquire(blocking=False):
+                try:
+                    _rd = _recompute_flush_due()
+                finally:
+                    _RESULT_BF_LOCK.release()
+                if _rd:
+                    print("[재스캔 묶기] 밀린 집계 실행: %s" % " · ".join(_rd))
+        except Exception as _rfe:
+            print("[재스캔 묶기] 루프 오류(무시):", str(_rfe)[:120])
         if not RESULT_FAST_ENABLED:
             continue
         try:
