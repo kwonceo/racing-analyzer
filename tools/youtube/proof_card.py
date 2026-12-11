@@ -1,4 +1,4 @@
-"""「5분 전에 보냈다」 적중 증명 카드 — 경주 하나를 세로(1080×1920) 그림으로.
+"""「5분 전에 보냈습니다」 적중 증명 카드 — 경주 하나를 세로(1080×1920) 그림으로.
 
 읽기 전용 도구다. 서버·추천 경로·카톡 발송을 건드리지 않는다.
 보여 주는 것(전부 발주 전에 기록된 값 · 원칙 27):
@@ -210,7 +210,7 @@ def build(root, date, venue, rno, note=None):
     d = datetime.strptime(date, "%Y_%m_%d")
     post = time.strftime("%H:%M", time.localtime(dl)) if dl else "?"
     sv.append(_t(60, 92, "%d월 %d일 · %s %d경주 · 발주 %s" % (d.month, d.day, venue, int(rno), post), 34, C_DIM))
-    sv.append(_t(60, 172, "5분 전에 보냈다", 76, C_FG, "800"))
+    sv.append(_t(60, 172, "5분 전에 보냈습니다", 76, C_FG, "800"))
     left = (dl - send_ep) if (dl and send_ep) else None
     sv.append(_t(60, 232, "회원 카톡 %s 발송 · 발주 %s 전" % ((row.get("sentAt") or "")[-8:-3], MF._fmt_sec(left)), 32, C_GOLD, "700"))
 
