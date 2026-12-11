@@ -212,6 +212,42 @@ def _cj(c):
     return "-".join(str(x) for x in sorted(int(y) for y in c))
 
 
+CARD_V2_MARK = "━ 왜 이렇게 골랐나"     # 새 카톡 카드(app.py _kakao_card_v2 · tools/kakao_card.py) 표식
+CARD_TEXT_SCORE = os.environ.get("LIVE_BOARD_CARD_TEXT", "1") != "0"
+# 새 카드에서 「사는 조합」이 실리는 줄 머리 — tools/kakao_card.py 의 rec 줄과 같다.
+#   「· 삼복승 참고」 와 「━ 왜」 아래(뺀 짝 참고 등)는 사는 것이 아니라 세지 않는다.
+_CARD_Q_HEADS = ("✅ 복승", "💎 고배당 한 장", "🐎 복병 한 장", "💥 고배당 한 장", "🎯 한방 승부")
+_CARD_T_HEADS = ("🎯 삼복승", "🎯 3등 노림 삼복승")
+
+
+def _card_buys(text):
+    """새 카드 글 → 회원이 산 복승·삼복승(["a-b"], ["a-b-c"]). 새 카드가 아니면 None.
+    [2026-12-11 대표 「고쳐」] 발송 기록의 sentQuinellas 는 finalQuinellas+💎 라 새 카드(판정 명단으로 보냄)와
+    76건 중 53건이 달랐고, 삼복승 줄 머리도 바뀌어 삼복승 적중을 하나도 못 셌다 ⇒ 회원이 본 글 자체를 읽는다."""
+    if not text or CARD_V2_MARK not in text:
+        return None
+    q, t, st = [], [], None
+    for ln in text.split(CARD_V2_MARK)[0].split("\n"):
+        s = ln.strip()
+        if s.startswith(_CARD_T_HEADS):
+            st = "t"
+        elif s.startswith(_CARD_Q_HEADS):
+            st = "q"
+        elif not (ln.startswith("   ") and st):
+            st = None                                  # 들여쓴 이어지는 줄만 앞 머리를 따른다
+        if not st:
+            continue
+        for m in _COMBO_RE.findall(s):
+            n = m.count("+")
+            c = _cj(m.split("+"))
+            if st == "q" and n == 1 and c not in q:
+                q.append(c)
+            elif st == "t" and n == 2 and c not in t:
+                t.append(c)
+    STAT["card_text"] = STAT.get("card_text", 0) + 1
+    return q, t
+
+
 def _kakao_events(rk, ymd):
     """그 경주의 회원 카톡 발송 기록(성공분만) → 시각순 [{t, hm, phase, qAdd, qDel, tAdd, tDel}]."""
     p = os.path.join(KAKAO_DIR, ymd.replace("_", "") + ".json")
@@ -232,7 +268,10 @@ def _kakao_events(rk, ymd):
             continue
         e = {"t": t, "hm": time.strftime("%H:%M:%S", time.localtime(t)), "phase": x.get("phase") or "",
              "qAdd": [], "qDel": [], "tAdd": [], "tDel": []}
-        if e["phase"].startswith("T-"):
+        _cb = _card_buys(x.get("text")) if (CARD_TEXT_SCORE and e["phase"].startswith("T-")) else None
+        if _cb is not None:
+            e["qAdd"], e["tAdd"] = list(_cb[0]), list(_cb[1])
+        elif e["phase"].startswith("T-"):
             for q in (x.get("sentQuinellas") or []) + (x.get("sentDia") or []):
                 try:
                     e["qAdd"].append(_cj(q.get("combo") if isinstance(q, dict) else q))
