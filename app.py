@@ -47050,6 +47050,204 @@ def _multi_bg_watchdog():
             print("[다중경주] 워치독 오류(무시):", _we)
 
 
+# ══ [2026-12-11 대표 승인 「넣어서 지켜봐」] 마감 3분 촘촘 수집(급락을 더 빨리 본다) ══
+#  계기: 소노다 11R — 4번 돈이 16:03:10~16:04:04 사이에 들어왔고 우리는 16:04:04 틱(발주 56초 전)에야 봤다.
+#    메인 수집은 한 바퀴 + 30초 대기라 같은 경주를 약 33초마다 본다(공식 갱신 뒤 평균 약 16초 늦게).
+#  방식: 발주 180~30초 전 경주만 약 10초마다 **복승 한 장만** 받아 본다(1요청).
+#    값이 바뀌었을 때만 메인과 같은 경로(_multi_collect_one)로 전부 받고 → 마감 급락 알림을 바로 본다.
+#    ⇒ 요청이 아니라 「변화」에 맞춰 수집한다. 오버레이는 triple_store 를 읽으므로 같이 빨라진다.
+#  🔴 차단 방지(대표 「차단 안 당하게」):
+#    ① 1요청 확인 · 바뀐 경우만 전체 수집  ② 사이트별 분당 상한(FAST_POLL_HOST_MAX_PER_MIN)
+#    ③ 간격 흔들기(±FAST_POLL_JITTER_SEC)  ④ 메인이 방금(8초 안) 받은 경주는 건너뜀
+#    ⑤ 403·429·503 이 한 번이라도 나면 그 사이트는 촘촘 수집만 30분 멈춤(메인 수집은 그대로)
+#    ⑥ oddspark 가 이미 차단 대기 중이면 건드리지 않음
+#  ⚠ 헤더 위장·IP 바꾸기 같은 우회는 하지 않는다 — 요청을 줄이는 것만 한다.
+#  계수기: fast_poll(도달=확인 요청 · 발동=값 바뀌어 수집) · fast_poll_skip · fast_poll_block · fast_poll_err
+#  기록: logs/fast_poll/<YYYYMMDD>.jsonl (바뀐 시각 · 발주까지 초 · 사이트 · 분당 요청)
+#  🔧 되돌리기: FAST_POLL_ENABLED = False
+FAST_POLL_ENABLED = True
+FAST_POLL_LO_SEC = 30
+FAST_POLL_HI_SEC = 180
+FAST_POLL_STEP_SEC = 10.0
+FAST_POLL_JITTER_SEC = 2.0
+FAST_POLL_HOST_MAX_PER_MIN = 12
+FAST_POLL_COOLDOWN_SEC = 1800
+FAST_POLL_MAIN_FRESH_SEC = 8
+FAST_POLL_LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "fast_poll")
+_FAST_POLL = {"due": {}, "sig": {}, "host_ts": {}, "cool": {}, "n": 0, "req": {}}
+
+
+def _fast_poll_host(track):
+    """그 경주의 배당을 어느 사이트에서 받는가(_multi_collect_one 의 분기 순서와 같다)."""
+    if track.get("narBaba"):
+        return "keiba.go.jp"
+    if track.get("kjMode"):
+        return "keirin.jp"
+    if track.get("joCode") or track.get("opTrackCd"):
+        return "oddspark"
+    return None
+
+
+def _fast_poll_q(track, race, ymd):
+    """복승 한 장만 받는다(1요청). 파서는 메인과 같은 것을 쓴다."""
+    rno = race["raceNo"]
+    if track.get("narBaba"):
+        return _nar_parse_pair_odds(_nar_fetch(_nar_odds_url(track["narBaba"], ymd, rno, "quinella")))
+    if track.get("kjMode"):
+        _enc = race.get("kjEnc")
+        if not _enc:
+            return None
+        _jq = (_keirinjp_json("kake=4&mode=0&encp=%s&type=JST011" % _enc) or {}).get("data") or {}
+        return _keirinjp_odds_list(_jq.get("ozz2SyahukuData"), 2)
+    is_cycle = bool(track.get("joCode")) and (track.get("sport") == "cycle" or not track.get("opTrackCd"))
+    if is_cycle:
+        return _keirin_parse_quinella(_keirin_fetch(_keirin_odds_url(track["joCode"], ymd, rno, 5)))
+    if track.get("opTrackCd"):
+        return _keiba_parse_quinella(_keirin_fetch(_keiba_odds_url(
+            track["opTrackCd"], track["sponsorCd"], ymd, rno, _KEIBA_BET["quinella"])))
+    return None
+
+
+def _fast_poll_sig(q):
+    """복승 목록 → 비교용 서명. 형식이 낯설면 None(=비교 안 함)."""
+    try:
+        return frozenset((tuple(sorted(int(x) for x in c["combo"])), round(float(c["odds"]), 1))
+                         for c in (q or []) if c.get("combo"))
+    except Exception:
+        return None
+
+
+def _fast_poll_req(host, n=1):
+    _now = time.time()
+    _FAST_POLL["host_ts"].setdefault(host, []).extend([_now] * n)
+    _FAST_POLL["req"][host] = _FAST_POLL["req"].get(host, 0) + n
+
+
+def _fast_poll_room(host):
+    """그 사이트의 최근 60초 촘촘 수집 요청 수가 상한 아래인가."""
+    _now = time.time()
+    _ts = [t for t in _FAST_POLL["host_ts"].get(host, []) if _now - t < 60]
+    _FAST_POLL["host_ts"][host] = _ts
+    return len(_ts) < FAST_POLL_HOST_MAX_PER_MIN, len(_ts)
+
+
+def _fast_poll_log(row):
+    try:
+        os.makedirs(FAST_POLL_LOG_DIR, exist_ok=True)
+        with open(os.path.join(FAST_POLL_LOG_DIR, time.strftime("%Y%m%d") + ".jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def _fast_poll_once(now=None):
+    """한 번 훑는다 — 마감 3분 창 안 경주 중 차례가 된 것만. 반환: 이번에 확인한 경주 수."""
+    if not FAST_POLL_ENABLED:
+        return 0
+    now = now or time.time()
+    sched = _schedule_load()
+    ymd = sched.get("ymd") or time.strftime("%Y%m%d")
+    if ymd != time.strftime("%Y%m%d"):
+        return 0
+    cands = []
+    for tr in sched.get("tracks", []):
+        host = _fast_poll_host(tr)
+        if not host:
+            continue                                   # 한국 등 — 확장 전용
+        for rc in tr.get("races", []):
+            pe = rc.get("postEpoch")
+            if pe and FAST_POLL_LO_SEC <= (pe - now) <= FAST_POLL_HI_SEC:
+                cands.append((pe, tr, rc, host))
+    if not cands:
+        return 0
+    cands.sort(key=lambda c: c[0])
+    mdb = None
+    done = 0
+    for pe, tr, rc, host in cands:
+        key = _multi_key(tr["venue"], rc["raceNo"])
+        dk = (ymd, key)
+        if now < _FAST_POLL["due"].get(dk, 0):
+            continue
+        _FAST_POLL["due"][dk] = now + FAST_POLL_STEP_SEC + random.uniform(-FAST_POLL_JITTER_SEC, FAST_POLL_JITTER_SEC)
+        if now < _FAST_POLL["cool"].get(host, 0):
+            _gate_hit("fast_poll_skip", key, "%s 차단 대기" % host, reach_only=True)
+            continue
+        if host == "oddspark" and time.time() < _ODDSPARK_BLOCK.get("until", 0):
+            _gate_hit("fast_poll_skip", key, "oddspark 403 대기", reach_only=True)
+            continue
+        if mdb is None:
+            try:
+                mdb = _multi_store_load()
+            except Exception:
+                mdb = {}
+        _prev = mdb.get(key) or {}
+        if _prev.get("t") and (now - float(_prev["t"])) < FAST_POLL_MAIN_FRESH_SEC:
+            _gate_hit("fast_poll_skip", key, "메인이 방금 받음", reach_only=True)
+            continue
+        _ok, _nmin = _fast_poll_room(host)
+        if not _ok:
+            _gate_hit("fast_poll_skip", key, "%s 분당 상한 %d" % (host, _nmin), reach_only=True)
+            continue
+        try:
+            _fast_poll_req(host)
+            q = _fast_poll_q(tr, rc, ymd)
+        except Exception as _fe:
+            _code = getattr(_fe, "code", None)
+            if _code in (403, 429, 503):
+                _FAST_POLL["cool"][host] = time.time() + FAST_POLL_COOLDOWN_SEC
+                _gate_hit("fast_poll_block", key, "%s HTTP %s → 촘촘 수집 %d분 멈춤"
+                          % (host, _code, FAST_POLL_COOLDOWN_SEC // 60))
+                print("🔴 [마감 촘촘 수집] %s HTTP %s — 이 사이트 촘촘 수집 %d분 멈춤(메인 수집은 그대로)"
+                      % (host, _code, FAST_POLL_COOLDOWN_SEC // 60))
+            else:
+                _gate_hit("fast_poll_err", key, "%s %s" % (host, str(_fe)[:50]), reach_only=True)
+            continue
+        done += 1
+        _sig = _fast_poll_sig(q)
+        if not q or _sig is None:
+            _gate_hit("fast_poll", key, "빈 응답", reach_only=True)
+            continue
+        _old = _FAST_POLL["sig"].get(dk)
+        if _old is None:
+            _old = _fast_poll_sig(_prev.get("quinella"))   # 첫 확인은 메인이 받은 값과 비교
+        _FAST_POLL["sig"][dk] = _sig
+        if _old is not None and _old == _sig:
+            _gate_hit("fast_poll", key, "그대로", reach_only=True)
+            continue
+        # 값이 바뀌었다 → 메인과 같은 경로로 전부 받고 급락 알림을 바로 본다
+        try:
+            _n_full = 4 if host == "keiba.go.jp" else 3
+            _fast_poll_req(host, _n_full)
+            _multi_collect_one(tr, rc, ymd)
+        except Exception as _ce:
+            print("[마감 촘촘 수집] %s 전체 수집 실패(무시): %s" % (key, str(_ce)[:80]))
+            continue
+        _gate_hit("fast_poll", key, "바뀜 → 수집 · 발주 %d초 전" % int(pe - time.time()))
+        try:
+            _late_drop_alert(key, None, None)
+        except Exception as _lde:
+            print("[마감 촘촘 수집] 급락 알림 확인 스킵(무시):", str(_lde)[:80])
+        _fast_poll_log({"t": time.strftime("%H:%M:%S"), "rk": key, "left": int(pe - time.time()),
+                        "host": host, "first": _old is None, "reqMin": _fast_poll_room(host)[1]})
+    return done
+
+
+def _fast_poll_loop():
+    """1초마다 차례가 된 경주만 본다. 어떤 실패도 메인 수집·서버에 번지지 않는다."""
+    while True:
+        try:
+            if FAST_POLL_ENABLED:
+                _n = _fast_poll_once()
+                if _n:
+                    _FAST_POLL["n"] += _n
+                    if _FAST_POLL["n"] % 200 < _n:
+                        print("[마감 촘촘 수집] 누적 확인 %d회 · 사이트별 요청 %s"
+                              % (_FAST_POLL["n"], json.dumps(_FAST_POLL["req"], ensure_ascii=False)))
+        except Exception as _le:
+            print("[마감 촘촘 수집] 루프 오류(무시):", str(_le)[:100])
+        time.sleep(1.0)
+
+
 def _start_multi_race_bg():
     """[6번] 다중 경주 백그라운드 시작(실패해도 서버·단일 모드 무영향)."""
     try:
@@ -47060,6 +47258,14 @@ def _start_multi_race_bg():
         print("[다중경주] 백그라운드 시작(스케줄 30분·수집 30초·실패격리·워치독 60초)")
     except Exception as e:
         print("[다중경주] 백그라운드 시작 실패(단일 모드 유지):", e)
+    # [2026-12-11] 마감 3분 촘촘 수집 — 별도 스레드(메인 수집 루프와 무관 · 실패해도 무영향)
+    try:
+        threading.Thread(target=_fast_poll_loop, daemon=True, name="fast-poll").start()
+        print("[마감 촘촘 수집] 시작(발주 %d~%d초 전 · %d초 간격 · 사이트별 분당 %d · 켜짐=%s)"
+              % (FAST_POLL_HI_SEC, FAST_POLL_LO_SEC, int(FAST_POLL_STEP_SEC),
+                 FAST_POLL_HOST_MAX_PER_MIN, FAST_POLL_ENABLED))
+    except Exception as _fpe:
+        print("[마감 촘촘 수집] 시작 실패(무시):", _fpe)
     # 🔴 [2026-08-01] 중앙경마(JRA) 수집은 **별도 스레드**로 띄운다.
     #   위 다중경주 사이클에 얹지 않는다 — 7/30 에 3트랙 동시 개최로 그 사이클이 37초까지 포화됐다.
     #   지금 잘 되고 있는 지방·경륜 수집을 밀지 않는 것이 최우선이다.

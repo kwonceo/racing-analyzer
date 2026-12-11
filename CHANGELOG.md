@@ -55,6 +55,7 @@
 - **🧭 전적표 예측 관측 계층(2026-09-09 · 대표 승인)**(`tools/form_forecast.py` 신규 · 별도 프로세스): 출마표 원문을 발주 5~14분 전에 Claude 가 읽어 축·상대·근거를 기록 · 자동 채점 · 시장 상위3두 대조. 추천 경로 무개입.
 
 ### 수정된 버그
+- **마감 급락을 약 33초 간격으로만 보던 것** — 발주 180~30초 전 경주만 약 10초마다 복승 1장 확인 · 값이 바뀌면 메인과 같은 경로로 수집하고 마감 급락 알림을 바로 확인(`FAST_POLL_ENABLED` · `_fast_poll_loop`) · 차단 방지: 바뀐 경우만 전체 수집 · 사이트별 분당 12 · 간격 ±2초 · 메인이 8초 안 받은 경주 건너뜀 · 403/429/503 이면 그 사이트 촘촘 수집 30분 멈춤 · 계수기 `fast_poll`·`fast_poll_skip`·`fast_poll_block`·`fast_poll_err` · 기록 `logs/fast_poll/<날짜>.jsonl` (2026-12-11 · 소노다 11R 발주 56초 전 포착)
 - **결과가 10분에 1건씩만 들어오던 것** — 결과 1건 학습마다 저장소 전체 재스캔 집계 3개(`_discover_patterns` analysis_log 1.3GB · `_dark_stats_recompute` · `_pace_stats_recompute`)가 돌아 학습이 ~10분 걸리고 3분 빠른 결과 루프가 자물쇠를 못 잡던 것(result_fast reach 24 · fire 0) → 같은 집계는 30분 1회(`RECOMPUTE_THROTTLE_ENABLED` · `RECOMPUTE_MIN_SEC=1800`) · 건너뛴 것은 빠른 결과 루프가 30분 뒤 반드시 돌림 · 학습 구간별 소요 시간 `logs/result_learn_time/<날짜>.jsonl` · 계수기 `result_learn_time`·`recompute_throttle`·`recompute_flush` (2026-12-11)
 - **T-5 카톡이 재기동 안 한 날 절반 넘게 안 나가던 결함** — 1회 저장 가드 `_timeline_saved` 가 날짜 없는 경주 이름 키로 영원히 남아, 전날 같은 이름 경주가 있던 경주의 T-5 카톡·스냅샷을 건너뜀(11/08~12/07 약 1,400경주) · 날짜 바뀌면 비움(`TIMELINE_SAVED_DAY_RESET` · 계수기 `timeline_saved_dayreset`) (2026-12-08)
 - 첫 카톡(T-5·T-7)이 판정 명단 없이 finalQuinellas(1장 58%)로 나가고 44초 뒤 「복승 추가」가 따라가던 것 — 발송 직전 판정 명단 부착(KAKAO_T5_ATTACH_JUDGE) · 본문 3장 자르기 해제(KAKAO_Q_MAX=6 · 💎 중복 제외) · 「보낸 것」 기록 = 본문(판정 명단+💎) · 계수기 kakao_t5_judge_attach · 12/06~07 246경주 허깨비 추가 148→0
