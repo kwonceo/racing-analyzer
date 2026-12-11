@@ -5028,23 +5028,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5669,
-    "hit": 4181,
+    "count": 5670,
+    "hit": 4182,
     "cases": [
-      {
-        "race": "나고야 6경주",
-        "date": "2026-12-09",
-        "smart_horses": [
-          11,
-          4,
-          3
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": 2.0,
-        "high_odds": false
-      },
       {
         "race": "미즈사와 12경주",
         "date": "2026-12-09",
@@ -6553,6 +6539,21 @@
         "hit": false,
         "trifecta_odds": null,
         "quinella_odds": 3.1,
+        "high_odds": false
+      },
+      {
+        "race": "마에바시 9경주",
+        "date": "2026-12-11",
+        "smart_horses": [
+          5,
+          7
+        ],
+        "placed": [
+          5
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 2.8,
         "high_odds": false
       }
     ],
