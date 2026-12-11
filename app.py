@@ -15044,6 +15044,12 @@ def _triple_analyze(rk, rec):
         _apply_bet_rules(rk, _an_out)
     except Exception as _bre:
         print("[베팅 규칙] 적용 실패(무시·원본 표시):", _bre)
+    # [🔒 굳은 경륜 경주 (2026-12-08 대표 승인)] 복승 1장 + 3등 노림 삼복승 3장 — T-5 동결 **앞**에 둔다
+    #   (동결이 처음 잡는 명단이 이 계획이어야 이후 「삭제 금지 복원」이 종전 명단을 되살리지 않는다 · 함수 주석 참조)
+    try:
+        _locked_race_plan(rk, _an_out, curQ)
+    except Exception as _lre:
+        print("[굳은 경주] 실패(무시·원본 표시):", str(_lre)[:90])
     # [④ T-5 확정 후 삭제 금지 (2026-08-10)] mb<=5 첫 시점의 복승 집합을 확정하고 이후 삭제를 막는다.
     #   ⚠ 반드시 베팅 규칙 **뒤**여야 한다 — 최종 표시 명단(displayedCombos 가 읽는 그 리스트)을 봐야
     #     '실제로 회원 화면에서 빠졌는가'를 재는 것이 된다. 앞에 두면 규칙이 뒤에서 또 지운다.
@@ -15723,6 +15729,145 @@ def _trio_main_first(rk, an):
             t["mainFirst"] = True
     cp["finalTrifectas"] = new
     _gate_hit("trio_main_first", rk, "%s ← 복승① %s" % ([list(_cs(t)) for t in new[:2]], sorted(pair)), once_key=rk)
+
+
+# 🔒 [굳은 경륜 경주 (2026-12-08 대표 「둘다 승인 진행해」)] 5분 전 시장 최저 복승 2.5배 미만 경륜 = 「돈이 한 쌍에 몰린 판」.
+#   이런 판에서 복승을 여러 장 사면 맞아도 원금이 깎인다(경륜 적중 65%가 본전 미만 · 30일 카톡 실측).
+#   ⇒ 복승 1장(인기 둘) + 「3등 노림」 삼복승 3장(인기 둘 고정 + 시장 순위 5~7번째 선수)으로 바꾼다.
+#   리플레이(8/15~12/07 · 5분 전 최저 복승 <2.5 경륜 4,432경주 · 확정배당 · 삼복승=3連複 · 구좌=조합1 · 정제 없음):
+#     현행 명단        경주당 3.4장 · 경주 적중 66.7% · 회수 77.9 · 대박3뺀 76.9
+#     ★ 이 규칙        경주당 3.9장 · 경주 적중 70.4% · 회수 80.5 · 대박3뺀 78.1 · 3분할 83/81/77
+#     경마(825경주)는 차이가 없어 켜지 않는다(굳은 경주 표시만 카드에 붙는다).
+#   ⚠ 결정은 **5분 전(mb≤5) 첫 분석에서 한 번** 하고 그날 고정한다 — 리플레이 정의(5분 전 스냅샷)와 같고,
+#     틱마다 다시 정하면 2.5배 경계에서 명단이 흔들려 「복승 추가/제외」 허깨비 알림이 생긴다.
+#     5분 전 이전에는 조건이 맞을 때만 화면에 미리 보여 주고(고정 안 함), 5분 전에 조건이 안 맞으면 그날은 종전 명단.
+#   ⚠ 판정 명단(displayedCombos)도 _build_analysis_log 맨 끝에서 같은 계획으로 덮는다(받은 것 = 재는 것).
+#   ⚠ 경륜 삼복승 배당은 5분 전에 거의 없다 — 카드에는 배당 없이 나간다(확정 3連複으로 채점).
+#   🔧 되돌리기: LOCKED_RACE_ENABLED = False · 계수기 locked_race(도달=검사 · 발동=굳은 경주 고정)
+LOCKED_RACE_ENABLED = True
+LOCKED_RACE_SPORTS = ("cycle",)
+LOCKED_RACE_MAX_Q = 2.5
+LOCKED_RACE_THIRD_SLICE = (2, 5)     # 인기 둘을 뺀 나머지 중 시장 순위 3~5번째(= 경주 전체 5~7번째) — 리플레이 ★ 정의
+LOCKED_RACE_MIN_COMBOS = 6
+_LOCKED_RACE = {}                    # (YYYY-MM-DD, rk) -> 계획 dict 또는 {"locked": False}
+
+
+def _locked_qmap(curQ):
+    """복승 배당 맵을 {(작은,큰): 배당} 으로 — 튜플·「1+2」 문자열·리스트 형식 모두 받는다."""
+    out = {}
+    try:
+        items = curQ.items() if isinstance(curQ, dict) else []
+        if isinstance(curQ, list):
+            items = [((q or {}).get("combo"), (q or {}).get("odds")) for q in curQ if isinstance(q, dict)]
+        for k, v in items:
+            try:
+                if isinstance(k, str):
+                    k = [int(x) for x in k.replace("-", "+").split("+")]
+                a, b = int(k[0]), int(k[1])
+                o = float(v)
+            except (TypeError, ValueError, IndexError):
+                continue
+            if a != b and o > 0:
+                kk = (min(a, b), max(a, b))
+                if kk not in out or o < out[kk]:
+                    out[kk] = o
+    except Exception:
+        return {}
+    return out
+
+
+def _locked_race_compute(curQ):
+    """조건이 맞으면 {"locked": True, fav, lo, thirds, rank} · 아니면 None. 순수 계산."""
+    qm = _locked_qmap(curQ)
+    if len(qm) < LOCKED_RACE_MIN_COMBOS:
+        return None
+    (fa, fb), lo = min(qm.items(), key=lambda kv: kv[1])
+    if lo >= LOCKED_RACE_MAX_Q:
+        return None
+    w = {}
+    for (a, b), o in qm.items():
+        w[a] = w.get(a, 0.0) + 1.0 / o
+        w[b] = w.get(b, 0.0) + 1.0 / o
+    order = [n for n, _ in sorted(w.items(), key=lambda kv: -kv[1])]
+    others = [n for n in order if n not in (fa, fb)]
+    s0, s1 = LOCKED_RACE_THIRD_SLICE
+    thirds = others[s0:s1]
+    if not thirds:
+        return None
+    return {"locked": True, "fav": [fa, fb], "lo": round(lo, 1), "thirds": thirds,
+            "rank": {n: i + 1 for i, n in enumerate(order)}}
+
+
+def _locked_race_apply_cp(cp, plan):
+    """계획대로 corePicks 의 finalQuinellas·finalTrifectas 를 바꾼다(종전 것은 참고 목록으로 옮긴다)."""
+    fa, fb = plan["fav"]
+    fq_old = [q for q in (cp.get("finalQuinellas") or []) if isinstance(q, dict)]
+    keep, ref = None, list(cp.get("quinellaRef") or [])
+    for q in fq_old:
+        try:
+            c = tuple(sorted(int(x) for x in (q.get("combo") or [])))
+        except (TypeError, ValueError):
+            continue
+        if c == (fa, fb) and keep is None:
+            keep = dict(q)
+        elif not q.get("lockedRace"):
+            q2 = dict(q)
+            q2["refReason"] = "굳은 경주(복승 1장으로 좁힘)"
+            ref.append(q2)
+    if keep is None:
+        keep = {"combo": [fa, fb], "odds": plan.get("lo"), "reason": "굳은 경주 — 돈이 몰린 인기 둘"}
+    keep["lockedRace"] = True
+    cp["finalQuinellas"] = [keep]
+    cp["quinellaRef"] = ref
+    rank = plan.get("rank") or {}
+    tr = []
+    for x in plan["thirds"]:
+        tr.append({"combo": sorted([fa, fb, int(x)]), "odds": None, "estimated": True, "lockedRace": True,
+                   "reason": "굳은 경주 · 3등 노림(%d번 · 인기 %s번째)" % (int(x), rank.get(x) or rank.get(int(x)) or "?")})
+    old_t = [t for t in (cp.get("finalTrifectas") or []) if isinstance(t, dict) and not t.get("lockedRace")]
+    if old_t:
+        cp["trioRefLocked"] = old_t[:4]
+    cp["finalTrifectas"] = tr
+    cp["lockedRace"] = {"fav": [fa, fb], "lo": plan.get("lo"), "thirds": list(plan["thirds"]),
+                        "trios": [t["combo"] for t in tr], "latched": bool(plan.get("latched")),
+                        "at": plan.get("at")}
+
+
+def _locked_race_plan(rk, an, curQ):
+    if not LOCKED_RACE_ENABLED:
+        return
+    cp = (an or {}).get("corePicks")
+    if not isinstance(cp, dict):
+        return
+    if str((an or {}).get("sport") or "") not in LOCKED_RACE_SPORTS:
+        return
+    key = (time.strftime("%Y-%m-%d"), rk)
+    if len(_LOCKED_RACE) > 3000:                       # 지난 날 것은 비운다(날짜가 키에 있어 섞이지는 않는다)
+        for _k in [k for k in _LOCKED_RACE if k[0] != key[0]]:
+            _LOCKED_RACE.pop(_k, None)
+    st = _LOCKED_RACE.get(key)
+    if st is not None:
+        if st.get("locked"):
+            _locked_race_apply_cp(cp, st)
+        return
+    if an.get("recommendClosed") or an.get("afterClose"):
+        return
+    _gate_hit("locked_race", rk, None, reach_only=True)
+    plan = _locked_race_compute(curQ)
+    mb = an.get("minutesBefore")
+    latch = isinstance(mb, (int, float)) and mb <= 5
+    if latch:
+        if plan:
+            plan["latched"] = True
+            plan["at"] = time.strftime("%H:%M:%S")
+            _LOCKED_RACE[key] = plan
+            _gate_hit("locked_race", rk, "고정 %s+%s %.1f배 · 3등 %s" % (plan["fav"][0], plan["fav"][1], plan["lo"],
+                                                                     plan["thirds"]), once_key=rk)
+        else:
+            _LOCKED_RACE[key] = {"locked": False}
+            return
+    if plan:
+        _locked_race_apply_cp(cp, plan)
 
 
 # [🐎 복병 표시 조건 좁히기 (2026-10-06 대표 「복병 조건 좁히기 승인 진행해」)] 표시 전용 — an["darkHorses"] 항목에 hidden 표식만 붙인다.
@@ -19378,7 +19523,8 @@ def _kakao_sent_quinellas(rk):
                     continue
                 cur = m.setdefault(k, [])
                 _has_dia_field = row.get("sentDia") is not None
-                for q in (row.get("sentDia") or []):
+                # [2026-12-08] 카드 v2 의 🐎/💥/🎯 한 줄(sentRef)도 회원이 산 조합이다 — 💎 와 같이 편입한다
+                for q in list(row.get("sentDia") or []) + list(row.get("sentRef") or []):
                     cb = q.get("combo") if isinstance(q, dict) else q
                     if cb and len(cb) == 2:
                         s = sorted(int(x) for x in cb)
@@ -20606,6 +20752,37 @@ def _build_analysis_log(rk, an=None):
                            "blockedNote": "배당 근거가 확장(private)뿐이라 추천을 내지 않았다"}
             elif not (_dc_out["quinellas"] or _dc_out["trifectas"]):
                 _dc_out = _old_dc                    # 빈 추천으로 기존 기록 덮지 않음(보존 원칙 동일)
+            # 🔒 [굳은 경륜 경주 (2026-12-08 대표 승인)] 위 편입(되살림·삼복승 짝·교차 짝·짝 채우기·밴드…)이 끝난 **맨 끝**에서
+            #   판정 명단을 계획(복승 1장 + 3등 노림 삼복승 3장)으로 덮는다 — 카톡·화면과 같은 명단(_locked_race_plan 주석).
+            #   ⚠ 확장 전용 차단(blocked)·마감 후 동결 가지에는 오지 않는다. 회원에게 실제로 나간 다른 조합(kakaoExtra)은 아래 정렬이 그대로 더한다.
+            try:
+                _lk = (core_picks_out or {}).get("lockedRace") if isinstance(core_picks_out, dict) else None
+                if (LOCKED_RACE_ENABLED and isinstance(_lk, dict) and _lk.get("fav") and _lk.get("trios")
+                        and isinstance(_dc_out, dict) and not _dc_out.get("blocked")):
+                    _lfav = sorted(int(x) for x in _lk["fav"])
+                    _dc_out["quinellas"] = [_lfav]
+                    _dc_out["trifectas"] = [sorted(int(x) for x in t) for t in _lk["trios"]]
+                    for _k in ("extra", "pairFill", "bandAdd", "market3Add", "disperseAdd", "rankPairSwap", "raceType"):
+                        _dc_out.pop(_k, None)
+                    _dc_out["locked"] = {"fav": _lfav, "lo": _lk.get("lo"), "thirds": _lk.get("thirds"),
+                                         "latched": _lk.get("latched")}
+                    core_picks_out = dict(core_picks_out)
+                    _fq_l = [q for q in (core_picks_out.get("finalQuinellas") or [])
+                             if isinstance(q, dict) and sorted(int(x) for x in (q.get("combo") or [0])) == _lfav]
+                    core_picks_out["finalQuinellas"] = _fq_l[:1] or [{"combo": _lfav, "odds": _lk.get("lo"),
+                                                                     "lockedRace": True}]
+                    # 회원이 카드로 산 🐎/💥 한 장(발송 기록)은 화면에도 남긴다 — 판정은 아래 정렬이 더한다
+                    if KAKAO_CARD_REF_JUDGE and KAKAO_JUDGE_ENABLED:
+                        for _c in (_kakao_sent_quinellas(rk) or []):
+                            if sorted(_c) != _lfav:
+                                core_picks_out["finalQuinellas"].append(
+                                    {"combo": sorted(_c), "odds": None, "kakaoSync": True,
+                                     "reason": "회원에게 발송된 한 장 — 화면·판정 일치"})
+                    _cp_dc = core_picks_out
+                    _gate_hit("locked_race_judge", rk, "판정 복승 1 · 삼복승 %d" % len(_dc_out["trifectas"]),
+                              once_key=rk)
+            except Exception as _lje:
+                print("[굳은 경주·판정] 스킵(무시):", str(_lje)[:80])
         if isinstance(core_picks_out, dict) and _dc_out:
             core_picks_out = dict(core_picks_out)
             # 🔴🔴 [2026-08-29] **판정 명단을 「회원이 실제로 받는 것」과 일치시킨다.**
@@ -20634,9 +20811,18 @@ def _build_analysis_log(rk, an=None):
                                 return None
                         return None
                     _real, _seen = [], set()
+                    # [2026-12-08 대표 「복병 고배당 참고도 넣어」] 카드 v2 🐎/💥/🎯 한 줄은 발송 기록(sentRef)에서 직접 읽는다 —
+                    #   kakaoExtra 는 위 유형 좁히기·굳은 경주 덮기에서 잘릴 수 있다(회원은 이미 샀다 · 받은 것 = 재는 것)
+                    _sent_ref = []
+                    if KAKAO_CARD_REF_JUDGE and KAKAO_JUDGE_ENABLED:
+                        try:
+                            _sent_ref = _kakao_sent_quinellas(rk)
+                        except Exception:
+                            _sent_ref = []
                     for _src in ((_cp_dc.get("finalQuinellas") or []),
                                  (_cp_dc.get("bmedSpecial") or [])[:1],      # 카톡 💎 1개
-                                 (_dc_out.get("kakaoExtra") or [])):
+                                 (_dc_out.get("kakaoExtra") or []),
+                                 _sent_ref):
                         for _x in _src:
                             _c = _jm_cb(_x)
                             if _c and tuple(_c) not in _seen:
@@ -21236,6 +21422,16 @@ def _build_race_result(rk, an, record, result, top4, inputs=None):
                                               and _safe_num((record.get("payouts") or {}).get("quinella")))
                           else "market_est" if _payouts_top.get("quinella") is not None
                           else None),
+        # 🔴 [2026-12-08 대표 「시작해」] 위 payout_source 는 실측상 **「우리가 맞혔나」를 나타낸다**
+        #   (record.payouts 가 적중일 때만 배당을 담는다 · 11/08~12/07 경륜 official 1,285 중 적중 1,276).
+        #   ⇒ 「확정만」으로 거르면 적중 경주만 남는다. 결과표(keirin.jp·keiba.go.jp)의 공식 복승은
+        #   `result.payouts` 에 적중과 무관하게 들어오므로 그 값을 따로 남긴다(추가만 · 기존 키·동작 무변경).
+        #   측정 도구는 앞으로 이 키만 읽는다. 없으면 None(근사로 채우지 않는다 — 원칙 24).
+        "payout_official": (_safe_num(inputs.get("quinella_odds"))
+                            or _safe_num(((result or {}).get("payouts") or {}).get("quinella")) or None),
+        "payout_official_src": ("input" if _safe_num(inputs.get("quinella_odds"))
+                                else "result_table" if _safe_num(((result or {}).get("payouts") or {}).get("quinella"))
+                                else None),
         # 🔴 확정배당이 마감 배당판과 크게 어긋날 때만 붙는다(정상이면 None). 막지 않는다 — 표식이다.
         "payouts_suspect": _pay_suspect,
         "odds_at_start": odds_start,
@@ -23699,6 +23895,27 @@ except Exception as _pv_e:                      # 모듈이 없어도 서버는 
     _PREVIEW = None
     _LATE_DROP = None
     print("[예상문] 모듈 로드 실패(무시):", str(_pv_e)[:100])
+
+# 🟢 [2026-12-08 대표 「시안 괜찮다 · 우선 시작하자 · 하면서 보완」] 카톡 「━ 예상평」 7줄(판 읽기·축·상대·요주의마·뺀 말·주의).
+#   문장 규칙은 tools/preview7.build_doc 한 곳 · 실패·빈 값이면 종전 「어떻게 봤나」로 돌아간다.
+#   🔧 롤백: PREVIEW7_KAKAO_ENABLED = False · 계수기 preview7_kakao(도달=시도 · 발동=예상평 실림)
+PREVIEW7_KAKAO_ENABLED = True
+try:
+    import preview7 as _PREVIEW7
+except Exception as _pv7_e:
+    _PREVIEW7 = None
+    print("[예상평7] 모듈 로드 실패(무시):", str(_pv7_e)[:100])
+
+# 🟢 [2026-12-08 대표 「둘다 승인 진행해」] 카톡 카드 v2 — 추천 먼저 · 「왜 이렇게 골랐나」 · 「더 자세히」(쉬운 말).
+#   문장 규칙은 tools/kakao_card.build 한 곳 · 실패·빈 값이면 종전 본문(_kakao_rich_message 아래쪽)으로 돌아간다.
+#   🔧 롤백: KAKAO_CARD_V2_ENABLED = False · 계수기 kakao_card_v2(도달=시도 · 발동=카드로 나감)
+KAKAO_CARD_V2_ENABLED = True
+KAKAO_CARD_REF_JUDGE = True          # [2026-12-08 대표 「복병 고배당 참고도 넣어」] 카드 🐎/💥/🎯 한 줄을 발송·판정에 넣는다
+try:
+    import kakao_card as _KCARD
+except Exception as _kc_e:
+    _KCARD = None
+    print("[카톡 카드v2] 모듈 로드 실패(무시):", str(_kc_e)[:100])
 
 
 @app.route("/api/race/preview", methods=["GET"])
@@ -32629,14 +32846,15 @@ def _kra_backfill_loop():
                 _kra_result_backfill_once()
         except Exception as e:
             print("[KRA 결과 백필] 루프 오류(무시):", e)
-        try:
-            _jp_result_backfill_once()        # [일본 NAR] keiba RaceMarkTable 결과 백필(키 불필요·공개페이지)
-        except Exception as e:
-            print("[일본 결과 백필] 루프 오류(무시):", e)
-        try:
-            _keirin_result_backfill_once()    # [경륜] oddspark RaceKekka 결과 백필(공개페이지·20분 주기)
-        except Exception as e:
-            print("[경륜 결과 백필] 루프 오류(무시):", e)
+        with _RESULT_BF_LOCK:                 # [2026-12-08] 3분 빠른 결과 루프와 동시에 돌지 않게(같은 경주 이중 학습 방지)
+            try:
+                _jp_result_backfill_once()        # [일본 NAR] keiba RaceMarkTable 결과 백필(키 불필요·공개페이지)
+            except Exception as e:
+                print("[일본 결과 백필] 루프 오류(무시):", e)
+            try:
+                _keirin_result_backfill_once()    # [경륜] oddspark RaceKekka 결과 백필(공개페이지·20분 주기)
+            except Exception as e:
+                print("[경륜 결과 백필] 루프 오류(무시):", e)
         try:
             _jp_form_backfill_once()          # [일본 NAR 전적] board 무관·raceKey 기반 oddspark 전적 백필(확장 의존 제거)
         except Exception as e:
@@ -32651,6 +32869,57 @@ def _kra_backfill_loop():
             print("[signal_performance] 스케줄 오류(무시):", e)
 
 
+# 🔴 [2026-12-08 대표 「시작해」] 결과가 발주 뒤 중앙 22~25분에 들어왔다(11/24~12/07 · 경륜 1,010 · 지방 555 · 종목·경기장 무관).
+#   원인: 일본 결과 수집이 위 20분 루프(_KRA_BACKFILL_INTERVAL=1200) 안에만 있었다 — 결과표는 몇 분 안에 뜨는데 다음 스윕까지 기다렸다.
+#   ⇒ 3분마다 「발주 4~90분 지난 · 결과 없는 일본 경주」가 있을 때만 같은 두 함수를 부른다(새 수집 경로 없음 · 요청 대상 동일).
+#   한 번 시도 대상은 3~7경주(로그 실측)라 keiba.go.jp·keirin.jp 요청은 분당 2~3건 수준 · 대상 없으면 요청 0.
+#   계수기 result_fast(reach=점검 · fire=채움) · 🔧 되돌리기 RESULT_FAST_ENABLED = False(20분 루프는 그대로 돈다)
+RESULT_FAST_ENABLED = True
+RESULT_FAST_INTERVAL = 180
+RESULT_FAST_MIN_AFTER = 240       # 발주 4분 뒤부터(경주 2~3분 + 결과표 게시)
+RESULT_FAST_MAX_AFTER = 5400      # 발주 90분 뒤까지(그 뒤는 20분 루프가 맡는다)
+_RESULT_BF_LOCK = threading.Lock()
+
+
+def _result_fast_due():
+    """발주 4~90분 지났는데 결과 없는 일본 경주 수(한국 제외 · 발주시각 모르면 세지 않는다)."""
+    now = time.time()
+    n = 0
+    for m in (_missing_results() or {}).get("missing", []):
+        rk = str(m.get("raceKey") or "")
+        if not rk or _KRA_TRACK_RE.search(rk):
+            continue
+        pe = _sched_post_epoch(rk)
+        if pe and RESULT_FAST_MIN_AFTER <= now - pe <= RESULT_FAST_MAX_AFTER:
+            n += 1
+    return n
+
+
+def _result_fast_loop():
+    while True:
+        time.sleep(RESULT_FAST_INTERVAL)
+        if not RESULT_FAST_ENABLED:
+            continue
+        try:
+            n = _result_fast_due()
+            _gate_hit("result_fast", None, "reach", reach_only=True)
+            if not n:
+                continue
+            if not _RESULT_BF_LOCK.acquire(blocking=False):
+                continue                          # 20분 루프가 도는 중 — 이번엔 건너뛴다
+            try:
+                r1 = _jp_result_backfill_once(verbose=False) or {}
+                r2 = _keirin_result_backfill_once(verbose=False) or {}
+            finally:
+                _RESULT_BF_LOCK.release()
+            f = int(r1.get("filled") or 0) + int(r2.get("filled") or 0)
+            if f:
+                _gate_hit("result_fast", None, "대상 %d · 채움 %d" % (n, f))
+                print("[빠른 결과] 대상 %d · 채움 %d (지방 %d · 경륜 %d)" % (n, f, int(r1.get("filled") or 0), int(r2.get("filled") or 0)))
+        except Exception as e:
+            print("[빠른 결과] 루프 오류(무시):", str(e)[:120])
+
+
 def _kra_backfill_start():
     """KRA 결과 백필 데몬 1회 기동(멱등)."""
     global _kra_backfill_started
@@ -32658,6 +32927,7 @@ def _kra_backfill_start():
         return
     _kra_backfill_started = True
     threading.Thread(target=_kra_backfill_loop, daemon=True, name="kra-backfill").start()
+    threading.Thread(target=_result_fast_loop, daemon=True, name="result-fast").start()
     print("[결과 백필] 데몬 시작(20분 주기·당일 미입력 자동수집 — 한국:KRA rcTime · 일본NAR:keiba RaceMarkTable·watch 무관)")
 
 
@@ -42237,6 +42507,13 @@ AUTO_PRED_DIR = os.path.join(os.path.dirname(__file__), "data", "auto_prediction
 TIMELINE_SNAP_DIR = os.path.join(os.path.dirname(__file__), "data", "timeline_snapshot")
 TIMELINE_STATS_FILE = os.path.join(os.path.dirname(__file__), "data", "timeline_stats.json")
 _timeline_saved = set()                   # (raceKey, phase) 1회 저장 가드
+# 🔴 [2026-12-08] 날짜가 바뀌면 위 가드를 비운다(TIMELINE_SAVED_DAY_RESET).
+#   키가 「나고야 11경주」처럼 **날짜 없는 경주 이름**인데 한 번도 비우지 않아, 서버를 재기동하지 않은 날엔
+#   전날 같은 이름 경주가 있었던 경주의 T-5 카톡·스냅샷이 **통째로 건너뛰어졌다**(11/08~12/07 약 1,400경주 ·
+#   11/13 은 108경주 중 1통). 재기동한 날만 정상이라 「어떤 날은 카톡이 적다」로만 보였다(원칙 16의 메모리판).
+#   🔧 되돌리기: TIMELINE_SAVED_DAY_RESET = False · 계수기 timeline_saved_dayreset
+TIMELINE_SAVED_DAY_RESET = True
+_timeline_saved_day = [time.strftime("%Y-%m-%d")]
 
 # ══════════════ [카카오톡 알림·신규] T-7/T-5 도달 시 텍스트+링크 전송([5]) ══════════════
 #   ⚠ 실제 발송은 카카오 채널/알림톡(사업자 등록·토큰) 필요. 지금은 페이로드 구성 + 전송을 담당하되:
@@ -42331,6 +42608,12 @@ KAKAO_ANCHOR_DIR = os.path.join(os.path.dirname(__file__), "data", "kakao_sent")
 # 🔴 [카톡 삼복승 개수 (2026-08-10 대표 결정)] 발송 전용 상한. 화면·판정에는 영향 없다.
 #   1 = 대표 결정(trifecta_main 만) · 2 = 종전 · 0 = 완전 제외(측정상 99.5%지만 고배당 기회를 버린다)
 KAKAO_TRIO_MAX = 1
+# 🔴 [2026-12-08 대표 승인] 카톡 본문 복승 장수 상한 — 판정 명단 전체(30일 실측 3장 38% · 4장 37% · 5장+ 14%).
+KAKAO_Q_MAX = 6
+# 🔴 [2026-12-08 대표 승인] 첫 카톡(T-7·T-5) 직전에 화면과 같은 판정 명단을 붙인다.
+#   종전엔 타임라인 경로(_triple_analyze 직접 호출)라 displayedCombos 가 없어 finalQuinellas(1장 58%)로 나가고
+#   44초 뒤 「복승 추가」가 따라갔다(10배+ 적중 64건 중 55건이 그 추가분). 🔧 되돌리기: False · 계수기 kakao_t5_judge_attach
+KAKAO_T5_ATTACH_JUDGE = True
 
 # 🔴 [경륜 삼복승 1순위 해제 (2026-08-20 승인)] 섀도우로 통째 막던 것 중 1순위 하나만 판정 명단에 넣는다.
 #   ⚠ 카톡 발송 개수는 안 바뀐다(KAKAO_TRIO_MAX=1 그대로) — 바뀌는 것은 **성적표에 들어가느냐**다.
@@ -42378,6 +42661,8 @@ def _kakao_anchor_log(rk, phase, text, result, an=None):
             #   구좌만 늘었다(한계 회수율 56.0%). 고배당을 얻는 거래가 아니었다.
             #   💎 단독은 적중배당 중앙 13.2배 · 10배 이상 적중 61% 로 「한방」 기준을 충족한다.
             "sentDia": _combos("bmedSpecial"),
+            # 🔴 [2026-12-08 대표 「복병 고배당 참고도 넣어」] 카드 v2 의 🐎 복병 / 💥 고배당 / 🎯 한방 한 줄(사는 조합)
+            "sentRef": _combos("cardRef"),
             "trifectas": _combos("finalTrifectas"),
             "displayedCombos": cp.get("displayedCombos"),
             "betGrade": cp.get("betGrade"),
@@ -42505,6 +42790,41 @@ def _kakao_sent_save():
 KAKAO_PRODUCT_SPLIT_VIEW = True
 # [2026-11-22] 🎯 적중 유력 경주 줄(경륜 · 시장 최저 복승 2배 미만 · 명단 적중 71%) · 되돌리기 False
 HIT_LIKELY_TAG_ENABLED = True
+# 🎯 [2026-12-08 대표 승인 「모두 승인」] 애매한 경주(돈이 흩어진 경주)에서는 ⚡ 급락×유력 짝을 「🎯 한방 승부」 칸으로 올린다.
+#   리플레이(reports/한방 경주 리플레이.md · 9/26~12/07 지방경마 집중도<0.55 411경주): 명단 대박3뺀 45.9 ↔ ⚡ 짝 63.8 ·
+#   적중 24(<30) · 무작위≥ 42/300 ⇒ 판정 불가 → **시험 표시**다. 명단·판정·조합 수 무변경 · 문구만 바뀐다.
+#   집중도 = 서버 식과 같음(상위 3두 복승 내재확률 합 ÷ 전체) · 문턱 0.55 는 옮기지 않는다(30건 판정).
+#   기록 logs/hanbang/<YYYYMMDD>.jsonl · 계수기 hanbang_slot · 🔧 되돌리기: HANBANG_SLOT_ENABLED = False
+HANBANG_SLOT_ENABLED = True
+HANBANG_CONC_MAX = 0.55
+
+
+def _qmap_conc(q):
+    """복승 맵(키 '1+2' · (1,2) · 리스트 형식 모두) → 상위 3두 내재확률 비중. 못 구하면 None."""
+    try:
+        m = {}
+        if isinstance(q, dict):
+            for k, v in q.items():
+                try:
+                    ns = tuple(int(y) for y in k) if isinstance(k, (tuple, list)) \
+                        else tuple(int(y) for y in str(k).replace("-", "+").split("+"))
+                    o = float(v)
+                except (TypeError, ValueError):
+                    continue
+                if o > 0 and len(ns) == 2:
+                    m[tuple(sorted(ns))] = min(o, m.get(tuple(sorted(ns)), o))
+        else:
+            m = _as_qmap(q) or {}
+        im = {}
+        for ns, o in m.items():
+            for x in ns:
+                im[x] = im.get(x, 0.0) + 1.0 / o
+        tot = sum(im.values())
+        if not im or tot <= 0:
+            return None
+        return round(sum(sorted(im.values(), reverse=True)[:3]) / tot, 4)
+    except Exception:
+        return None
 HIT_LIKELY_LOW_Q = 2.0
 KAKAO_WHY_LINE = True
 _PS_STAT_CACHE = {"t": 0.0, "v": None}
@@ -42659,6 +42979,13 @@ def _judge_trifectas(cp, sport, shadow=None):
             return [sorted(int(x) for x in c) for c in dc if c and len(c) == 3]
         except (TypeError, ValueError):
             return []
+    # 🔒 [2026-12-08 굳은 경륜 경주] 계획의 삼복승 3장이 그대로 판정·정식 발송 대상이다(_locked_race_plan)
+    _lk = cp.get("lockedRace")
+    if LOCKED_RACE_ENABLED and isinstance(_lk, dict) and _lk.get("trios"):
+        try:
+            return [sorted(int(x) for x in t) for t in _lk["trios"] if t and len(t) == 3]
+        except (TypeError, ValueError):
+            pass
     _all = []
     for t in (cp.get("finalTrifectas") or []):
         c = (t or {}).get("combo")
@@ -42900,17 +43227,158 @@ def _late_drop_alert(rk, an, db):
         print("[마감직전 신호] 스킵(무시):", str(_lde)[:90])
 
 
+def _kakao_card_v2(rk, phase, an):
+    """[카톡 카드 v2 (2026-12-08 대표 승인)] 추천 먼저 · 설명 아래 — 본문 조립은 tools/kakao_card.build.
+
+    🔴 「사라」고 적는 조합 = 발송 기록(_KAKAO_SENT)과 같은 규칙: 판정 명단(_judge_quinellas · 최대 KAKAO_Q_MAX)
+       + 정식 삼복승(_kakao_trio_official) + 💎 1개. 그 밖은 카드 안에서 「참고」로만 나간다.
+    🎯 한방 승부(HANBANG_SLOT) 계수·기록은 종전 본문과 같은 조건·같은 파일로 남긴다.
+    실패하거나 사는 조합이 없으면 None → 종전 본문.
+    """
+    cp = (an.get("corePicks") or {})
+    sport = str(an.get("sport") or "")
+
+    def _k(c):
+        try:
+            return tuple(sorted(int(x) for x in (c or [])))
+        except (TypeError, ValueError):
+            return ()
+    dia = []
+    for _s in (cp.get("bmedSpecial") or [])[:1]:
+        if _k(_s.get("combo")):
+            dia.append((_k(_s.get("combo")), _s.get("odds")))
+    _dk = {c for c, _ in dia}
+    picks = [(_k(q.get("combo")), q.get("odds")) for q in _judge_quinellas(cp)
+             if isinstance(q, dict) and len(_k(q.get("combo"))) == 2 and _k(q.get("combo")) not in _dk][:KAKAO_Q_MAX]
+    _tri_real = {}
+    for _t in (cp.get("finalTrifectas") or []):
+        if isinstance(_t, dict) and _t.get("odds") and not _t.get("oddsEst") and not _t.get("estimated"):
+            _tri_real[_k(_t.get("combo"))] = _t.get("odds")
+    _off = [tuple(sorted(int(x) for x in c)) for c in _kakao_trio_official(cp, sport)]
+    trios = [(c, _tri_real.get(c)) for c in _off]
+    trios_ref = []
+    for _t in (cp.get("finalTrifectas") or [])[:KAKAO_TRIO_MAX]:
+        c = _k((_t or {}).get("combo"))
+        if len(c) == 3 and c not in set(_off):
+            trios_ref.append((c, _tri_real.get(c)))
+    if _off:
+        _gate_hit("kakao_trio_official", rk, "정식 삼복승 %d개" % len(_off), once_key=rk)
+    qm = {}
+    try:
+        qm = _locked_qmap((_triple_load().get(rk) or {}).get("quinella"))
+    except Exception:
+        qm = {}
+    _src = an.get("form") or an.get("horses") or []
+    if isinstance(_src, dict):
+        _src = list(_src.values())
+    _rp = an.get("raw_profile") or (_raw_profile_snapshot(rk) or {})
+    ents = {}
+    for _e in (_rp.get("entries") or []):
+        try:
+            ents[int(_e.get("no"))] = _e
+        except (TypeError, ValueError):
+            pass
+    # 🎯 한방 승부 — 종전 본문과 같은 조건(경마 · 한국 제외 · ⚡ 짝 있음 · 집중도 < HANBANG_CONC_MAX)
+    hb = None
+    try:
+        _dkr = [x for x in (cp.get("dropKeyRef") or []) if isinstance(x, dict) and x.get("combo")]
+        if _dkr and HANBANG_SLOT_ENABLED and sport == "horse" and not _is_korea_rk(rk):
+            _gate_hit("hanbang_slot", rk, reach_only=True)
+            _hb_conc = _qmap_conc((_triple_load().get(rk) or {}).get("quinella"))
+            if _hb_conc is not None and _hb_conc < HANBANG_CONC_MAX:
+                hb = [(_k(x["combo"]), x.get("odds")) for x in _dkr]
+                _gate_hit("hanbang_slot", rk, "집중도 %.2f · %d장" % (_hb_conc, len(_dkr)))
+                try:
+                    _hb_dir = os.path.join(os.path.dirname(__file__), "logs", "hanbang")
+                    os.makedirs(_hb_dir, exist_ok=True)
+                    with open(os.path.join(_hb_dir, time.strftime("%Y%m%d") + ".jsonl"), "a", encoding="utf-8") as _hbf:
+                        _hbf.write(json.dumps({"at": time.strftime("%H:%M:%S"), "rk": rk, "phase": phase,
+                                               "conc": _hb_conc, "card": "v2",
+                                               "combos": [[list(x["combo"]), x.get("odds")] for x in _dkr]},
+                                              ensure_ascii=False) + "\n")
+                except Exception:
+                    pass
+    except Exception:
+        hb = None
+    try:
+        _sig = int((an.get("strongSignals") or {}).get("count") or 0)
+    except Exception:
+        _sig = None
+    try:
+        if HIT_LIKELY_TAG_ENABLED and sport == "cycle" and qm:
+            _gate_hit("hit_likely_tag", rk, "reach", reach_only=True)
+            if min(qm.values()) < HIT_LIKELY_LOW_Q:
+                _gate_hit("hit_likely_tag", rk, "최저 %.1f · 카드v2" % min(qm.values()))
+    except Exception:
+        pass
+    if phase == "T-7":
+        title = "[적중왕] %s · 7분 전 추천(1차)" % _disp_rk(rk)
+    elif phase == "T-5":
+        title = "[적중왕] %s · 5분 전 추천" % _disp_rk(rk)
+    else:
+        title = "[적중왕] %s · 현재 추천" % _disp_rk(rk)
+    r = _KCARD.build({"title": title, "sport": sport, "korea": bool(_is_korea_rk(rk)), "cp": cp,
+                      "category": an.get("category"),
+                      "horses": _src or [], "entries": ents, "dist": _rp.get("distance"), "qm": qm,
+                      "picks_q": picks, "trios": trios, "trios_ref": trios_ref, "dia": dia,
+                      "hanbang": hb, "sig": _sig})
+    if not r or not r.get("lines"):
+        return None
+    # 🔴 [2026-12-08 대표 「복병 고배당 참고도 넣어」] 카드의 🐎 복병 / 💥 고배당 / 🎯 한방 한 줄 = **사는 조합**.
+    #   corePicks.cardRef 에 남기면 ① 발송 기록(_KAKAO_SENT) ② 발송 앵커 sentRef ③ 판정 명단(_kakao_sent_quinellas →
+    #   judgeMatch)이 같은 조합을 갖는다(💎 와 같은 경로 · 받은 것 = 재는 것). 🔧 되돌리기: KAKAO_CARD_REF_JUDGE = False
+    try:
+        _ref = r.get("ref") or {}
+        if KAKAO_CARD_REF_JUDGE and _ref.get("combos"):
+            _ods = list(_ref.get("odds") or [])
+            cp["cardRef"] = [{"combo": sorted(int(x) for x in c), "kind": _ref.get("kind"),
+                              "odds": (_ods[i] if i < len(_ods) else None)}
+                             for i, c in enumerate(_ref["combos"]) if c and len(c) == 2]
+            _gate_hit("kakao_card_ref", rk, "%s %s" % (_ref.get("kind"), _ref["combos"]), once_key=rk)
+    except Exception as _cre:
+        print("[카톡 카드v2] 참고→사는 조합 기록 실패(무시):", str(_cre)[:80])
+    url = "%s/?race=%s" % (PUBLIC_BOARD_URL.rstrip("/"), urllib.parse.quote(rk))
+    tail = []
+    if phase == "T-5":
+        tail.append("🔁 마감 전에 바뀌면 바로 알려드립니다")
+    tail.append("📊 배당판 → " + url)
+    # [2026-12-08 대표 「글자가 너무 촘촘하다」] 구분선 대신 빈 줄로 띄운다
+    text = "\n".join(r["lines"]) + "\n" + "\n".join(tail)
+    return {"race": rk, "phase": phase, "text": text, "url": url, "card": "v2",
+            "at": time.strftime("%Y-%m-%d %H:%M:%S"), "cardRef": r.get("ref"), "cardDark": r.get("dark")}
+
+
 def _kakao_rich_message(rk, phase, an):
     """[카톡 추천 상세 (2026-07-21 권대표 피드백)] '홍보 문구만 보인다' → 해당 경주의 실제 추천 내역을
     본문에 담는다: 복승 ①②③(배당·★·근거) + 삼복승 상위 2 + 💎복병 + 확신도 1위 + 신호 개수.
     corePicks 기반 = 화면 표시와 동일(표시=판정 일치). 추천 미형성이면 '패스 권장'으로 정직 표기."""
+    # 🟢 [2026-12-08 대표 승인] 카드 v2 를 먼저 시도한다 — 실패·빈 값이면 아래 종전 본문 그대로.
+    if KAKAO_CARD_V2_ENABLED and _KCARD is not None:
+        _gate_hit("kakao_card_v2", rk, reach_only=True)
+        try:
+            _kc = _kakao_card_v2(rk, phase, an)
+            if _kc:
+                _gate_hit("kakao_card_v2", rk, "%s %d자" % (phase, len(_kc["text"])))
+                return _kc
+        except Exception as _kce:
+            print("[카톡 카드v2] 실패 → 종전 본문(무시):", str(_kce)[:120])
     cp = (an.get("corePicks") or {})
     lines = []
 
     def _star(n):
         return "★" * max(0, min(3, int(n or 0)))
-    _circ = "①②③"
-    _fq3 = _judge_quinellas(cp)[:3]          # 🔴 화면=판정 (2026-08-22)
+    _circ = "①②③④⑤⑥"
+    # 🔴 [2026-12-08 대표 승인 「회원 입장」] 판정 명단을 **3장으로 자르지 않는다**(최대 KAKAO_Q_MAX).
+    #   종전 [:3] 이라 판정 명단 4장+ 경주(30일 약 50%)는 4번째부터 「복승 추가」 카톡으로만 갔다.
+    #   💎 로 따로 한 줄 나가는 조합은 여기서 빼서 두 번 쓰지 않는다. 🔧 되돌리기: KAKAO_Q_MAX = 3
+    _dia_line = set()
+    for _s in ((cp.get("bmedSpecial") or [])[:1] if KAKAO_PRODUCT_SPLIT_VIEW else []):   # 💎 줄은 분리 보기에서만 나간다
+        try:
+            _dia_line.add(tuple(sorted(int(x) for x in (_s.get("combo") or []))))
+        except (TypeError, ValueError):
+            pass
+    _fq3 = [q for q in _judge_quinellas(cp)
+            if tuple(sorted(int(x) for x in (q.get("combo") or []))) not in _dia_line][:KAKAO_Q_MAX]   # 🔴 화면=판정 (2026-08-22)
     # 🔴 [2026-08-29 대표 승인] 정식 삼복승 = **판정 명단에 실제로 들어간 삼복승**(KAKAO_TRIO_OFFICIAL).
     _tri_official = set(_kakao_trio_official(cp, an.get("sport")))
     _tri_odds = {}
@@ -43006,18 +43474,39 @@ def _kakao_rich_message(rk, phase, an):
                 except (TypeError, ValueError):
                     pass
             _pv_mr = {}
+            _pv_mr_q = {}
             try:
-                _pv_mr = _market_rank_from_quin(
-                    _as_qmap((_triple_load().get(rk) or {}).get("quinella"))) or {}
+                _pv_mr_q = _as_qmap((_triple_load().get(rk) or {}).get("quinella")) or {}
+                _pv_mr = _market_rank_from_quin(_pv_mr_q) or {}
             except Exception:
                 _pv_mr = {}
             _pv_pace = ((cp.get("paceAnalysis") or {}).get("paceLabel")
                         or (cp.get("paceAnalysis") or {}).get("pace"))
-            _pv_lines = _PREVIEW.kakao_lines(_pv_hs, _pv_en, _pv_rp.get("distance"),
-                                             _pv_mr, _pv_pace, 3)
-            if _pv_lines:
-                lines.append("━ 어떻게 봤나")
-                lines.extend(_pv_lines)
+            _pv7 = []
+            if PREVIEW7_KAKAO_ENABLED and _PREVIEW7 is not None:
+                _gate_hit("preview7_kakao", rk, reach_only=True)
+                try:
+                    _pv7 = _PREVIEW7.kakao_lines(
+                        {"sport": an.get("sport"), "corePicks": cp,
+                         "horses": list(_pv_hs.values()), "raw_profile": _pv_rp},
+                        rk, {k: v for k, v in (_pv_mr_q or {}).items()},
+                        sent=[q.get("combo") for q in (_fq3 or []) if isinstance(q, dict)]
+                             + [list(_t) for _t in (_tri_official or [])],
+                        ref=[t.get("combo") for t in (cp.get("finalTrifectas") or [])[:KAKAO_TRIO_MAX]
+                             if isinstance(t, dict)]) or []
+                except Exception as _pv7e:
+                    print("[카톡 예상평7] 생략(무시):", str(_pv7e)[:90])
+                    _pv7 = []
+            if _pv7:
+                _gate_hit("preview7_kakao", rk)
+                lines.append("━ 예상평")
+                lines.extend(_pv7)
+            else:
+                _pv_lines = _PREVIEW.kakao_lines(_pv_hs, _pv_en, _pv_rp.get("distance"),
+                                                 _pv_mr, _pv_pace, 3)
+                if _pv_lines:
+                    lines.append("━ 어떻게 봤나")
+                    lines.extend(_pv_lines)
     except Exception as _pve:
         print("[카톡 예상문] 생략(무시):", str(_pve)[:90])
 
@@ -43078,7 +43567,26 @@ def _kakao_rich_message(rk, phase, an):
     # [⚡ 급락마 × 유력마 짝 참고 (2026-09-26 대표 승인)] 경마 · 10~30배 · 명단 밖 · 해당 짝 전부 최대 3(_drop_key_ref 주석)
     try:
         _dkr = [x for x in (cp.get("dropKeyRef") or []) if isinstance(x, dict) and x.get("combo")]
-        if _dkr:
+        _hb_conc = None
+        if _dkr and HANBANG_SLOT_ENABLED and str(an.get("sport") or "") == "horse" and not _is_korea_rk(rk):
+            _gate_hit("hanbang_slot", rk, reach_only=True)
+            _hb_conc = _qmap_conc((_triple_load().get(rk) or {}).get("quinella"))
+        if _dkr and _hb_conc is not None and _hb_conc < HANBANG_CONC_MAX:
+            lines.append("🎯 한방 승부 (돈이 흩어진 경주): " + " · ".join(
+                "%s (%s배)" % ("+".join(map(str, x["combo"])), x.get("odds")) for x in _dkr))
+            lines.append("  ※ 맞힐 확률은 낮고 배당은 큰 자리 · 시험 중(적중 30건에 판정)")
+            _gate_hit("hanbang_slot", rk, "집중도 %.2f · %d장" % (_hb_conc, len(_dkr)))
+            try:
+                _hb_dir = os.path.join(os.path.dirname(__file__), "logs", "hanbang")
+                os.makedirs(_hb_dir, exist_ok=True)
+                with open(os.path.join(_hb_dir, time.strftime("%Y%m%d") + ".jsonl"), "a", encoding="utf-8") as _hbf:
+                    _hbf.write(json.dumps({"at": time.strftime("%H:%M:%S"), "rk": rk, "phase": phase,
+                                           "conc": _hb_conc,
+                                           "combos": [[list(x["combo"]), x.get("odds")] for x in _dkr]},
+                                          ensure_ascii=False) + "\n")
+            except Exception:
+                pass
+        elif _dkr:
             lines.append("⚡ 급락×유력 짝 · 참고: " + " · ".join(
                 "%s (%s배)" % ("+".join(map(str, x["combo"])), x.get("odds")) for x in _dkr))
     except Exception:
@@ -43512,8 +44020,15 @@ def _kakao_notify_race(rk, phase, an, snap):
                                     for t in (_cpn.get("finalTrifectas") or [])[:2] if t.get("combo")]
                     _KAKAO_SENT[rk] = {
                         "day": time.strftime("%Y-%m-%d"), "phase": phase, "nsent": 0,
-                        "quinellas": [sorted(int(x) for x in (q.get("combo") or []))
-                                      for q in (_cpn.get("finalQuinellas") or [])[:3] if q.get("combo")],
+                        # 🔴 [2026-12-08 대표 승인] **본문에 실린 것** = 판정 명단(최대 KAKAO_Q_MAX) + 💎 1개.
+                        #   종전 finalQuinellas[:3] 이라 본문(판정 명단)과 달라 변경 감시가 허깨비 「복승 추가」를 보냈다.
+                        "quinellas": (lambda _l: [c for i, c in enumerate(_l) if c not in _l[:i]])(
+                            [sorted(int(x) for x in (q.get("combo") or []))
+                             for q in ((_judge_quinellas(_cpn)[:KAKAO_Q_MAX + 1]
+                                        + (_cpn.get("bmedSpecial") or [])[:1]
+                                        + ((_cpn.get("cardRef") or []) if KAKAO_CARD_REF_JUDGE else []))   # [2026-12-08] 카드 🐎/💥/🎯
+                                       if KAKAO_T5_ATTACH_JUDGE else (_cpn.get("finalQuinellas") or [])[:3])
+                             if q.get("combo")]),
                         "trifectas": _snt_tri}
                     _kakao_sent_save()   # [리로드 생존] 발송 즉시 영속화
                 except Exception:
@@ -43657,6 +44172,17 @@ def _timeline_phase_of(left):
 
 def _timeline_snap_tick(races, now, db):
     """[bg 훅] 각 경주의 잔여시간으로 phase 판정 → 미저장 phase 스냅샷 저장. T-7·T-5는 카카오 알림 트리거."""
+    if TIMELINE_SAVED_DAY_RESET:
+        try:
+            _tsd = time.strftime("%Y-%m-%d")
+            if _timeline_saved_day[0] != _tsd:
+                _n_old = len(_timeline_saved)
+                _timeline_saved.clear()
+                _timeline_saved_day[0] = _tsd
+                _gate_hit("timeline_saved_dayreset", None, "날짜 바뀜 · 지난 가드 %d개 비움" % _n_old)
+                print("[타임스냅샷] 날짜 바뀜(%s) → 1회 저장 가드 %d개 비움" % (_tsd, _n_old))
+        except Exception as _tde:
+            print("[타임스냅샷] 날짜 가드 비우기 실패(무시):", _tde)
     for pe, venue, rno, rk in races:
         left = pe - now
         # [🔁 마감 전 즉시 변경 알림 (2026-07-23 사세보 1R)] T-5 카톡 발송 후 마감까지 표시 명단
@@ -43743,6 +44269,23 @@ def _timeline_snap_tick(races, now, db):
             continue
         try:
             an = _triple_analyze(rk, db.get(rk) or {})
+            # 🔴 [2026-12-08 대표 승인] 첫 카톡 전에 화면과 **같은 판정 명단**을 붙인다(KAKAO_T5_ATTACH_JUDGE).
+            #   화면 경로는 _analysis_log_save 가 돌려준 displayedCombos 를 붙이는데(DISPLAY_FOLLOWS_JUDGE)
+            #   이 경로는 _triple_analyze 만 불러 판정 명단이 비었고, 카톡은 finalQuinellas 로 대신 나갔다.
+            #   ⚠ 같은 저장 함수를 한 번 더 부르는 것뿐이다(30초 분석 주기와 같은 일) · 실패해도 종전대로 나간다.
+            if KAKAO_T5_ATTACH_JUDGE and phase in ("T-7", "T-5") and isinstance((an or {}).get("corePicks"), dict) \
+                    and not an["corePicks"].get("displayedCombos"):
+                _gate_hit("kakao_t5_judge_attach", rk, reach_only=True)
+                try:
+                    _lo5 = _analysis_log_save(rk, an)
+                    _dc5 = ((_lo5 or {}).get("corePicks") or {}).get("displayedCombos")
+                    if isinstance(_dc5, dict) and (_dc5.get("quinellas") or _dc5.get("trifectas")):
+                        an["corePicks"]["displayedCombos"] = _dc5
+                        _gate_hit("kakao_t5_judge_attach", rk,
+                                  "판정 %d장 · fq %d장" % (len(_dc5.get("quinellas") or []),
+                                                         len(an["corePicks"].get("finalQuinellas") or [])))
+                except Exception as _a5e:
+                    print("[T-5 판정명단] 생략(무시):", str(_a5e)[:90])
             snap = _timeline_snap_save(rk, phase, an)
             _timeline_saved.add((rk, phase))
             # [등급 핀 고정 (2026-07-22)] 카톡 발송과 동일한 이 시점 분석의 등급을 마감 후 기록

@@ -6,15 +6,24 @@ Set-Location $root
 $log = Join-Path $root 'logs\pull_after_races.log'
 function W($m) { Add-Content -Path $log -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) -Encoding UTF8 }
 W 'waiting'
+$startDay = (Get-Date).Date
 while ($true) {
   $now = Get-Date
-  if ($now.Hour -gt 21 -or ($now.Hour -eq 21 -and $now.Minute -ge 30)) {
+  # [2026-12-08] past midnight the hour test alone never passed again -> also allow once the start date has passed
+  if ($now.Hour -gt 21 -or ($now.Hour -eq 21 -and $now.Minute -ge 30) -or $now.Date -gt $startDay) {
     $recent = Get-ChildItem -Path (Join-Path $root 'data\odds_history') -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $now.AddMinutes(-20) }
     if (-not $recent) { break }
   }
   Start-Sleep -Seconds 300
 }
 W 'pull start'
+& git fetch -q origin 2>&1 | Out-Null
+# [2026-12-08] files checked out early from origin (tools) block the merge -> restore those identical to origin/master
+foreach ($f in (& git diff --name-only HEAD)) {
+  if ($f -like 'data/*' -or $f -like 'logs/*' -or $f -like 'docs/*') { continue }
+  $d = & git diff origin/master -- $f
+  if (-not $d) { & git checkout -- $f; W ('restored ' + $f) }
+}
 $out = & git pull --no-rebase origin master 2>&1 | Out-String
 W $out.Trim()
 $syn = & python -c "import ast;ast.parse(open('app.py',encoding='utf-8').read());print('syntax ok')" 2>&1 | Out-String
