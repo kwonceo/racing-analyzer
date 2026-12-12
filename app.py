@@ -2859,6 +2859,16 @@ def _odds_suspect_verdict(rk, an):
 
 CURQ_SHRINK_GUARD = True      # 🔧 되돌리기: False
 
+# 🔴 [2026-12-12 대표 「공식배당우선으로 변경」] 경륜도 공식 배당 우선(경마는 2026-08-03 부터).
+#   계기: 나고야경륜 5R 5+6 — 공식 3.2배 13:05:21 ↔ 사설판 13:05:59(+38초) · 분석 급락 목록은 13:06:41.
+#     경륜은 사설판이 90초 안에 들어오면 공식 복승을 triple_store 이력에 안 넣어(쌍승·삼복승만 보완)
+#     SERVER_ODDS_PREFER(분석은 최근 공식 값)도 쓸 공식 틱이 없었다.
+#   실측 12/12 경륜 공식 변화 58건 — 사설판 지연 중앙 24초(하위 25% 17 · 상위 25% 35 · 끝내 같은 값 안 나온 것 19).
+#   2026-08-03 측정: 경륜 사설 오염 7.1%(2/28) — 그것도 함께 빠진다.
+#   ⚠ 사설판은 공식이 끊기면(oddspark 계열 틱이 없을 때) 그대로 쓰인다(삭제·차단 아님).
+#   계수기 official_first_cycle · 🔧 되돌리기 OFFICIAL_FIRST_CYCLE = False
+OFFICIAL_FIRST_CYCLE = True
+
 # 🔴 [서버 우선 (2026-08-12 승인)] 확장(private) 값이 마지막이고 최근 창 안에 oddspark 틱이
 #   있으면 **분석은 서버 값으로** 한다. 🔴 한국(category=korea)은 서버 경로가 0% 라 제외한다.
 #   ⚠ 저장은 두 소스 다 유지. 바꾸는 것은 분석이 읽는 배당 하나뿐이다.
@@ -4053,6 +4063,10 @@ def _do_triple_ingest(rk, q, x, tr, win, sport=None, category=None, source=None,
         try:
             _jp_horse_first = (sport == "horse" and str(category or "") != "korea"
                                and not _KRA_TRACK_RE.search(str(rk)))
+            # [2026-12-12 대표 「공식배당우선으로 변경」] 경륜도 공식 우선 — 아래 OFFICIAL_FIRST_CYCLE 주석
+            if OFFICIAL_FIRST_CYCLE and sport == "cycle" and not _KRA_TRACK_RE.search(str(rk)):
+                _jp_horse_first = True
+                _gate_hit("official_first_cycle", rk, "저장 경로", once_key=rk)
         except Exception:
             _jp_horse_first = False
         if _jp_horse_first and _prev_fresh and _prev_src and not _src_is_oddspark(_prev_src):
@@ -41462,6 +41476,9 @@ def _multi_collect_one(track, race, ymd):
             try:
                 _c_horse = (str(sport or "") == "horse" and str(category or "") != "korea"
                             and not _KRA_TRACK_RE.search(str(key)))
+                # [2026-12-12 대표 「공식배당우선으로 변경」] 경륜도 공식(keirin.jp·oddspark) 우선
+                if OFFICIAL_FIRST_CYCLE and str(sport or "") == "cycle":
+                    _c_horse = True
             except Exception:
                 _c_horse = False
             if _c_horse and _src0 and "oddspark" not in _src0 and _age0 < 90:
