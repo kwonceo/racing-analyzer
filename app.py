@@ -11454,7 +11454,7 @@ def _pace_log_record(rk, date, pace_analysis, top3, form, scenario_plan=None):
         # 🔴 [2026-08-22] 날짜 접두. 종전엔 **564/580(97.2%)** 이 날짜 없이 날마다 덮어썼다.
         fn = _dated_race_path(PACE_LOG_DIR, rk)
         json.dump(rec, open(fn, "w", encoding="utf-8"), ensure_ascii=False)
-        _pace_stats_recompute()
+        _recompute_throttled("전개통계", _pace_stats_recompute)   # [2026-12-11] 결과마다 전체 재스캔 → 30분 1회
     except Exception as e:
         print("[각질편성 학습] 기록 실패:", e)
 
@@ -11774,7 +11774,7 @@ def _dark_log_apply_result(rk, top3, an, quinella_odds=None):
         doc["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
         os.makedirs(DARK_LOG_DIR, exist_ok=True)
         json.dump(doc, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        _dark_stats_recompute()
+        _recompute_throttled("복병통계", _dark_stats_recompute)   # [2026-12-11] 결과마다 전체 재스캔 → 30분 1회
         return doc
     except Exception as e:
         print("[복병로그] 결과 분석 실패:", e)
@@ -25363,6 +25363,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
     """경주 결과 → 히스토리 기록 + 자동학습 레코드/통계 갱신(공용).
     keiba/asyukk 결과 자동수집(results_auto)과 수동 입력(record-result)이 함께 사용.
     이상감지·추천·전적유력마·제거 판정의 실제 적중 여부를 판정해 learning.json 누적."""
+    _learn_timer_start(rk)   # [2026-12-11] 구간별 소요 시간 기록(logs/result_learn_time · 학습 무개입)
     # ══════════ [중복학습 방지·raceKey 변형 (2026-07-18)] ══════════
     #   같은 경주가 거리접미('제주 6경주 900M')·날짜접두('2026-07-18 제주 6경주') 등 다른 표기로 두 번 들어오면
     #   dark_horse·패턴·failure_review 등 학습이 이중 반영돼 통계가 왜곡됐다(오늘 한국 7경주 중복).
@@ -25376,6 +25377,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         #   스윕 직전 오기록 학습이 2시간 게이트로 공식 정정을 막던 문제(몬베츠 6R 103.5배 잔존).
         if _prev and not force_relearn and _prev[0] != rk and _prev[1] == _rt and (time.time() - _prev[2]) < 7200:
             print(f"[중복학습 방지] {rk}: 같은 경주 다른 표기('{_prev[0]}')로 이미 학습됨 → 이번 학습 스킵(이중 반영 차단)")
+            _learn_timer_end(rk, "중복 스킵")
             return ({"was_hit": None, "skipped_duplicate": True, "canonical": _cid, "raceKey": rk},
                     (_learning_load().get("stats") or {}))
     except Exception as _de:
@@ -25406,7 +25408,9 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
     rec = _triple_load().get(rk) or {}
     if not (rec.get("quinella") or rec.get("history")):
         rec = _rec_from_history(rk) or rec
+    _learn_mark("결과부착·채점")
     an = _triple_analyze(rk, rec)
+    _learn_mark("재분석")
 
     # [적중 판정 버그 수정] 결과 입력 시 재분석 betRecommend + 저장된 라이브 최종추천(corePicks)을 '병합'해 판정.
     #   ⚠ 재분석 betRecommend(결과입력 시점 재계산)가 라이브 최종추천(corePicks·사용자가 실제 본 것)과 다를 수 있음
@@ -25490,6 +25494,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
                          (an.get("corePicks") or {}).get("scenarioPlan"))
     except Exception as e:
         print("[각질편성학습] 실패:", e)
+    _learn_mark("세부학습(경고·스냅샷·강한신호·각질)")
 
     # ── [4번] 복승/삼복승 정확 적중 + 수익 + 고배당 하이라이트 ──
     rec_bets = _bet_for_judge   # [적중 판정 버그 수정] 재분석 공백 시 저장 추천이력 폴백(위에서 계산)
@@ -25987,8 +25992,10 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         record["win_odds"] = _rep.get("win_odds")
     except Exception as e:
         print("[경주리포트] 생성 실패:", e)
+    _learn_mark("판정·학습 레코드")
     # [분석 로그] 결과 입력 시 로그에 실제 결과·적중 반영
     _analysis_log_save(rk)
+    _learn_mark("분석로그 저장")
     # [결과 완전 저장] 경주별 완전 파일(data/race_results/) 저장 + 검증(AI 학습용)
     try:
         _rr = _save_race_result(rk, an, record, result, top4, inputs)
@@ -25996,6 +26003,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         record["race_result_errors"] = _rr.get("errors") or []
     except Exception as e:
         print("[결과완전저장] 실패:", e)
+    _learn_mark("결과파일 저장")
     # [AI 학습 Phase1] AI 학습용 완전 데이터(data/ai_training/) 저장 + 품질점수
     try:
         _ai = _save_ai_training(rk, an, record, result, top4, inputs)
@@ -26010,9 +26018,10 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         _build_daily_summary(_dt)
     except Exception as e:
         print("[일별요약] 갱신 실패:", e)
+    _learn_mark("AI학습·일별요약")
     # [전체데이터·패턴발견] 결과 반영된 로그까지 포함해 적중 경주 공통점 자동 발견
     try:
-        _discover_patterns()
+        _recompute_throttled("패턴발견", _discover_patterns)   # [2026-12-11] 결과마다 1.3GB 재스캔 → 30분 1회
     except Exception as e:
         print("[패턴발견] 실패:", e)
     # [실패 복기 학습] 미적중 경주 → 실패 유형 자동 분류 + 정답말 역추적 + 놓친 신호 패턴 누적
@@ -26045,6 +26054,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
                 print("[복기사례] 적중 기록 실패(무시):", str(_hce)[:80])
     except Exception as e:
         print("[실패복기] 분류/학습 실패:", e)
+    _learn_mark("실패복기")
     print(f"[자동학습] {rk} 결과 {top3} → 추천적중 {was_hit}, 급락적중 {anomaly_correct}, "
           f"전적유력마 {form_pick}({'적중' if form_pick_hit else '실패'}), 제거적중 {elimination_correct}")
     # [데이터 보호·2번] 결과 입력마다 학습 코퍼스를 GitHub에 자동 백업(5초 디바운스·비동기)
@@ -26069,6 +26079,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         _ml_append_row(rk, an, result, top3, payouts, was_hit)
     except Exception as _me:
         print("[ML수집] 스킵(무시):", _me)
+    _learn_timer_end(rk)
     return record, L["stats"]
 
 
@@ -32880,6 +32891,127 @@ RESULT_FAST_MIN_AFTER = 240       # 발주 4분 뒤부터(경주 2~3분 + 결과
 RESULT_FAST_MAX_AFTER = 5400      # 발주 90분 뒤까지(그 뒤는 20분 루프가 맡는다)
 _RESULT_BF_LOCK = threading.Lock()
 
+# ══ [2026-12-11 대표 「둘 다 진행」] 결과 학습 ① 소요 시간 기록 ② 전체 재스캔 30분 1회 ══
+#  🔴 실측: 결과 파일이 아침부터 **약 10.5분에 1건**씩만 생겼다(발주→결과 20~82분 · 미입력 8경주 적체).
+#    결과표는 keiba.go.jp 에 이미 떠 있었다 ⇒ 느린 곳은 가져오기가 아니라 _apply_result_learning.
+#    그 안에서 결과 1건마다 **저장소 전체를 처음부터 다시 읽는** 집계가 셋 돈다:
+#      _discover_patterns(analysis_log 18,492개 · 1.3GB) · _dark_stats_recompute(15,617개) · _pace_stats_recompute(11,342개)
+#    그래서 3분 빠른 결과 루프(result_fast)는 자물쇠를 못 잡아 reach 24 · fire 0 이었다.
+#  ② 셋을 결과마다 돌리지 않고 **같은 집계는 30분에 1번만** 돌린다. 건너뛴 것은 「밀림」 표식을 남기고
+#     빠른 결과 루프(3분)가 30분이 지나면 반드시 한 번 돌린다(마지막 결과가 통계에서 빠지지 않게).
+#     ⚠ 그 30분 동안 discovered_patterns.json · dark_horse_stats.json · pace_stats.json 이 최대 30분 낡는다(대가).
+#     수동 엔드포인트(/api/patterns/discovered POST 등)는 종전처럼 즉시 돈다(이 경로를 안 탄다).
+#  ① 결과 1건 학습의 구간별 초를 logs/result_learn_time/<YYYYMMDD>.jsonl 에 남긴다(원칙 23 — 추정을 실측으로).
+#     계수기: result_learn_time(fire=기록 · reason 「총 N초 · 최대 구간」) · recompute_throttle(reach=호출 · fire=실제 실행)
+#     · recompute_flush(fire=밀린 집계를 루프가 돌림)
+#  🔧 되돌리기: RECOMPUTE_THROTTLE_ENABLED = False(종전대로 결과마다 즉시) · RESULT_LEARN_TIMING = False
+RECOMPUTE_THROTTLE_ENABLED = True
+RECOMPUTE_MIN_SEC = 1800
+RESULT_LEARN_TIMING = True
+LEARN_TIME_DIR = os.path.join(os.path.dirname(__file__), "logs", "result_learn_time")
+_RECOMP_LAST = {}            # 집계 이름 → 마지막 실행(시작) 시각
+_RECOMP_DIRTY = set()        # 건너뛰어 아직 안 돈 집계
+_RECOMP_LOCK = threading.Lock()
+_LEARN_TL = threading.local()
+
+
+def _learn_timer_start(rk):
+    """이 스레드의 결과 학습 시간 측정 시작(완전 방어)."""
+    if not RESULT_LEARN_TIMING:
+        return
+    try:
+        _now = time.time()
+        _LEARN_TL.st = {"rk": rk, "t0": _now, "last": _now, "seg": []}
+    except Exception:
+        pass
+
+
+def _learn_mark(label):
+    """앞 표식 이후 걸린 초를 label 로 쌓는다. 측정 중이 아니면 아무것도 안 한다."""
+    try:
+        st = getattr(_LEARN_TL, "st", None)
+        if not st:
+            return
+        _now = time.time()
+        st["seg"].append([label, round(_now - st["last"], 2)])
+        st["last"] = _now
+    except Exception:
+        pass
+
+
+def _learn_timer_end(rk, note=""):
+    """측정 종료 → jsonl 1줄 + 계수기. 실패해도 학습엔 영향 없다."""
+    try:
+        st = getattr(_LEARN_TL, "st", None)
+        _LEARN_TL.st = None
+        if not st:
+            return
+        _now = time.time()
+        if _now - st["last"] > 0.01:
+            st["seg"].append(["마무리", round(_now - st["last"], 2)])
+        total = round(_now - st["t0"], 1)
+        _top = max(st["seg"], key=lambda x: x[1]) if st["seg"] else ["-", 0]
+        row = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "rk": rk, "total": total,
+               "seg": st["seg"], "note": note, "thread": threading.current_thread().name,
+               "throttle": bool(RECOMPUTE_THROTTLE_ENABLED)}
+        os.makedirs(LEARN_TIME_DIR, exist_ok=True)
+        with open(os.path.join(LEARN_TIME_DIR, time.strftime("%Y%m%d") + ".jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        _gate_hit("result_learn_time", rk, "총 %.0f초 · 최대 %s %.0f초" % (total, _top[0], _top[1]))
+    except Exception as _lte:
+        print("[학습시간] 기록 실패(무시):", str(_lte)[:80])
+
+
+def _recompute_throttled(name, fn):
+    """전체 재스캔 집계를 같은 이름당 RECOMPUTE_MIN_SEC 에 1번만 돌린다. 건너뛰면 밀림 표식 + None."""
+    if not RECOMPUTE_THROTTLE_ENABLED:
+        _learn_mark("~" + name)
+        _r = fn()
+        _learn_mark(name)
+        return _r
+    _now = time.time()
+    with _RECOMP_LOCK:
+        _due = (_now - _RECOMP_LAST.get(name, 0.0)) >= RECOMPUTE_MIN_SEC
+        if _due:
+            _RECOMP_LAST[name] = _now          # 먼저 차지 — 두 스레드가 같이 돌지 않게
+            _RECOMP_DIRTY.discard(name)
+        else:
+            _RECOMP_DIRTY.add(name)
+    if not _due:
+        _gate_hit("recompute_throttle", None, reason=name, reach_only=True)
+        return None
+    _learn_mark("~" + name)
+    try:
+        return fn()
+    finally:
+        _learn_mark(name)
+        _gate_hit("recompute_throttle", None, reason="%s 실행" % name)
+
+
+def _recompute_flush_due():
+    """밀린 집계 중 30분이 지난 것을 돌린다(빠른 결과 루프가 3분마다 부른다). 돌린 이름 목록."""
+    if not RECOMPUTE_THROTTLE_ENABLED:
+        return []
+    done = []
+    _now = time.time()
+    with _RECOMP_LOCK:
+        _names = [n for n in list(_RECOMP_DIRTY)
+                  if (_now - _RECOMP_LAST.get(n, 0.0)) >= RECOMPUTE_MIN_SEC]
+        for n in _names:
+            _RECOMP_LAST[n] = _now
+            _RECOMP_DIRTY.discard(n)
+    _fmap = {"패턴발견": _discover_patterns, "복병통계": _dark_stats_recompute,
+             "전개통계": _pace_stats_recompute}
+    for n in _names:
+        try:
+            _t = time.time()
+            _fmap[n]()
+            done.append(n)
+            _gate_hit("recompute_flush", None, "%s %.0f초" % (n, time.time() - _t))
+        except Exception as _fe:
+            print("[재스캔 묶기] %s 실행 실패(무시):" % n, str(_fe)[:80])
+    return done
+
 
 def _result_fast_due():
     """발주 4~90분 지났는데 결과 없는 일본 경주 수(한국 제외 · 발주시각 모르면 세지 않는다)."""
@@ -32898,6 +33030,18 @@ def _result_fast_due():
 def _result_fast_loop():
     while True:
         time.sleep(RESULT_FAST_INTERVAL)
+        # [2026-12-11] 결과마다 건너뛴 전체 재스캔 집계를 30분이 지나면 여기서 한 번 돌린다.
+        #   결과 학습과 겹치지 않게 같은 자물쇠를 잡을 수 있을 때만(못 잡으면 다음 3분에 다시).
+        try:
+            if _RECOMP_DIRTY and _RESULT_BF_LOCK.acquire(blocking=False):
+                try:
+                    _rd = _recompute_flush_due()
+                finally:
+                    _RESULT_BF_LOCK.release()
+                if _rd:
+                    print("[재스캔 묶기] 밀린 집계 실행: %s" % " · ".join(_rd))
+        except Exception as _rfe:
+            print("[재스캔 묶기] 루프 오류(무시):", str(_rfe)[:120])
         if not RESULT_FAST_ENABLED:
             continue
         try:
@@ -33086,6 +33230,80 @@ def _keiba_result_payouts(baba, ymd, rno, timeout=15):
             out["trifecta"] = round(int(mt.group(4).replace(",", "")) / 100.0, 1)
         return out or None
     except Exception:
+        return None
+
+
+# ══ [2026-12-11 대표 「반영해」] 복연승식(ワイド)·연승식(複勝) 공식 확정배당 — **추가만** ══
+#  계기: 지방경마 「포착」(추천 두 마리가 3등 안 · 복승 빗나감) 30일 314경주(26.7%) — 그대로 돈이 되는 승식이 복연승식인데
+#    결과표에 실려 있는 값을 버리고 있어 「포착이 공식 복연승식으로 얼마였나」를 잴 수 없었다.
+#  ⚠ 기존 payouts(quinella·trifecta) 구조·학습·판정은 건드리지 않는다 — 별도 파일 data/official_extra/<YYYY_MM_DD>.jsonl 에만 쌓는다.
+#  ⚠ 회원이 사는 사설 배당판에는 이 승식이 없다 — 측정·방송 근거용이다.
+#  요청 수: 같은 결과표 캐시(_KEIBA_PAGE_CACHE)를 다시 읽으므로 추가 요청 없음.
+#  계수기 official_extra(도달 · 발동=복연승식 3개 확보) · 🔧 되돌리기 OFFICIAL_EXTRA_ENABLED = False
+OFFICIAL_EXTRA_ENABLED = True
+OFFICIAL_EXTRA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "official_extra")
+
+
+def _keiba_parse_extra_payouts(html):
+    """RaceMarkTable HTML → {"wide": {"a-b": 배당}, "place": {"n": 배당}} (값 = 円 ÷ 100 · 공제 후 실지급). 없으면 {}."""
+    body = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", _htmllib.unescape(html or "")))
+    i = body.rfind("払戻金")
+    if i < 0:
+        return {}
+    pay = body[i:]
+    out = {}
+    m = re.search(r"ワイド(.*?)(?:三連複|三連単|タイム|$)", pay)
+    if m:
+        w = {}
+        for a, b, y in re.findall(r"(\d{1,2})\s*-\s*(\d{1,2})\s+([\d,]+)円", m.group(1)):
+            w["%d-%d" % tuple(sorted((int(a), int(b))))] = round(int(y.replace(",", "")) / 100.0, 1)
+        if w:
+            out["wide"] = w
+    m = re.search(r"複勝(.*?)(?:枠連|馬連|ワイド|三連|$)", pay)
+    if m:
+        pl = {}
+        for n, y in re.findall(r"(?<![\d-])(\d{1,2})\s+([\d,]+)円", m.group(1)):
+            pl[str(int(n))] = round(int(y.replace(",", "")) / 100.0, 1)
+        if pl:
+            out["place"] = pl
+    # [대표 「삼쌍승식도 있다」] 순서가 있는 승식은 순서 그대로 키로 둔다(정렬하지 않는다)
+    for key, name, pat in (("exacta", "馬連単", r"(\d{1,2})\s*-\s*(\d{1,2})\s+([\d,]+)円"),
+                           ("trifecta_exact", "三連単", r"(\d{1,2})\s*-\s*(\d{1,2})\s*-\s*(\d{1,2})\s+([\d,]+)円")):
+        m = re.search(name + r"(.*?)(?:ワイド|三連複|三連単|タイム|$)", pay)
+        if m:
+            d = {}
+            for g in re.findall(pat, m.group(1)):
+                d["-".join(str(int(x)) for x in g[:-1])] = round(int(g[-1].replace(",", "")) / 100.0, 1)
+            if d:
+                out[key] = d
+    return out
+
+
+def _official_extra_save(rk, ymd, baba, rno, top3):
+    """결과표 캐시에서 복연승식·연승식을 읽어 별도 파일에 한 줄. 어떤 실패도 결과 저장에 번지지 않는다."""
+    if not OFFICIAL_EXTRA_ENABLED:
+        return None
+    try:
+        _gate_hit("official_extra", rk, "도달", reach_only=True)
+        html = _keiba_fetch_page(baba, ymd, str(rno))
+        ex = _keiba_parse_extra_payouts(html) if html else {}
+        if not ex:
+            _gate_hit("official_extra", rk, "결과표에 없음", reach_only=True)
+            return None
+        row = {"raceKey": rk, "date": "%s-%s-%s" % (ymd[:4], ymd[4:6], ymd[6:8]), "baba": str(baba),
+               "raceNo": int(rno), "top3": [int(x) for x in (top3 or [])][:3],
+               "wide": ex.get("wide") or {}, "place": ex.get("place") or {},
+               "exacta": ex.get("exacta") or {}, "trifecta_exact": ex.get("trifecta_exact") or {},
+               "src": "keiba.go.jp RaceMarkTable", "t": time.strftime("%Y-%m-%d %H:%M:%S")}
+        os.makedirs(OFFICIAL_EXTRA_DIR, exist_ok=True)
+        with open(os.path.join(OFFICIAL_EXTRA_DIR, "%s_%s_%s.jsonl" % (ymd[:4], ymd[4:6], ymd[6:8])), "a",
+                  encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        if len(row["wide"]) >= 3:
+            _gate_hit("official_extra", rk, "복연승 %d · 연승 %d" % (len(row["wide"]), len(row["place"])))
+        return row
+    except Exception as _xe:
+        print("[복연승·연승 배당] 저장 스킵(무시):", str(_xe)[:80])
         return None
 
 
@@ -34633,6 +34851,7 @@ def _jp_result_backfill_once(date=None, verbose=True):
                         result["payouts"]["trifecta"] = _po["trifecta"]
             except Exception as _pe:
                 print("[일본 결과 백필] 환급 조회 실패(무시):", str(_pe)[:80])
+            _official_extra_save(rk, ymd, baba, rno, top3)   # [2026-12-11] 복연승식·연승식 — 별도 파일·추가 요청 없음
             _apply_result_learning(rk, result, top3)
             filled += 1
             done_list.append({"raceKey": rk, "top3": top3,
@@ -46906,6 +47125,204 @@ def _multi_bg_watchdog():
             print("[다중경주] 워치독 오류(무시):", _we)
 
 
+# ══ [2026-12-11 대표 승인 「넣어서 지켜봐」] 마감 3분 촘촘 수집(급락을 더 빨리 본다) ══
+#  계기: 소노다 11R — 4번 돈이 16:03:10~16:04:04 사이에 들어왔고 우리는 16:04:04 틱(발주 56초 전)에야 봤다.
+#    메인 수집은 한 바퀴 + 30초 대기라 같은 경주를 약 33초마다 본다(공식 갱신 뒤 평균 약 16초 늦게).
+#  방식: 발주 180~30초 전 경주만 약 10초마다 **복승 한 장만** 받아 본다(1요청).
+#    값이 바뀌었을 때만 메인과 같은 경로(_multi_collect_one)로 전부 받고 → 마감 급락 알림을 바로 본다.
+#    ⇒ 요청이 아니라 「변화」에 맞춰 수집한다. 오버레이는 triple_store 를 읽으므로 같이 빨라진다.
+#  🔴 차단 방지(대표 「차단 안 당하게」):
+#    ① 1요청 확인 · 바뀐 경우만 전체 수집  ② 사이트별 분당 상한(FAST_POLL_HOST_MAX_PER_MIN)
+#    ③ 간격 흔들기(±FAST_POLL_JITTER_SEC)  ④ 메인이 방금(8초 안) 받은 경주는 건너뜀
+#    ⑤ 403·429·503 이 한 번이라도 나면 그 사이트는 촘촘 수집만 30분 멈춤(메인 수집은 그대로)
+#    ⑥ oddspark 가 이미 차단 대기 중이면 건드리지 않음
+#  ⚠ 헤더 위장·IP 바꾸기 같은 우회는 하지 않는다 — 요청을 줄이는 것만 한다.
+#  계수기: fast_poll(도달=확인 요청 · 발동=값 바뀌어 수집) · fast_poll_skip · fast_poll_block · fast_poll_err
+#  기록: logs/fast_poll/<YYYYMMDD>.jsonl (바뀐 시각 · 발주까지 초 · 사이트 · 분당 요청)
+#  🔧 되돌리기: FAST_POLL_ENABLED = False
+FAST_POLL_ENABLED = True
+FAST_POLL_LO_SEC = 30
+FAST_POLL_HI_SEC = 180
+FAST_POLL_STEP_SEC = 10.0
+FAST_POLL_JITTER_SEC = 2.0
+FAST_POLL_HOST_MAX_PER_MIN = 12
+FAST_POLL_COOLDOWN_SEC = 1800
+FAST_POLL_MAIN_FRESH_SEC = 8
+FAST_POLL_LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "fast_poll")
+_FAST_POLL = {"due": {}, "sig": {}, "host_ts": {}, "cool": {}, "n": 0, "req": {}}
+
+
+def _fast_poll_host(track):
+    """그 경주의 배당을 어느 사이트에서 받는가(_multi_collect_one 의 분기 순서와 같다)."""
+    if track.get("narBaba"):
+        return "keiba.go.jp"
+    if track.get("kjMode"):
+        return "keirin.jp"
+    if track.get("joCode") or track.get("opTrackCd"):
+        return "oddspark"
+    return None
+
+
+def _fast_poll_q(track, race, ymd):
+    """복승 한 장만 받는다(1요청). 파서는 메인과 같은 것을 쓴다."""
+    rno = race["raceNo"]
+    if track.get("narBaba"):
+        return _nar_parse_pair_odds(_nar_fetch(_nar_odds_url(track["narBaba"], ymd, rno, "quinella")))
+    if track.get("kjMode"):
+        _enc = race.get("kjEnc")
+        if not _enc:
+            return None
+        _jq = (_keirinjp_json("kake=4&mode=0&encp=%s&type=JST011" % _enc) or {}).get("data") or {}
+        return _keirinjp_odds_list(_jq.get("ozz2SyahukuData"), 2)
+    is_cycle = bool(track.get("joCode")) and (track.get("sport") == "cycle" or not track.get("opTrackCd"))
+    if is_cycle:
+        return _keirin_parse_quinella(_keirin_fetch(_keirin_odds_url(track["joCode"], ymd, rno, 5)))
+    if track.get("opTrackCd"):
+        return _keiba_parse_quinella(_keirin_fetch(_keiba_odds_url(
+            track["opTrackCd"], track["sponsorCd"], ymd, rno, _KEIBA_BET["quinella"])))
+    return None
+
+
+def _fast_poll_sig(q):
+    """복승 목록 → 비교용 서명. 형식이 낯설면 None(=비교 안 함)."""
+    try:
+        return frozenset((tuple(sorted(int(x) for x in c["combo"])), round(float(c["odds"]), 1))
+                         for c in (q or []) if c.get("combo"))
+    except Exception:
+        return None
+
+
+def _fast_poll_req(host, n=1):
+    _now = time.time()
+    _FAST_POLL["host_ts"].setdefault(host, []).extend([_now] * n)
+    _FAST_POLL["req"][host] = _FAST_POLL["req"].get(host, 0) + n
+
+
+def _fast_poll_room(host):
+    """그 사이트의 최근 60초 촘촘 수집 요청 수가 상한 아래인가."""
+    _now = time.time()
+    _ts = [t for t in _FAST_POLL["host_ts"].get(host, []) if _now - t < 60]
+    _FAST_POLL["host_ts"][host] = _ts
+    return len(_ts) < FAST_POLL_HOST_MAX_PER_MIN, len(_ts)
+
+
+def _fast_poll_log(row):
+    try:
+        os.makedirs(FAST_POLL_LOG_DIR, exist_ok=True)
+        with open(os.path.join(FAST_POLL_LOG_DIR, time.strftime("%Y%m%d") + ".jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def _fast_poll_once(now=None):
+    """한 번 훑는다 — 마감 3분 창 안 경주 중 차례가 된 것만. 반환: 이번에 확인한 경주 수."""
+    if not FAST_POLL_ENABLED:
+        return 0
+    now = now or time.time()
+    sched = _schedule_load()
+    ymd = sched.get("ymd") or time.strftime("%Y%m%d")
+    if ymd != time.strftime("%Y%m%d"):
+        return 0
+    cands = []
+    for tr in sched.get("tracks", []):
+        host = _fast_poll_host(tr)
+        if not host:
+            continue                                   # 한국 등 — 확장 전용
+        for rc in tr.get("races", []):
+            pe = rc.get("postEpoch")
+            if pe and FAST_POLL_LO_SEC <= (pe - now) <= FAST_POLL_HI_SEC:
+                cands.append((pe, tr, rc, host))
+    if not cands:
+        return 0
+    cands.sort(key=lambda c: c[0])
+    mdb = None
+    done = 0
+    for pe, tr, rc, host in cands:
+        key = _multi_key(tr["venue"], rc["raceNo"])
+        dk = (ymd, key)
+        if now < _FAST_POLL["due"].get(dk, 0):
+            continue
+        _FAST_POLL["due"][dk] = now + FAST_POLL_STEP_SEC + random.uniform(-FAST_POLL_JITTER_SEC, FAST_POLL_JITTER_SEC)
+        if now < _FAST_POLL["cool"].get(host, 0):
+            _gate_hit("fast_poll_skip", key, "%s 차단 대기" % host, reach_only=True)
+            continue
+        if host == "oddspark" and time.time() < _ODDSPARK_BLOCK.get("until", 0):
+            _gate_hit("fast_poll_skip", key, "oddspark 403 대기", reach_only=True)
+            continue
+        if mdb is None:
+            try:
+                mdb = _multi_store_load()
+            except Exception:
+                mdb = {}
+        _prev = mdb.get(key) or {}
+        if _prev.get("t") and (now - float(_prev["t"])) < FAST_POLL_MAIN_FRESH_SEC:
+            _gate_hit("fast_poll_skip", key, "메인이 방금 받음", reach_only=True)
+            continue
+        _ok, _nmin = _fast_poll_room(host)
+        if not _ok:
+            _gate_hit("fast_poll_skip", key, "%s 분당 상한 %d" % (host, _nmin), reach_only=True)
+            continue
+        try:
+            _fast_poll_req(host)
+            q = _fast_poll_q(tr, rc, ymd)
+        except Exception as _fe:
+            _code = getattr(_fe, "code", None)
+            if _code in (403, 429, 503):
+                _FAST_POLL["cool"][host] = time.time() + FAST_POLL_COOLDOWN_SEC
+                _gate_hit("fast_poll_block", key, "%s HTTP %s → 촘촘 수집 %d분 멈춤"
+                          % (host, _code, FAST_POLL_COOLDOWN_SEC // 60))
+                print("🔴 [마감 촘촘 수집] %s HTTP %s — 이 사이트 촘촘 수집 %d분 멈춤(메인 수집은 그대로)"
+                      % (host, _code, FAST_POLL_COOLDOWN_SEC // 60))
+            else:
+                _gate_hit("fast_poll_err", key, "%s %s" % (host, str(_fe)[:50]), reach_only=True)
+            continue
+        done += 1
+        _sig = _fast_poll_sig(q)
+        if not q or _sig is None:
+            _gate_hit("fast_poll", key, "빈 응답", reach_only=True)
+            continue
+        _old = _FAST_POLL["sig"].get(dk)
+        if _old is None:
+            _old = _fast_poll_sig(_prev.get("quinella"))   # 첫 확인은 메인이 받은 값과 비교
+        _FAST_POLL["sig"][dk] = _sig
+        if _old is not None and _old == _sig:
+            _gate_hit("fast_poll", key, "그대로", reach_only=True)
+            continue
+        # 값이 바뀌었다 → 메인과 같은 경로로 전부 받고 급락 알림을 바로 본다
+        try:
+            _n_full = 4 if host == "keiba.go.jp" else 3
+            _fast_poll_req(host, _n_full)
+            _multi_collect_one(tr, rc, ymd)
+        except Exception as _ce:
+            print("[마감 촘촘 수집] %s 전체 수집 실패(무시): %s" % (key, str(_ce)[:80]))
+            continue
+        _gate_hit("fast_poll", key, "바뀜 → 수집 · 발주 %d초 전" % int(pe - time.time()))
+        try:
+            _late_drop_alert(key, None, None)
+        except Exception as _lde:
+            print("[마감 촘촘 수집] 급락 알림 확인 스킵(무시):", str(_lde)[:80])
+        _fast_poll_log({"t": time.strftime("%H:%M:%S"), "rk": key, "left": int(pe - time.time()),
+                        "host": host, "first": _old is None, "reqMin": _fast_poll_room(host)[1]})
+    return done
+
+
+def _fast_poll_loop():
+    """1초마다 차례가 된 경주만 본다. 어떤 실패도 메인 수집·서버에 번지지 않는다."""
+    while True:
+        try:
+            if FAST_POLL_ENABLED:
+                _n = _fast_poll_once()
+                if _n:
+                    _FAST_POLL["n"] += _n
+                    if _FAST_POLL["n"] % 200 < _n:
+                        print("[마감 촘촘 수집] 누적 확인 %d회 · 사이트별 요청 %s"
+                              % (_FAST_POLL["n"], json.dumps(_FAST_POLL["req"], ensure_ascii=False)))
+        except Exception as _le:
+            print("[마감 촘촘 수집] 루프 오류(무시):", str(_le)[:100])
+        time.sleep(1.0)
+
+
 def _start_multi_race_bg():
     """[6번] 다중 경주 백그라운드 시작(실패해도 서버·단일 모드 무영향)."""
     try:
@@ -46916,6 +47333,14 @@ def _start_multi_race_bg():
         print("[다중경주] 백그라운드 시작(스케줄 30분·수집 30초·실패격리·워치독 60초)")
     except Exception as e:
         print("[다중경주] 백그라운드 시작 실패(단일 모드 유지):", e)
+    # [2026-12-11] 마감 3분 촘촘 수집 — 별도 스레드(메인 수집 루프와 무관 · 실패해도 무영향)
+    try:
+        threading.Thread(target=_fast_poll_loop, daemon=True, name="fast-poll").start()
+        print("[마감 촘촘 수집] 시작(발주 %d~%d초 전 · %d초 간격 · 사이트별 분당 %d · 켜짐=%s)"
+              % (FAST_POLL_HI_SEC, FAST_POLL_LO_SEC, int(FAST_POLL_STEP_SEC),
+                 FAST_POLL_HOST_MAX_PER_MIN, FAST_POLL_ENABLED))
+    except Exception as _fpe:
+        print("[마감 촘촘 수집] 시작 실패(무시):", _fpe)
     # 🔴 [2026-08-01] 중앙경마(JRA) 수집은 **별도 스레드**로 띄운다.
     #   위 다중경주 사이클에 얹지 않는다 — 7/30 에 3트랙 동시 개최로 그 사이클이 37초까지 포화됐다.
     #   지금 잘 되고 있는 지방·경륜 수집을 밀지 않는 것이 최우선이다.
