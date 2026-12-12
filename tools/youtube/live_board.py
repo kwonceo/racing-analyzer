@@ -1054,6 +1054,9 @@ function matrix(v,mode){
   const hit=v.result&&v.result.order[0]&&v.result.order[1]?key(v.result.order[0],v.result.order[1]):null;
   const mh=mode==="money"&&v.money?v.money.horse:null;
   const P=v.picks||{},rec=(P.rec||[]).map(c=>key(c[0],c[1])),khs=P.kh||[];
+  // [2026-12-12] 대표 「너무 많아서 시청자가 헷갈린다」 — 내린 칸을 전부 칠하지 않고 가장 많이 내린 DROP_TOP 개만(DROP_MIN 이상 · 100배 이하)
+  const DROP_TOP=S.dropTop||3,DROP_MIN=S.dropMin||0.15,dref=late?v.q2:v.q5,dmax=late?(S.lateMax||100):100;
+  const dtop=Object.keys(v.q).map(k=>{const x=v.q[k],o=dref&&dref[k];return (o&&x&&x<=dmax)?[k,(o-x)/o]:null}).filter(e=>e&&e[1]>=DROP_MIN).sort((a,b)=>b[1]-a[1]).slice(0,DROP_TOP).map(e=>e[0]);
   let h="";
   for(let i=0;i<n;i++)for(let j=0;j<=n;j++){
     if(j===1)continue;
@@ -1063,8 +1066,7 @@ function matrix(v,mode){
     const k=key(i,j),x=v.q[k],x5=v.q5[k];
     if(!x){h+='<div class="cl od"></div>';continue}
     let c="cl od";
-    if(late){const x2=v.q2[k];if(x2&&x<=(S.lateMax||100)&&(x2-x)/x2>=0.10)c+=" lt"}
-    else if(x5&&(x5-x)/x5>=0.10)c+=" dr";
+    if(dtop.indexOf(k)>=0)c+=late?" lt":" dr";
     if(lows.indexOf(k)>=0)c+=" tp";
     if(rec.indexOf(k)>=0)c+=" rc";
     if(mh&&(i===mh||j===mh))c+=" mr";
@@ -1072,7 +1074,7 @@ function matrix(v,mode){
     h+=`<div class="${c}">${fmt(x)}</div>`;
   }
   return `<div class="grid" style="grid-template-columns:repeat(${n},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
-  <div class="lg">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}${late?'<span><i style="background:#e8590c"></i>2분 전보다 10%↓</span>':'<span><i style="background:#6b4a12"></i>5분 전보다 10%↓</span>'}<span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
+  <div class="lg">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}${late?'<span><i style="background:#e8590c"></i>2분 사이 가장 많이 내린 3개</span>':'<span><i style="background:#6b4a12"></i>5분 사이 가장 많이 내린 3개</span>'}<span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
 }
 function side(v,mode){
   const n=v.n||0,win=Object.keys(v.win||{}).length>=2;let rows=[],title,note;
@@ -1159,7 +1161,7 @@ function opening(now){
   const d=new Date(now*1000);
   return `<div class="op"><div class="opm"><div class="opl"><span class="a">다음 경주까지</span><span class="b" id="opcd" data-post="${nx?esc(nx.post):""}"></span><span class="c">${nx?(nx.kind==="c"?"경륜 ":"지방경마 ")+esc(nx.venue)+" "+esc(nx.no)+"R · "+esc(nx.postTime)+" 발주":"오늘 남은 경주가 없습니다"}</span><span class="a" style="font-size:24px">발주 10분 전부터 배당표가 자동으로 켜집니다</span></div>
   ${(!nx&&S.hl&&S.hl.top&&S.hl.top.length)?`<div class="opr" style="padding:0">${hlBoard(10)}</div>`:`<div class="opr"><h2>오늘 방송 일정 · ${d.getMonth()+1}월 ${d.getDate()}일</h2><div class="cols"><div class="col"><span class="tag c">경륜</span>${col("c")}</div><div class="col"><span class="tag h">지방경마</span>${col("h")}</div></div></div>`}</div>
-  <div class="how"><div><b>배당표 보는 법</b><span>가로 번호와 세로 번호가 만나는 칸이 그 두 번호의 복승 배당입니다. 노란 테두리는 인기 1~3위입니다.</span></div><div><b>갈색 칸</b><span>5분 전보다 배당이 10% 넘게 떨어진 조합입니다. 그 조합에 돈이 들어오고 있다는 뜻입니다.</span></div><div><b>주황 띠</b><span>마감 2분 안에 한 번호로 돈이 몰리면 뜹니다. 맞을 때도 빗나갈 때도 결과까지 그대로 보여 드립니다.</span></div></div></div>`;
+  <div class="how"><div><b>배당표 보는 법</b><span>가로 번호와 세로 번호가 만나는 칸이 그 두 번호의 복승 배당입니다. 노란 테두리는 인기 1~3위입니다.</span></div><div><b>갈색 칸</b><span>5분 사이 배당이 가장 많이 떨어진 조합 3개(15% 넘게)입니다. 그 조합에 돈이 들어오고 있다는 뜻입니다.</span></div><div><b>주황 띠</b><span>마감 2분 안에 한 번호로 돈이 몰리면 뜹니다. 맞을 때도 빗나갈 때도 결과까지 그대로 보여 드립니다.</span></div></div></div>`;
 }
 function render(){
   if(!S)return;const now=nowS();
