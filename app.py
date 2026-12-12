@@ -25638,6 +25638,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
     except Exception as e:
         print("[중고배당학습] 실패:", e)
 
+    _learn_mark("레코드①기대값·확신도·보존·신호")   # [2026-12-12] 「판정·학습 레코드」 125~143초를 쪼개 잰다
     # [비교학습] 이상감지/전적/최종 추천 조합 각각의 적중 판정(복승 top2 정확 또는 삼복승 top3 정확)
     cmp_rec = an.get("compareRecommend") or {}
 
@@ -25692,6 +25693,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         return _safe_num(x.get("odds")) if isinstance(x, dict) else _safe_num(x)
     q_odds = _odds_val(fo.get("quinella"))
     t_odds = _odds_val(fo.get("trifecta") or fo.get("trio"))
+    _learn_mark("레코드②비교·4착·엇갈림")
     # [백필 확정배당 관통 (2026-07-21)] 경륜/NAR 백필이 result["payouts"]에 실어 보내는 공식 확정 환급
     #   (2車複·3連複)이 final_odds 미전달로 버려지던 배선 누락 — 마쓰도 4R '삼복승 적중인데 배당 0' 원인.
     _rp0 = (result or {}).get("payouts") or {}
@@ -25795,6 +25797,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
                 best = (mb, s)
         return best[1] if best else None
 
+    _learn_mark("레코드③확정배당 충전·원본")
     # [1번] 이상감지 패턴 태깅 + 시점 저장 (결과 입력 시 자동)
     _pm = an.get("patternMatch") or {}
     _patterns = _pm.get("patterns") or []
@@ -25918,6 +25921,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         "t": time.time(),
     }
     L = _learning_load()
+    _learn_mark("레코드④손익·근거·신호태깅")
     # [결과 수정 지원] 같은 경주 기존 레코드 제거 후 추가 → 결과 재입력(수정) 시 이중집계 방지(멱등).
     #   결과를 잘못 입력했거나 착순을 정정할 때 record-result 를 다시 호출하면 깨끗이 덮어써진다.
     # [누락 가드] learning.json 반영을 try 로 감싼다 — 반영이 예외(경합·손상·디스크)로 실패해도
@@ -25940,6 +25944,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         # stats 는 마지막 성공값 유지(재계산 실패 시 참조 대비 빈 dict 폴백)
         if not isinstance(L.get("stats"), dict):
             L["stats"] = {}
+    _learn_mark("레코드⑤learning저장")
     # [2번] 부진마 역전 학습(전적 있는 경주만 작동) — 급락30%+·복승이상감지 동반 조건별 적중률 누적
     try:
         _learn_upset(rk, an, top3, time.strftime("%Y-%m-%d"))
@@ -25960,6 +25965,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         _dark_case_record(rk, an, top3)
     except Exception as e:
         print("[복병케이스학습] 실패:", e)
+    _learn_mark("레코드⑥부진·대규모·스마트·복병케이스")
     # [복병로그·신규] rank1~3 입상 판정 + 미감지 사후분석 → dark_horse_log 갱신 + 통계 재계산
     try:
         _q_odds = None
@@ -25980,6 +25986,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         _dansung_case_record(rk, an, top3)
     except Exception as e:
         print("[단통케이스학습] 실패:", e)
+    _learn_mark("레코드⑦복병로그·스냅샷·단통")
     # [복기] 결과 적중/판정 요약을 히스토리 파일에도 저장 → 통계 탭에서 재계산 없이 표시
     try:
         doc["review"] = {
@@ -26014,7 +26021,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         record["win_odds"] = _rep.get("win_odds")
     except Exception as e:
         print("[경주리포트] 생성 실패:", e)
-    _learn_mark("판정·학습 레코드")
+    _learn_mark("레코드⑧복기저장·경주리포트")
     # [분석 로그] 결과 입력 시 로그에 실제 결과·적중 반영
     _analysis_log_save(rk)
     _learn_mark("분석로그 저장")
@@ -32992,6 +32999,14 @@ def _recompute_throttled(name, fn):
         _r = fn()
         _learn_mark(name)
         return _r
+    if RECOMPUTE_BG_ENABLED:
+        # [2026-12-12] 결과 학습 안에서는 돌리지 않는다 — 30분 묶음이 걸린 결과는 복병·전개통계로 190~210초가 늘어
+        #   결과 저장이 늦었다. 밀림 표식만 남기고 별도 스레드(1분 주기 · _recompute_flush_due)가 30분마다 돌린다.
+        with _RECOMP_LOCK:
+            _RECOMP_DIRTY.add(name)
+        _recompute_bg_start()
+        _gate_hit("recompute_bg", None, reason="%s 넘김" % name, reach_only=True)
+        return None
     _now = time.time()
     with _RECOMP_LOCK:
         _due = (_now - _RECOMP_LAST.get(name, 0.0)) >= RECOMPUTE_MIN_SEC
@@ -33009,6 +33024,33 @@ def _recompute_throttled(name, fn):
     finally:
         _learn_mark(name)
         _gate_hit("recompute_throttle", None, reason="%s 실행" % name)
+
+
+RECOMPUTE_BG_ENABLED = True     # [2026-12-12] False = 종전(30분 지나면 결과 학습 안에서 바로 실행)
+RECOMPUTE_BG_POLL_SEC = 60
+_RECOMP_BG = {"thread": None}
+
+
+def _recompute_bg_loop():
+    while True:
+        time.sleep(RECOMPUTE_BG_POLL_SEC)
+        try:
+            if _RECOMP_DIRTY:
+                _recompute_flush_due()
+        except Exception as _be:
+            print("[재스캔 별도작업] 실패(무시):", str(_be)[:80])
+
+
+def _recompute_bg_start():
+    """별도 스레드를 한 번만 띄운다(살아 있으면 그대로)."""
+    with _RECOMP_LOCK:
+        th = _RECOMP_BG.get("thread")
+        if th is not None and th.is_alive():
+            return
+        th = threading.Thread(target=_recompute_bg_loop, name="recompute_bg", daemon=True)
+        _RECOMP_BG["thread"] = th
+        th.start()
+    print("[재스캔 별도작업] 시작(%d초 주기 · 같은 집계 %d초에 1번)" % (RECOMPUTE_BG_POLL_SEC, RECOMPUTE_MIN_SEC))
 
 
 def _recompute_flush_due():
