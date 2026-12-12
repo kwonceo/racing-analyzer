@@ -25469,6 +25469,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         _learn_aux_combos(rk, top3)
     except Exception as e:
         print("[보조조합 학습] 실패(무시):", e)
+    _learn_mark("세부①경고매칭·보조조합")   # [2026-12-12] 세부학습 23~25초를 쪼개 잰다
 
     # [배당판 3단계 캡처] 결과 확정 → T-10 추천 vs T-2 추천 타이밍 학습 재집계(마감직후엔 착순이 없어 보류됐던 것)
     # ⚠ [2026-08-01] 이 스코프에는 날짜 변수가 없다. `date=None` 이면
@@ -25485,6 +25486,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         _after_close_learn_result(rk, doc.get("date"), result)
     except Exception as e:
         print("[마감후대급락] 결과학습 실패:", e)
+    _learn_mark("세부②스냅샷타이밍·마감후대급락")
 
     # [강한 신호 8유형 5번] 유형별 신호말 입상 적중률 누적(경주별 멱등) → 가중치 상향 근거
     try:
@@ -25509,6 +25511,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         _learn_high_odds_companion(rk, doc.get("date"), top3, rec)
     except Exception as e:
         print("[고배당동반학습] 실패:", e)
+    _learn_mark("세부③강한신호·압축·3착·고배당동반")
 
     # [각질 편성 학습 8번] 편성 유형(페이스) vs 실제 입상 각질 + 시나리오 A/B 적중 누적 → pace_stats
     try:
@@ -25516,7 +25519,7 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
                          (an.get("corePicks") or {}).get("scenarioPlan"))
     except Exception as e:
         print("[각질편성학습] 실패:", e)
-    _learn_mark("세부학습(경고·스냅샷·강한신호·각질)")
+    _learn_mark("세부④각질편성")
 
     # ── [4번] 복승/삼복승 정확 적중 + 수익 + 고배당 하이라이트 ──
     rec_bets = _bet_for_judge   # [적중 판정 버그 수정] 재분석 공백 시 저장 추천이력 폴백(위에서 계산)
@@ -33066,7 +33069,7 @@ def _recompute_flush_due():
             _RECOMP_LAST[n] = _now
             _RECOMP_DIRTY.discard(n)
     _fmap = {"패턴발견": _discover_patterns, "복병통계": _dark_stats_recompute,
-             "전개통계": _pace_stats_recompute}
+             "전개통계": _pace_stats_recompute, "타임스냅샷통계": _timeline_stats_recompute}
     for n in _names:
         try:
             _t = time.time()
@@ -44696,7 +44699,8 @@ def _timeline_snap_apply_result(rk, top3):
         doc["analysis"] = analysis
         doc["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
         json.dump(doc, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        _timeline_stats_recompute()
+        # [2026-12-12] 결과마다 timeline_snapshot 9,137개 전부 재스캔(레코드⑦ 31~116초) → 다른 집계처럼 30분 1회 · 별도 스레드
+        _recompute_throttled("타임스냅샷통계", _timeline_stats_recompute)
         return doc
     except Exception as e:
         print("[타임스냅샷] 결과 판정 실패:", e)
