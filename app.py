@@ -47268,10 +47268,16 @@ def _fast_poll_once(now=None):
             _gate_hit("fast_poll_skip", key, "oddspark 403 대기", reach_only=True)
             continue
         if mdb is None:
+            # 🔴 [2026-12-12] _multi_store_load 는 읽기 실패를 「손상」으로 보고 **파일을 지운다** —
+            #   메인 수집이 쓰는 도중 이 스레드가 읽으면 그 경로를 탈 수 있다(원칙 9). 여기서는 읽기만 하고 실패면 {}.
             try:
-                mdb = _multi_store_load()
+                with open(MULTI_STORE_FILE, encoding="utf-8") as _mf:
+                    mdb = json.load(_mf)
+                if not isinstance(mdb, dict):
+                    mdb = {}
             except Exception:
                 mdb = {}
+                _gate_hit("fast_poll_skip", key, "저장소 읽기 실패(안 지움)", reach_only=True)
         _prev = mdb.get(key) or {}
         if _prev.get("t") and (now - float(_prev["t"])) < FAST_POLL_MAIN_FRESH_SEC:
             _gate_hit("fast_poll_skip", key, "메인이 방금 받음", reach_only=True)
@@ -47307,8 +47313,14 @@ def _fast_poll_once(now=None):
             _gate_hit("fast_poll", key, "그대로", reach_only=True)
             continue
         # 값이 바뀌었다 → 메인과 같은 경로로 전부 받고 급락 알림을 바로 본다
+        _n_full = 4 if host == "keiba.go.jp" else 3
+        # [2026-12-12] 분당 상한에 전체 수집 몫도 넣는다 — 종전엔 확인 1건만 검사해 keirin.jp 가 분당 14까지 갔다.
+        #   넘치면 이번 전체 수집은 메인 수집(약 33초)에 맡긴다. 서명은 위에서 이미 갱신했으므로 다시 바뀌어야 또 시도한다.
+        if _fast_poll_room(host)[1] + _n_full > FAST_POLL_HOST_MAX_PER_MIN:
+            _FAST_POLL["sig"].pop(dk, None)            # 다음 확인 때 다시 「바뀜」으로 잡히게
+            _gate_hit("fast_poll_skip", key, "%s 전체 수집 분당 상한" % host, reach_only=True)
+            continue
         try:
-            _n_full = 4 if host == "keiba.go.jp" else 3
             _fast_poll_req(host, _n_full)
             _multi_collect_one(tr, rc, ymd)
         except Exception as _ce:
