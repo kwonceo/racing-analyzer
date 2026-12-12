@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오비히로 6경주",
-      "horse_no": 2,
-      "recent_avg": 5.2,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-06"
-    },
-    {
       "race": "오비히로 7경주",
       "horse_no": 3,
       "recent_avg": 4.0,
@@ -4615,16 +4607,24 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-12"
+    },
+    {
+      "race": "오비히로 10경주",
+      "horse_no": 9,
+      "recent_avg": 5.8,
+      "win_place": 1,
+      "conditions": [],
+      "date": "2026-12-12"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 22724,
-      "hit": 3190
+      "count": 22729,
+      "hit": 3191
     },
     "전체부진마": {
-      "count": 35482,
-      "hit": 8970
+      "count": 35488,
+      "hit": 8971
     },
     "대규모급락": {
       "count": 2,
@@ -4634,7 +4634,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12758,
+      "count": 12759,
       "hit": 5780
     },
     "급락동반": {
@@ -5012,27 +5012,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5714,
-    "hit": 4220,
+    "count": 5715,
+    "hit": 4221,
     "cases": [
-      {
-        "race": "마쓰도 1경주",
-        "date": "2026-12-10",
-        "smart_horses": [
-          6,
-          1,
-          2,
-          4
-        ],
-        "placed": [
-          2,
-          4
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "후나바시 4경주",
         "date": "2026-12-10",
@@ -6555,6 +6537,22 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 9.5,
+        "high_odds": false
+      },
+      {
+        "race": "마에바시 8경주",
+        "date": "2026-12-12",
+        "smart_horses": [
+          3,
+          6,
+          7
+        ],
+        "placed": [
+          6
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 4.4,
         "high_odds": false
       }
     ],
