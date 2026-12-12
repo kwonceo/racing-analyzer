@@ -21937,20 +21937,28 @@ def _ai_data_status():
 DAILY_SUMMARY_DIR = os.path.join(os.path.dirname(__file__), "data", "daily_summary")
 
 
+DAILY_SUMMARY_PREFIX_ONLY = True   # [2026-12-12] False = 종전(전 파일 읽기)
+
+
 def _build_daily_summary(date=None):
     """[6번] 당일 경주 요약 저장 — 총경주·평균품질·이상감지·적중·적중률·AI준비 경주·누적."""
     date = date or time.strftime("%Y-%m-%d", time.localtime())
     total_races, q_sum, anomalies, hits, ai_ready = 0, 0, 0, 0, 0
     cumulative = 0
     if os.path.isdir(AI_TRAINING_DIR):
+        # [2026-12-12] 결과 1건마다 16,000개(305MB)를 전부 읽어 「AI학습·일별요약」이 1건 중앙 333초였다.
+        #   파일 이름 앞부분 = race_info.date(16,015개 전수 대조 불일치 0) → 그날 파일만 연다. 누적은 파일 수로 센다.
+        _pfx = str(date).replace("-", "_")
         for fn in os.listdir(AI_TRAINING_DIR):
             if not fn.endswith(".json"):
+                continue
+            cumulative += 1
+            if DAILY_SUMMARY_PREFIX_ONLY and not fn.startswith(_pfx):
                 continue
             try:
                 d = json.load(open(os.path.join(AI_TRAINING_DIR, fn), encoding="utf-8"))
             except Exception:
                 continue
-            cumulative += 1
             if (d.get("race_info") or {}).get("date") != date:
                 continue
             total_races += 1
@@ -26026,13 +26034,14 @@ def _apply_result_learning(rk, result, top3, final_odds=None, stake=None, payout
         record["ai_quality_grade"] = _ai.get("grade")
     except Exception as e:
         print("[AI학습저장] 실패:", e)
+    _learn_mark("AI학습저장")   # [2026-12-12] 「AI학습·일별요약」 333초를 둘로 나눠 잰다
     # [6번] 해당 경주 날짜의 일별 요약 갱신(결과 입력마다 최신화)
     try:
         _dt = _race_result_id(rk)[1]
         _build_daily_summary(_dt)
     except Exception as e:
         print("[일별요약] 갱신 실패:", e)
-    _learn_mark("AI학습·일별요약")
+    _learn_mark("일별요약")
     # [전체데이터·패턴발견] 결과 반영된 로그까지 포함해 적중 경주 공통점 자동 발견
     try:
         _recompute_throttled("패턴발견", _discover_patterns)   # [2026-12-11] 결과마다 1.3GB 재스캔 → 30분 1회
