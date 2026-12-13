@@ -1,34 +1,6 @@
 {
   "patterns": [
     {
-      "race": "나고야 1경주",
-      "horse_no": 8,
-      "recent_avg": 8.2,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-07"
-    },
-    {
-      "race": "나고야 1경주",
-      "horse_no": 7,
-      "recent_avg": 7.6,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-07"
-    },
-    {
-      "race": "후나바시 1경주",
-      "horse_no": 4,
-      "recent_avg": 5.0,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-07"
-    },
-    {
       "race": "후나바시 1경주",
       "horse_no": 6,
       "recent_avg": 5.0,
@@ -4617,16 +4589,44 @@
         "복승이상감지"
       ],
       "date": "2026-12-13"
+    },
+    {
+      "race": "사가 1경주",
+      "horse_no": 7,
+      "recent_avg": 9.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-13"
+    },
+    {
+      "race": "사가 1경주",
+      "horse_no": 5,
+      "recent_avg": 4.3,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-13"
+    },
+    {
+      "race": "사가 1경주",
+      "horse_no": 11,
+      "recent_avg": 6.2,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-13"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 22807,
-      "hit": 3203
+      "count": 22815,
+      "hit": 3204
     },
     "전체부진마": {
-      "count": 35612,
-      "hit": 9008
+      "count": 35624,
+      "hit": 9011
     },
     "대규모급락": {
       "count": 2,
@@ -4636,8 +4636,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12805,
-      "hit": 5805
+      "count": 12809,
+      "hit": 5807
     },
     "급락동반": {
       "count": 1012,
