@@ -749,6 +749,8 @@ const _ODDS_TAB_URLS = ['*://*.keiba.go.jp/*', '*://*.qwqwd25.net/*', '*://*.dke
  *   ⚠ 확장은 **포그라운드가 아니어도** 수집한다(URL 로만 찾는다). 열어두기만 하면 된다.
  *   🔧 되돌리기: MULTI_TAB_COLLECT = false 한 줄 → 종전(탭 1개)으로 돌아간다. */
 const MULTI_TAB_COLLECT = true;
+const MULTI_TAB_IGNORE_GLOBAL_T0 = true;   // [2026-12-13] 탭 2개+ 면 전역 발주시각 T-0 로 엔진 전체를 멈추지 않는다(autoTick)
+const MULTI_TAB_CLOSED_RELOAD = true;      // [2026-12-13] 탭 2개+ 에서 마감 감지한 탭은 그 탭만 다음 경주로 새로고침(_markFinishedTab)
 /* 🔴 [2026-08-30] 탭 2개+ 면 자동 새로고침을 건너뛴다 — _nextRaceRefresh 주석 참조 */
 const MULTI_TAB_NO_RELOAD = true;
 
@@ -773,6 +775,11 @@ async function _collectOnce() {
     try {
       const r = await chrome.tabs.sendMessage(tab.id, { type: 'AUTO_COLLECT', reason: 'bg' });
       if (r) results.push(r);
+      // [2026-12-13] 탭 2개+ 에서 이 탭이 마감을 감지하면(발매마감 문구·마감 임박 무변동) 이 탭만 새로고침해 다음 경주로.
+      //   종전엔 카운트다운 소멸(RACE_FINISHED) 때만 탭별 새로고침이 걸려, 카운트다운이 안 사라지는 판은 끝난 경주에 머물렀다.
+      if (MULTI_TAB_CLOSED_RELOAD && r && r.closed && tabs.length >= 2) {
+        try { await _markFinishedTab(tab.id, r.boardRk || r.raceKey || ''); } catch (_) { /* */ }
+      }
     } catch (e) { /* 이 탭만 응답 없음 — 나머지는 계속한다 */ }
   }
   if (!results.length) {
@@ -794,7 +801,12 @@ async function _collectOnce() {
 //   [버그수정] 예전엔 무변동 추정에도 autoSend 를 꺼버려, 한 번 오검출되면 수집이 꺼진 채 배너가 안 사라졌다.
 //   결과 자동수집(발주 후 5/7/10분 resFetch 알람)은 어느 경우든 유지된다.
 async function _onRaceClosed(reason) {
-  const definitive = /DOM|발매\s*마감|발매\s*종료|투표|접수|締|販売|受付|終了/.test(reason || '');
+  let definitive = /DOM|발매\s*마감|발매\s*종료|투표|접수|締|販売|受付|終了/.test(reason || '');
+  // [2026-12-13] 탭 2개+ 면 확정 마감이어도 자동전송을 끄지 않는다 — 끄면 다음 경주로 넘어간 탭까지 수집이 영영 멈춘다.
+  //   소프트 일시중지(60초 뒤 재점검)로 처리한다.
+  if (definitive && MULTI_TAB_IGNORE_GLOBAL_T0) {
+    try { if ((await _findOddsTabs()).length >= 2) definitive = false; } catch (_) { /* */ }
+  }
   stopAutoEngine();
   if (definitive) {
     await chrome.storage.local.set({ autoSend: false });   // 확정 마감만 완전 정지(설정 OFF)
@@ -856,8 +868,19 @@ async function autoTick(reason) {
   if (!cfg.autoSend) { stopAutoEngine(); _setAutoStatus({ running: false }); return; }
   _ensureFineLoop();
   const now = Date.now();
-  const left = cfg.timerDeadline ? (cfg.timerDeadline - now) : null;
+  let left = cfg.timerDeadline ? (cfg.timerDeadline - now) : null;
   const isCentral = cfg.market !== 'korea' && cfg.japanType === 'central';   // [1·3번] 중앙(JRA)
+
+  // 🔴 [2026-12-13 대표 「한국 경마 매 경주 끝나면 다음 경주로 못 넘어간다」] 배당판 탭이 2개+ 면
+  //   timerDeadline(확장 전역 1칸)은 **마지막으로 발주시각을 쓴 탭의 경주**다(경륜·한국 탭이 서로 덮어쓴다).
+  //   그 경주가 발주되면 아래 T-0 분기가 **엔진 전체를 멈춰** 다른 탭(한국)까지 수집이 끊겼다(12/13 서울 6R 14:27~14:40 공백).
+  //   ⇒ 탭 2개+ 면 전역 발주시각으로 멈추지 않는다 — 탭마다 자기 화면의 마감(detectRaceClosed)·카운트다운 소멸(RACE_FINISHED)로 처리한다.
+  //   🔧 되돌리기: MULTI_TAB_IGNORE_GLOBAL_T0 = false
+  let _multiTab = false;
+  if (MULTI_TAB_IGNORE_GLOBAL_T0 && left != null && left <= 90000) {
+    try { _multiTab = (await _findOddsTabs()).length >= 2; } catch (_) { _multiTab = false; }
+    if (_multiTab && left <= 0) left = null;      // 발주가 지났으면 기본 간격으로 계속 수집
+  }
 
   // T-0: 수집 중지 + 경주 시작 알림
   if (left != null && left <= 0) {
@@ -868,7 +891,7 @@ async function autoTick(reason) {
   }
 
   // [3번] 중앙(JRA): 배당이 1분30초전에 마감 → T-1분30초에 수집 자동 중지 + 마감 알림
-  if (isCentral && left != null && left <= 90000) {
+  if (isCentral && !_multiTab && left != null && left <= 90000) {   // [2026-12-13] 탭 2개+ 면 전역 중앙 마감으로 전체를 멈추지 않는다
     if (!(await _stageFiredOnce(cfg.timerDeadline, 'jra-close'))) {
       const a = await _forceAnalyze();
       _notify('jraClose', '⏰ 배당 마감! 지금 베팅하세요', `${_mainBet(a) || '데이터 부족'}`, true);

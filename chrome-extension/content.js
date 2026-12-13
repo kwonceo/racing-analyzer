@@ -2944,7 +2944,8 @@
             setTripleProgress('⏹ 경기 마감 - 자동수집 중단됨', true);
             console.log('[자동수집] 경기 마감 감지 → 자동수집 중단:', close.reason);
           }
-          sendResponse(Object.assign({ ok: false }, r || {}, { closed: close.closed, closeReason: close.reason || '' }));
+          let _brk = ''; try { _brk = extractRaceKey() || ''; } catch (_) { _brk = ''; }   // [2026-12-13] 탭별 다음경주 새로고침용
+          sendResponse(Object.assign({ ok: false }, r || {}, { closed: close.closed, closeReason: close.reason || '', boardRk: _brk }));
         } catch (e) { sendResponse({ ok: false, error: String(e.message || e) }); }
         finally { _autoRunning = false; }
       })();
