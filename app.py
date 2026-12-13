@@ -15119,6 +15119,11 @@ def _triple_analyze(rk, rec):
         _apply_t2_display_lock(rk, _an_out, cur_mb, after_close, curQ)
     except Exception as _t2le:
         print("[T-2 화면잠금] 적용 실패(무시·원본 표시):", _t2le)
+    # [빠진 말 (2026-12-13 대표)] 배당판에서 사라진 말의 조합을 맨 뒤에서 바꾼다 — 유지·동결·잠금이 되살린 것까지(함수 주석 참조)
+    try:
+        _apply_scratched_final(rk, _an_out, curQ)
+    except Exception as _sfe:
+        print("[빠진 말] 실패(무시·원본 표시):", str(_sfe)[:90])
     # [경주 등급 배지 (2026-07-22 권대표 요청)] 예측 확신을 경주당 1개 등급으로 — 오버레이·카드·카톡
     #   공통 표시(모든 경주가 같은 무게로 보이던 문제 해소). 기준 = 승부 계층·카톡 알림과 동일 축.
     #   🔥 강력승부: 신호 2+ & 확신도 65+ / ✅ 추천: 신호 1+ & 확신도 50+ / ⚖️ 관찰: 신호 or 확신도 40+
@@ -15375,6 +15380,186 @@ def _t2_combos(v):
         return json.dumps(v, sort_keys=True, default=str)
     except Exception:
         return str(v)
+
+
+SCRATCHED_FINAL_FILTER = True    # [2026-12-13] False = 종전(빠진 말 조합이 유지·동결 단계로 되살아남)
+SCRATCHED_MIN_TICKS = 3
+SCRATCHED_MIN_NOS = 4
+
+
+def _scratched_gone_nos(rk, curQ=None):
+    """배당판에서 빠진 마번 — 이 경주 배당판에 **전에는 있었는데** 최근 3틱(조합 수 가장 작은 틱 기준)에 없는 말.
+    출마표 명단이 없어도 된다(취소마 게이트는 출마표 기준이라 한국처럼 명단이 없으면 못 잡았다).
+    안전장치: 최근 3틱 확보 · 그 틱 마번 4개 이상 · 지금 배당(curQ)에도 없음."""
+    _cp2, _, _ = _hist_path(rk)
+    _cd = _hist_read_any(_cp2) or {}
+    _all = [s for s in list(_cd.get("archive_snapshots") or []) + list(_cd.get("snapshots") or []) if s.get("quinella")]
+    _recent = [s for s in (_cd.get("snapshots") or []) if s.get("quinella")][-SCRATCHED_MIN_TICKS:]
+    if len(_recent) < SCRATCHED_MIN_TICKS:
+        return []
+
+    def _nos(q):
+        out = set()
+        for k in (q or {}):
+            for x in str(k).replace("-", "+").split("+"):
+                if x.strip().isdigit():
+                    out.add(int(x))
+        return out
+    _ever = set()
+    for s in _all:
+        _ever |= _nos(s.get("quinella"))
+    _seen = _nos(min(_recent, key=lambda s: len(s.get("quinella") or {})).get("quinella"))
+    if len(_seen) < SCRATCHED_MIN_NOS:
+        return []
+    _cur = set()
+    if isinstance(curQ, dict):
+        for k in curQ:
+            try:
+                _cur |= {int(k[0]), int(k[1])}
+            except Exception:
+                _cur |= _nos({k: 1})
+    return sorted(n for n in _ever if n not in _seen and (not _cur or n not in _cur))
+
+
+def _apply_scratched_final(rk, an, curQ=None):
+    """[2026-12-13 대표 「서울 6경주 유력마 7번이 빠지니까 배당판 추천이 한 마리만 나간다」]
+    빠진 말(배당판에서 사라진 말)이 든 조합을 **모든 단계가 끝난 맨 뒤**에서 바꾼다.
+    왜: 취소마 게이트는 출마표 명단 기준이라 명단 없는 한국 경주에선 못 잡았고, 그 뒤 「T-5 확정분 삭제 금지」·
+      「히스테리시스 유지」·T-2 잠금이 예전 배당(5+7 5.7배 · 1+7 10.7배) 그대로 되살렸다 → 화면이 7번 조합을 거르면 1+5 하나만 남았다.
+    규칙: 빠진 말 g 가 든 복승은 g 자리에 **다음 말 r**(유력마·명단에 없는 말 중 지금 배당판 인기 1위)을 넣은 조합으로 바꾼다
+      (지금 배당판에 있고 겹치지 않을 때만 · 못 바꾸면 뺀다). 삼복승·참고 줄은 g 가 든 것을 뺀다. 유력마·축의 g 는 r 로.
+    원칙 23 — scratched_final(도달=확인 · 발동=바꿈)."""
+    if not SCRATCHED_FINAL_FILTER or not isinstance(an, dict):
+        return
+    cp = an.get("corePicks")
+    if not isinstance(cp, dict):
+        return
+    gone = set(_scratched_gone_nos(rk, curQ))
+    gone |= {int(x) for x in (an.get("scratchedHorses") or []) if str(x).isdigit()}
+    _gate_hit("scratched_final", rk, "빠진 말 %s" % sorted(gone), reach_only=True)
+    if not gone:
+        return
+
+    def _has(c):
+        try:
+            return bool({int(x) for x in (c or [])} & gone)
+        except Exception:
+            return False
+    qmap = {}
+    if isinstance(curQ, dict):
+        for k, v in curQ.items():
+            try:
+                qmap[(min(int(k[0]), int(k[1])), max(int(k[0]), int(k[1])))] = float(v)
+            except Exception:
+                continue
+    fq = list(cp.get("finalQuinellas") or [])
+    used = set()
+    for it in fq:
+        try:
+            used |= {int(x) for x in it.get("combo") or []}
+        except Exception:
+            pass
+    keyh = [int(x) for x in (cp.get("keyHorses") or an.get("keyHorses") or []) if str(x).isdigit()]
+    # 다음 말 r — 빠진 말·유력마가 아닌 말 중 지금 배당판에서 가장 인기(그 말이 든 복승 최저 배당)
+    best = {}
+    for (a, b), o in qmap.items():
+        for h in (a, b):
+            if h in gone:
+                continue
+            best[h] = min(best.get(h, 1e9), o)
+    cand = sorted((o, h) for h, o in best.items() if h not in set(keyh) | gone)
+    r = cand[0][1] if cand else None
+    new_fq, changed = [], []
+    seen_pairs = set()
+    for it in fq:
+        c = it.get("combo") or []
+        if not _has(c):
+            try:
+                seen_pairs.add(tuple(sorted(int(x) for x in c)))
+            except Exception:
+                pass
+            new_fq.append(it)
+    for it in fq:
+        c = it.get("combo") or []
+        if not _has(c):
+            continue
+        rep = None
+        if r is not None:
+            try:
+                nc = tuple(sorted(r if int(x) in gone else int(x) for x in c))
+                if len(set(nc)) == 2 and nc in qmap and nc not in seen_pairs and not (set(nc) & gone):
+                    rep = dict(it)
+                    rep["combo"] = list(nc)
+                    rep["odds"] = round(qmap[nc], 1)
+                    rep["reason"] = "빠진 말 %s → %d번으로 바꿈 · %s" % (
+                        "·".join(map(str, sorted(set(int(x) for x in c) & gone))), r, it.get("reason") or "")
+                    rep["scratchReplaced"] = True
+                    seen_pairs.add(nc)
+            except Exception:
+                rep = None
+        changed.append({"from": c, "to": rep.get("combo") if rep else None})
+        if rep:
+            new_fq.append(rep)
+    if new_fq or not fq:
+        cp["finalQuinellas"] = new_fq
+    # 삼복승도 빠진 말 자리에 r 을 넣는다(겹치면 뺀다 · 배당은 모르면 비운다)
+    tq = cp.get("finalTrifectas")
+    if isinstance(tq, list) and any(isinstance(x, dict) and _has(x.get("combo")) for x in tq):
+        nt, tseen = [], set()
+        for x in tq:
+            if isinstance(x, dict) and not _has(x.get("combo")):
+                try:
+                    tseen.add(tuple(sorted(int(v) for v in x.get("combo") or [])))
+                except Exception:
+                    pass
+                nt.append(x)
+        for x in tq:
+            if not (isinstance(x, dict) and _has(x.get("combo"))) or r is None:
+                continue
+            try:
+                ncb = tuple(sorted(r if int(v) in gone else int(v) for v in x.get("combo") or []))
+            except Exception:
+                continue
+            if len(set(ncb)) == 3 and ncb not in tseen and not (set(ncb) & gone):
+                y = dict(x)
+                y["combo"] = list(ncb)
+                y["odds"] = None
+                y["scratchReplaced"] = True
+                tseen.add(ncb)
+                nt.append(y)
+        changed.append({"list": "finalTrifectas", "from": len(tq), "to": len(nt)})
+        cp["finalTrifectas"] = nt
+    for k in ("bmedSpecial", "kakaoExtra", "keyPairsRef", "dropKeyRef"):
+        v = cp.get(k)
+        if isinstance(v, list):
+            keep = [x for x in v if not (isinstance(x, dict) and _has(x.get("combo")))]
+            if len(keep) != len(v):
+                changed.append({"list": k, "dropped": len(v) - len(keep)})
+                cp[k] = keep
+    c1 = cp.get("confTop1Ref")
+    if isinstance(c1, dict) and _has(c1.get("combo")):
+        cp["confTop1Ref"] = None
+    if keyh and set(keyh) & gone:
+        nk = []
+        for h in keyh:
+            h2 = r if (h in gone and r is not None) else h
+            if h2 not in gone and h2 not in nk:
+                nk.append(h2)
+        cp["keyHorses"] = nk
+        an["keyHorses"] = nk
+        changed.append({"keyHorses": nk})
+    ax = cp.get("axis")
+    if isinstance(ax, list) and set(int(x) for x in ax if str(x).isdigit()) & gone:
+        cp["axis"] = [x for x in ax if int(x) not in gone]
+    if not changed:
+        return
+    try:
+        cp["summaryBox"] = _summary_box(rk, an)
+    except Exception:
+        pass
+    cp["scratchedFinal"] = {"gone": sorted(gone), "next": r, "changed": changed[:12]}
+    _gate_hit("scratched_final", rk, "빠진 말 %s → %s번 · %d건" % (sorted(gone), r, len(changed)), once_key=rk)
+    print("🔴 [빠진 말] %s: %s번 빠짐 → 대신 %s번 · %s" % (rk, sorted(gone), r, changed[:4]))
 
 
 def _apply_t2_display_lock(rk, an, cur_mb, after_close, curQ=None):
