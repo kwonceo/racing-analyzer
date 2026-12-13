@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "사가 5경주",
-      "horse_no": 2,
-      "recent_avg": 7.4,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-07"
-    },
-    {
-      "race": "사가 5경주",
       "horse_no": 8,
       "recent_avg": 5.8,
       "win_place": 1,
@@ -4621,16 +4611,24 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-12-13"
+    },
+    {
+      "race": "카나자와 6경주",
+      "horse_no": 3,
+      "recent_avg": 4.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-13"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 22868,
-      "hit": 3213
+      "count": 22873,
+      "hit": 3214
     },
     "전체부진마": {
-      "count": 35705,
-      "hit": 9031
+      "count": 35710,
+      "hit": 9032
     },
     "대규모급락": {
       "count": 2,
