@@ -1,24 +1,6 @@
 {
   "patterns": [
     {
-      "race": "카나자와 3경주",
-      "horse_no": 5,
-      "recent_avg": 9.2,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-08"
-    },
-    {
-      "race": "카나자와 3경주",
-      "horse_no": 1,
-      "recent_avg": 6.6,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-08"
-    },
-    {
       "race": "미즈사와 11경주",
       "horse_no": 2,
       "recent_avg": 4.8,
@@ -4606,16 +4588,34 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-12-14"
+    },
+    {
+      "race": "미즈사와 11경주",
+      "horse_no": 3,
+      "recent_avg": 5.8,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-14"
+    },
+    {
+      "race": "미즈사와 11경주",
+      "horse_no": 1,
+      "recent_avg": 7.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-14"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 23111,
-      "hit": 3245
+      "count": 23118,
+      "hit": 3246
     },
     "전체부진마": {
-      "count": 36067,
-      "hit": 9121
+      "count": 36076,
+      "hit": 9123
     },
     "대규모급락": {
       "count": 2,
@@ -4625,8 +4625,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12956,
-      "hit": 5876
+      "count": 12958,
+      "hit": 5877
     },
     "급락동반": {
       "count": 1012,
@@ -5003,26 +5003,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5764,
-    "hit": 4255,
+    "count": 5765,
+    "hit": 4256,
     "cases": [
-      {
-        "race": "카나자와 8경주",
-        "date": "2026-12-11",
-        "smart_horses": [
-          4,
-          7,
-          6
-        ],
-        "placed": [
-          7,
-          6
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 3.5,
-        "high_odds": false
-      },
       {
         "race": "나고야 12경주",
         "date": "2026-12-11",
@@ -6530,6 +6513,22 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "미즈사와 11경주",
+        "date": "2026-12-14",
+        "smart_horses": [
+          6,
+          5,
+          1
+        ],
+        "placed": [
+          1
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 8.0,
         "high_odds": false
       }
     ],
