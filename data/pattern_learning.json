@@ -1,36 +1,6 @@
 {
   "patterns": [
     {
-      "race": "나고야 2경주",
-      "horse_no": 1,
-      "recent_avg": 11.0,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-08"
-    },
-    {
-      "race": "나고야 3경주",
-      "horse_no": 8,
-      "recent_avg": 9.8,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-08"
-    },
-    {
-      "race": "나고야 3경주",
-      "horse_no": 1,
-      "recent_avg": 6.2,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-08"
-    },
-    {
       "race": "나고야 3경주",
       "horse_no": 4,
       "recent_avg": 12.6,
@@ -4616,16 +4586,44 @@
         "복승이상감지"
       ],
       "date": "2026-12-14"
+    },
+    {
+      "race": "카나자와 2경주",
+      "horse_no": 8,
+      "recent_avg": 6.4,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-14"
+    },
+    {
+      "race": "카나자와 2경주",
+      "horse_no": 5,
+      "recent_avg": 7.8,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-14"
+    },
+    {
+      "race": "카나자와 2경주",
+      "horse_no": 2,
+      "recent_avg": 8.6,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-14"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 23065,
-      "hit": 3237
+      "count": 23070,
+      "hit": 3238
     },
     "전체부진마": {
-      "count": 36001,
-      "hit": 9104
+      "count": 36010,
+      "hit": 9107
     },
     "대규모급락": {
       "count": 2,
@@ -4635,8 +4633,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12936,
-      "hit": 5867
+      "count": 12940,
+      "hit": 5869
     },
     "급락동반": {
       "count": 1012,
@@ -5013,23 +5011,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5756,
+    "count": 5757,
     "hit": 4251,
     "cases": [
-      {
-        "race": "나고야 7경주",
-        "date": "2026-12-11",
-        "smart_horses": [
-          3,
-          9,
-          11
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "소노다 10경주",
         "date": "2026-12-11",
@@ -6542,9 +6526,22 @@
         "trifecta_odds": null,
         "quinella_odds": 1.6,
         "high_odds": false
+      },
+      {
+        "race": "카나자와 2경주",
+        "date": "2026-12-14",
+        "smart_horses": [
+          3,
+          1
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
       }
     ],
-    "rate": 73.9,
+    "rate": 73.8,
     "note": "스마트머니(상승후급락) 감지 말 복병 편입 자동 집계. 표본 적으면 참고만(50+ 유의)."
   }
 }
