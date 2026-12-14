@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "나고야 3경주",
-      "horse_no": 4,
-      "recent_avg": 12.6,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-08"
-    },
-    {
       "race": "미즈사와 9경주",
       "horse_no": 4,
       "recent_avg": 4.4,
@@ -4614,16 +4606,24 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-12-14"
+    },
+    {
+      "race": "미즈사와 9경주",
+      "horse_no": 6,
+      "recent_avg": 5.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-14"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 23070,
-      "hit": 3238
+      "count": 23076,
+      "hit": 3239
     },
     "전체부진마": {
-      "count": 36010,
-      "hit": 9107
+      "count": 36018,
+      "hit": 9108
     },
     "대규모급락": {
       "count": 2,
@@ -4633,7 +4633,7 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 12940,
+      "count": 12942,
       "hit": 5869
     },
     "급락동반": {
@@ -5011,25 +5011,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5757,
-    "hit": 4251,
+    "count": 5758,
+    "hit": 4252,
     "cases": [
-      {
-        "race": "소노다 10경주",
-        "date": "2026-12-11",
-        "smart_horses": [
-          1,
-          4,
-          2
-        ],
-        "placed": [
-          4
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "마쓰도 3경주",
         "date": "2026-12-11",
@@ -6536,6 +6520,22 @@
         ],
         "placed": [],
         "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "미즈사와 9경주",
+        "date": "2026-12-14",
+        "smart_horses": [
+          2,
+          6,
+          1
+        ],
+        "placed": [
+          6
+        ],
+        "hit": true,
         "trifecta_odds": null,
         "quinella_odds": null,
         "high_odds": false
