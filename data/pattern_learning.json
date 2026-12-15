@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "미즈사와 8경주",
-      "horse_no": 9,
-      "recent_avg": 4.6,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-09"
-    },
-    {
-      "race": "미즈사와 8경주",
       "horse_no": 5,
       "recent_avg": 5.2,
       "win_place": 1,
@@ -4622,16 +4612,26 @@
       "win_place": 1,
       "conditions": [],
       "date": "2026-12-15"
+    },
+    {
+      "race": "카사마츠 9경주",
+      "horse_no": 4,
+      "recent_avg": 4.8,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-15"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 23305,
+      "count": 23308,
       "hit": 3273
     },
     "전체부진마": {
-      "count": 36368,
-      "hit": 9208
+      "count": 36372,
+      "hit": 9209
     },
     "대규모급락": {
       "count": 2,
@@ -4641,8 +4641,8 @@
       "hit_rate": 0.0
     },
     "이상감지동반": {
-      "count": 13063,
-      "hit": 5935
+      "count": 13064,
+      "hit": 5936
     },
     "급락동반": {
       "count": 1012,
@@ -5019,28 +5019,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5788,
-    "hit": 4271,
+    "count": 5789,
+    "hit": 4272,
     "cases": [
-      {
-        "race": "나고야경륜 4경주",
-        "date": "2026-12-12",
-        "smart_horses": [
-          4,
-          5,
-          7,
-          1
-        ],
-        "placed": [
-          5,
-          7,
-          1
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 1.0,
-        "high_odds": false
-      },
       {
         "race": "나고야경륜 3경주",
         "date": "2026-12-12",
@@ -6543,6 +6524,21 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 5.2,
+        "high_odds": false
+      },
+      {
+        "race": "카사마츠 9경주",
+        "date": "2026-12-15",
+        "smart_horses": [
+          8,
+          9
+        ],
+        "placed": [
+          9
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 12.8,
         "high_odds": false
       }
     ],
