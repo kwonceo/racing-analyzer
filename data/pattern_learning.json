@@ -1,40 +1,6 @@
 {
   "patterns": [
     {
-      "race": "후나바시 10경주",
-      "horse_no": 10,
-      "recent_avg": 8.4,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-10"
-    },
-    {
-      "race": "후나바시 10경주",
-      "horse_no": 9,
-      "recent_avg": 4.2,
-      "win_place": 1,
-      "conditions": [],
-      "date": "2026-12-10"
-    },
-    {
-      "race": "후나바시 10경주",
-      "horse_no": 3,
-      "recent_avg": 8.8,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-10"
-    },
-    {
-      "race": "후나바시 11경주",
-      "horse_no": 9,
-      "recent_avg": 5.4,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-10"
-    },
-    {
       "race": "후나바시 11경주",
       "horse_no": 1,
       "recent_avg": 5.8,
@@ -4677,16 +4643,42 @@
       "recommended_hit": true,
       "lesson": "전체급락 시 이변 가능성 높음",
       "t": 1797412861.4895518
+    },
+    {
+      "race": "카와사키 8경주",
+      "horse_no": 8,
+      "recent_avg": 6.6,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-16"
+    },
+    {
+      "race": "카와사키 8경주",
+      "horse_no": 10,
+      "recent_avg": 6.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-16"
+    },
+    {
+      "race": "카와사키 8경주",
+      "horse_no": 1,
+      "recent_avg": 8.0,
+      "win_place": 1,
+      "conditions": [],
+      "date": "2026-12-16"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 23656,
-      "hit": 3305
+      "count": 23663,
+      "hit": 3307
     },
     "전체부진마": {
-      "count": 36889,
-      "hit": 9329
+      "count": 36899,
+      "hit": 9332
     },
     "대규모급락": {
       "count": 1,
@@ -4696,8 +4688,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13233,
-      "hit": 6024
+      "count": 13236,
+      "hit": 6025
     },
     "급락동반": {
       "count": 1029,
