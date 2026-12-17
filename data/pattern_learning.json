@@ -1,50 +1,6 @@
 {
   "patterns": [
     {
-      "race": "나고야 8경주",
-      "horse_no": 1,
-      "recent_avg": 5.8,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-11"
-    },
-    {
-      "race": "나고야 8경주",
-      "horse_no": 11,
-      "recent_avg": 8.8,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-11"
-    },
-    {
-      "race": "소노다 11경주",
-      "horse_no": 8,
-      "recent_avg": 5.2,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-11"
-    },
-    {
-      "race": "소노다 11경주",
-      "horse_no": 5,
-      "recent_avg": 5.6,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-11"
-    },
-    {
-      "race": "소노다 11경주",
-      "horse_no": 4,
-      "recent_avg": 7.8,
-      "win_place": 1,
-      "conditions": [],
-      "date": "2026-12-11"
-    },
-    {
       "race": "카나자와 3경주",
       "horse_no": 4,
       "recent_avg": 7.6,
@@ -4673,16 +4629,64 @@
         "복승이상감지"
       ],
       "date": "2026-12-17"
+    },
+    {
+      "race": "카와사키 2경주",
+      "horse_no": 4,
+      "recent_avg": 5.2,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-17"
+    },
+    {
+      "race": "카와사키 2경주",
+      "horse_no": 3,
+      "recent_avg": 4.0,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-17"
+    },
+    {
+      "race": "카와사키 2경주",
+      "horse_no": 6,
+      "recent_avg": 4.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-17"
+    },
+    {
+      "race": "소노다 10경주",
+      "horse_no": 9,
+      "recent_avg": 5.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-17"
+    },
+    {
+      "race": "소노다 10경주",
+      "horse_no": 4,
+      "recent_avg": 5.8,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-17"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 23769,
-      "hit": 3321
+      "count": 23778,
+      "hit": 3322
     },
     "전체부진마": {
-      "count": 37067,
-      "hit": 9376
+      "count": 37081,
+      "hit": 9381
     },
     "대규모급락": {
       "count": 1,
@@ -4692,8 +4696,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13298,
-      "hit": 6055
+      "count": 13303,
+      "hit": 6059
     },
     "급락동반": {
       "count": 1032,
