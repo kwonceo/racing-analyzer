@@ -1,0 +1,155 @@
+{
+ "date": "2026-12-17",
+ "results_summary": {
+  "total_races": 84,
+  "hits": 67,
+  "hit_rate": 79.8,
+  "profit": {
+   "net": 188800,
+   "settled": 84
+  }
+ },
+ "ai_training_data": {
+  "races_collected": 16674,
+  "quality_score": 71,
+  "ai_ready_races": 48,
+  "patterns_tagged": []
+ },
+ "bigdata": {
+  "by_track": {
+   "구루메": {
+    "n": 12,
+    "hits": 10,
+    "hit_rate": 83.3
+   },
+   "마쓰사카": {
+    "n": 12,
+    "hits": 10,
+    "hit_rate": 83.3
+   },
+   "소노다": {
+    "n": 12,
+    "hits": 12,
+    "hit_rate": 100.0
+   },
+   "카와사키": {
+    "n": 12,
+    "hits": 7,
+    "hit_rate": 58.3
+   },
+   "세이부엔": {
+    "n": 11,
+    "hits": 10,
+    "hit_rate": 90.9
+   },
+   "카사마츠": {
+    "n": 11,
+    "hits": 7,
+    "hit_rate": 63.6
+   },
+   "호후": {
+    "n": 7,
+    "hits": 4,
+    "hit_rate": 57.1
+   },
+   "욧카이치": {
+    "n": 4,
+    "hits": 4,
+    "hit_rate": 100.0
+   },
+   "코쿠라경륜": {
+    "n": 4,
+    "hits": 4,
+    "hit_rate": 100.0
+   }
+  },
+  "by_field_size": {
+   "소두수(≤8)": {
+    "n": 59,
+    "hits": 49,
+    "hit_rate": 83.1
+   },
+   "중두수(9~12)": {
+    "n": 25,
+    "hits": 19,
+    "hit_rate": 76.0
+   },
+   "다두수(13+)": {
+    "n": 1,
+    "hits": 0,
+    "hit_rate": 0.0
+   }
+  },
+  "by_time_zone": {
+   "오후": {
+    "n": 37,
+    "hits": 30,
+    "hit_rate": 81.1
+   },
+   "저녁": {
+    "n": 34,
+    "hits": 27,
+    "hit_rate": 79.4
+   },
+   "오전": {
+    "n": 14,
+    "hits": 11,
+    "hit_rate": 78.6
+   }
+  },
+  "by_grade": {
+   "미수집": {
+    "n": 85,
+    "hits": 68,
+    "hit_rate": 80.0
+   }
+  },
+  "by_condition": {
+   "미수집": {
+    "n": 85,
+    "hits": 68,
+    "hit_rate": 80.0
+   }
+  },
+  "by_weather": {
+   "미수집": {
+    "n": 85,
+    "hits": 68,
+    "hit_rate": 80.0
+   }
+  },
+  "note": "grade/condition/weather 는 현재 미수집(슬롯 준비됨) — 수집 배선 시 자동 집계."
+ },
+ "cumulative_pattern_reliability": {
+  "마감급락": {
+   "label": "급락 감지 적중",
+   "hit": 58,
+   "n": 70,
+   "rate": 82.9
+  },
+  "쌍승역전": {
+   "label": "쌍승 역전 적중",
+   "hit": 5,
+   "n": 18,
+   "rate": 27.8
+  },
+  "전적이중수렴": {
+   "label": "전적 유력마 적중(이중수렴 근사)",
+   "hit": 445,
+   "n": 727,
+   "rate": 61.2
+  },
+  "추천종합": {
+   "label": "추천 종합 적중",
+   "hit": 1009,
+   "n": 2044,
+   "rate": 49.4
+  }
+ },
+ "key_learnings": [],
+ "missed_opportunities": [],
+ "pattern_discoveries": [],
+ "system_improvements": [],
+ "tomorrow_focus": [],
+ "generated_at": "2026-12-17 22:08:56"
+}
