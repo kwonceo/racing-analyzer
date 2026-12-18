@@ -1,34 +1,6 @@
 {
   "patterns": [
     {
-      "race": "후나바시 8경주",
-      "horse_no": 12,
-      "recent_avg": 5.0,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-11"
-    },
-    {
-      "race": "후나바시 8경주",
-      "horse_no": 8,
-      "recent_avg": 5.2,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-11"
-    },
-    {
-      "race": "후나바시 8경주",
-      "horse_no": 11,
-      "recent_avg": 8.5,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-11"
-    },
-    {
       "race": "나고야 11경주",
       "horse_no": 11,
       "recent_avg": 4.2,
@@ -4661,16 +4633,46 @@
         "복승이상감지"
       ],
       "date": "2026-12-18"
+    },
+    {
+      "race": "소노다 1경주",
+      "horse_no": 7,
+      "recent_avg": 7.6,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-18"
+    },
+    {
+      "race": "소노다 1경주",
+      "horse_no": 5,
+      "recent_avg": 7.8,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-18"
+    },
+    {
+      "race": "소노다 1경주",
+      "horse_no": 8,
+      "recent_avg": 6.6,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-18"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 23861,
+      "count": 23866,
       "hit": 3335
     },
     "전체부진마": {
-      "count": 37204,
-      "hit": 9411
+      "count": 37214,
+      "hit": 9414
     },
     "대규모급락": {
       "count": 1,
@@ -4680,8 +4682,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13343,
-      "hit": 6076
+      "count": 13348,
+      "hit": 6079
     },
     "급락동반": {
       "count": 1032,
@@ -5058,24 +5060,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5831,
-    "hit": 4300,
+    "count": 5832,
+    "hit": 4301,
     "cases": [
-      {
-        "race": "사가 3경주",
-        "date": "2026-12-13",
-        "smart_horses": [
-          1,
-          6
-        ],
-        "placed": [
-          1
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 4.7,
-        "high_odds": false
-      },
       {
         "race": "사가 4경주",
         "date": "2026-12-13",
@@ -6562,6 +6549,22 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 1.2,
+        "high_odds": false
+      },
+      {
+        "race": "소노다 1경주",
+        "date": "2026-12-18",
+        "smart_horses": [
+          5,
+          4,
+          2
+        ],
+        "placed": [
+          5
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 7.3,
         "high_odds": false
       }
     ],
