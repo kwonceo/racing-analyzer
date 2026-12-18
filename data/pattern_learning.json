@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오비히로 9경주",
-      "horse_no": 8,
-      "recent_avg": 7.0,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-12"
-    },
-    {
       "race": "사가 8경주",
       "horse_no": 8,
       "recent_avg": 7.6,
@@ -4685,16 +4677,24 @@
       "win_place": 1,
       "conditions": [],
       "date": "2026-12-18"
+    },
+    {
+      "race": "카와사키 10경주",
+      "horse_no": 8,
+      "recent_avg": 11.8,
+      "win_place": 1,
+      "conditions": [],
+      "date": "2026-12-18"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 24003,
-      "hit": 3349
+      "count": 24009,
+      "hit": 3350
     },
     "전체부진마": {
-      "count": 37419,
-      "hit": 9465
+      "count": 37427,
+      "hit": 9466
     },
     "대규모급락": {
       "count": 1,
@@ -4704,7 +4704,7 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13416,
+      "count": 13418,
       "hit": 6116
     },
     "급락동반": {
