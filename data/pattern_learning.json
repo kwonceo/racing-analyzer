@@ -1,22 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오비히로 1경주",
-      "horse_no": 10,
-      "recent_avg": 5.8,
-      "win_place": 1,
-      "conditions": [],
-      "date": "2026-12-12"
-    },
-    {
-      "race": "오비히로 1경주",
-      "horse_no": 1,
-      "recent_avg": 6.6,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-12"
-    },
-    {
       "race": "사가 3경주",
       "horse_no": 1,
       "recent_avg": 5.0,
@@ -4671,16 +4655,34 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-18"
+    },
+    {
+      "race": "카사마츠 6경주",
+      "horse_no": 4,
+      "recent_avg": 7.0,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-18"
+    },
+    {
+      "race": "카사마츠 6경주",
+      "horse_no": 5,
+      "recent_avg": 6.2,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-18"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 23895,
-      "hit": 3338
+      "count": 23898,
+      "hit": 3339
     },
     "전체부진마": {
-      "count": 37262,
-      "hit": 9428
+      "count": 37268,
+      "hit": 9430
     },
     "대규모급락": {
       "count": 1,
@@ -4690,8 +4692,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13367,
-      "hit": 6090
+      "count": 13370,
+      "hit": 6091
     },
     "급락동반": {
       "count": 1032,
@@ -5068,24 +5070,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5834,
-    "hit": 4303,
+    "count": 5835,
+    "hit": 4304,
     "cases": [
-      {
-        "race": "코치 6경주",
-        "date": "2026-12-13",
-        "smart_horses": [
-          6,
-          11
-        ],
-        "placed": [
-          6
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 6.1,
-        "high_odds": false
-      },
       {
         "race": "카나자와 7경주",
         "date": "2026-12-13",
@@ -6574,6 +6561,21 @@
         "placed": [
           2,
           8
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "다치카와 5경주",
+        "date": "2026-12-18",
+        "smart_horses": [
+          2,
+          6
+        ],
+        "placed": [
+          6
         ],
         "hit": true,
         "trifecta_odds": null,
