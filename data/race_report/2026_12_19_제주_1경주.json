@@ -1,0 +1,297 @@
+{
+ "race": "제주 1경주",
+ "raceKey": "제주 1경주",
+ "date": "2026-12-19",
+ "result": {
+  "1st": 2,
+  "2nd": 10,
+  "3rd": 9,
+  "4th": null
+ },
+ "hit": false,
+ "hit_type": "삼복승 보험2",
+ "odds": "미상",
+ "win_odds": 0,
+ "why_recommended": {
+  "signal_2": {
+   "horse": 2,
+   "placed": true,
+   "recommended": true,
+   "place_rank": 1,
+   "excess_drop": -12.3,
+   "avg_drop": -66.7,
+   "grade": "🔴",
+   "rep_combo": [
+    2,
+    4
+   ],
+   "drop_timeline": [
+    {
+     "time": "11:32:35",
+     "minutes_before": 32,
+     "odds": 100.0,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:32:36",
+     "minutes_before": 32,
+     "odds": 100.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:32:44",
+     "minutes_before": 32,
+     "odds": 100.0,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:45:29",
+     "minutes_before": 19,
+     "odds": 21.6,
+     "change": -78.4,
+     "excluded": false,
+     "exclReason": null
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": 88.0,
+   "reason": "초과급락"
+  },
+  "signal_10": {
+   "horse": 10,
+   "placed": true,
+   "recommended": false,
+   "place_rank": 2,
+   "excess_drop": -7.7,
+   "avg_drop": -62.1,
+   "grade": "🔴",
+   "rep_combo": [
+    3,
+    10
+   ],
+   "drop_timeline": [
+    {
+     "time": "11:32:35",
+     "minutes_before": 32,
+     "odds": 51.2,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:32:36",
+     "minutes_before": 32,
+     "odds": 51.2,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:32:44",
+     "minutes_before": 32,
+     "odds": 51.2,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:45:29",
+     "minutes_before": 19,
+     "odds": 11.4,
+     "change": -77.7,
+     "excluded": false,
+     "exclReason": null
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": 88.0,
+   "reason": "초과급락"
+  },
+  "signal_9": {
+   "horse": 9,
+   "placed": true,
+   "recommended": true,
+   "place_rank": 3,
+   "excess_drop": 1.0,
+   "avg_drop": -53.4,
+   "grade": "🔴",
+   "rep_combo": [
+    2,
+    9
+   ],
+   "drop_timeline": [
+    {
+     "time": "11:32:35",
+     "minutes_before": 32,
+     "odds": 55.5,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:32:36",
+     "minutes_before": 32,
+     "odds": 55.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:32:44",
+     "minutes_before": 32,
+     "odds": 55.5,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:45:29",
+     "minutes_before": 19,
+     "odds": 13.9,
+     "change": -75.0,
+     "excluded": false,
+     "exclReason": null
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": 96.0,
+   "reason": "초과급락"
+  },
+  "signal_3": {
+   "horse": 3,
+   "placed": false,
+   "recommended": true,
+   "place_rank": null,
+   "excess_drop": -5.6,
+   "avg_drop": -60.0,
+   "grade": "🔴",
+   "rep_combo": [
+    3,
+    10
+   ],
+   "drop_timeline": [
+    {
+     "time": "11:32:35",
+     "minutes_before": 32,
+     "odds": 51.2,
+     "change": null,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:32:36",
+     "minutes_before": 32,
+     "odds": 51.2,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:32:44",
+     "minutes_before": 32,
+     "odds": 51.2,
+     "change": 0.0,
+     "excluded": false,
+     "exclReason": null
+    },
+    {
+     "time": "11:45:29",
+     "minutes_before": 19,
+     "odds": 11.4,
+     "change": -77.7,
+     "excluded": false,
+     "exclReason": null
+    }
+   ],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": 96.0,
+   "reason": "초과급락"
+  }
+ },
+ "recommended_horses": [
+  9,
+  3,
+  2
+ ],
+ "recommendation_process": [
+  "1. 전적 분석: 2번 전적 정보 제한",
+  "2. 배당 수집 시작 11:32:35",
+  "3. 초과급락 감지: 2번 초과급락 -12.3%p (전체평균 -54.4%)",
+  "5. 종합 신뢰도 88.0점(상) 판정",
+  "6. BMED 전략: 압축형 적용",
+  "7. 최종 추천: 복승 메인 3+9"
+ ],
+ "confidence_breakdown": {
+  "horse": 2,
+  "excess_drop_score": 40,
+  "exacta_reversal_score": 0,
+  "quinella_mismatch_score": 0,
+  "record_score": null,
+  "total": 88.0,
+  "grade": "상"
+ },
+ "win_tags": [
+  "초과급락_적중"
+ ],
+ "combo_tags": false,
+ "hit_basis": {
+  "formScore": null,
+  "dropAmt": -78.4,
+  "dropScore": 100.0,
+  "inverse": false,
+  "inverseHorses": [
+   2,
+   4,
+   3
+  ],
+  "inverseHit": [
+   2
+  ],
+  "confidence": 96.0,
+  "reason": "전적유력마 2번 적중 · 2+4 복승 급락(-78.4%) → 2번 입상 적중"
+ },
+ "signal_change_history": {
+  "changes": [],
+  "confirmed": [],
+  "candidates": [
+   3
+  ],
+  "events": {
+   "3": {
+    "first": {
+     "time": "11:45:29",
+     "minutes_before": 19
+    },
+    "count": 1,
+    "last": {
+     "time": "11:45:29",
+     "minutes_before": 19
+    }
+   }
+  },
+  "finalSignal": 3,
+  "finalConfirmed": false,
+  "excluded": {
+   "after_close": 0,
+   "next_race": 0
+  },
+  "validCount": 4
+ },
+ "pnl": -1000,
+ "stake": 1000,
+ "generated_at": "2026-12-19 12:16:06"
+}
