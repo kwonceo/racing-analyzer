@@ -15736,6 +15736,7 @@ def _conf_top1_ref(rk, an, curQ=None):
 DROP_KEY_REF_SPORTS = ("horse",)
 DROP_KEY_REF_BAND = (10.0, 30.0)
 DROP_KEY_REF_MAX = 3
+DROP_KEY_REF_TOP1_LOW = True   # [2026-12-18 대표 ②] 급락말 × 유력마 1위 짝은 10배 미만도 더한다(_drop_key_ref 주석)
 _DROP_KEY_REF_SKIP = re.compile(r"(小松島|고마쓰시마|고마츠시마|코마츠시마|오가키|大垣)")
 
 
@@ -15788,10 +15789,33 @@ def _drop_key_ref(rk, an, curQ=None):
                     continue
                 if lo <= o < hi:
                     found[pair] = {"combo": list(pair), "odds": round(o, 1), "drop": e, "key": k}
-        if not found:
+        out = sorted(found.values(), key=lambda x: x["odds"])[:DROP_KEY_REF_MAX]
+        # [2026-12-18 대표 「급락말은 유력마 1위랑 짝을 넣어」 → ② 선택] 유력마 1위와의 짝은 10배 미만도 더한다(상한과 별도).
+        #   실물: 소노다 9R(12/18) 6번 급락 · 1위 9번 — 6+9 8.2배가 구간 밖이라 빠지고 6+4 22.2배만 남았다(결과 4-8-6).
+        #   소급(8~12월 경마 5,697경주 · 발주 2~5분 전 배당 · 명단 밖 · 구좌=조합1 · 정제 없음):
+        #     현행 10,894구좌 적중 472 3제외 70.7(65/61/80) → 더하면 12,312구좌 적중 660 3제외 70.5(65/63/79)
+        #     🔴 1위 짝 10배+ 까지 넣으면 61.8 · 1위만으로 바꾸면 56.8 ⇒ 10배 미만만
+        #   🔧 되돌리기: DROP_KEY_REF_TOP1_LOW = False · 계수기 drop_key_ref_top1
+        if DROP_KEY_REF_TOP1_LOW and kh:
+            k1 = kh[0]
+            for e in ed:
+                if e == k1:
+                    continue
+                pair = (min(e, k1), max(e, k1))
+                if pair in have or any(tuple(x["combo"]) == pair for x in out):
+                    continue
+                try:
+                    o = float(curQ.get(pair))
+                except (TypeError, ValueError):
+                    continue
+                if 0 < o < lo:
+                    out.append({"combo": list(pair), "odds": round(o, 1), "drop": e, "key": k1, "top1Low": True})
+                    _gate_hit("drop_key_ref_top1", rk, "%d+%d %.1f배" % (pair[0], pair[1], o))
+            out = sorted(out, key=lambda x: x["odds"])
+        if not out:
             return None
         _gate_hit("drop_key_ref", rk, None)
-        return sorted(found.values(), key=lambda x: x["odds"])[:DROP_KEY_REF_MAX]
+        return out
     except Exception:
         return None
 
@@ -43756,7 +43780,8 @@ def _kakao_card_v2(rk, phase, an):
     # 🎯 한방 승부 — 종전 본문과 같은 조건(경마 · 한국 제외 · ⚡ 짝 있음 · 집중도 < HANBANG_CONC_MAX)
     hb = None
     try:
-        _dkr = [x for x in (cp.get("dropKeyRef") or []) if isinstance(x, dict) and x.get("combo")]
+        _dkr = [x for x in (cp.get("dropKeyRef") or []) if isinstance(x, dict) and x.get("combo")
+                and not x.get("top1Low")]   # [2026-12-18] 1위 10배 미만 짝은 한방 승부에 안 넣는다(한방은 10~30배로 잰 것)
         if _dkr and HANBANG_SLOT_ENABLED and sport == "horse" and not _is_korea_rk(rk):
             _gate_hit("hanbang_slot", rk, reach_only=True)
             _hb_conc = _qmap_conc((_triple_load().get(rk) or {}).get("quinella"))
@@ -44042,22 +44067,27 @@ def _kakao_rich_message(rk, phase, an):
     # [⚡ 급락마 × 유력마 짝 참고 (2026-09-26 대표 승인)] 경마 · 10~30배 · 명단 밖 · 해당 짝 전부 최대 3(_drop_key_ref 주석)
     try:
         _dkr = [x for x in (cp.get("dropKeyRef") or []) if isinstance(x, dict) and x.get("combo")]
+        _dkr_hb = [x for x in _dkr if not x.get("top1Low")]   # [2026-12-18] 한방 승부는 10~30배 짝만(종전 그대로)
         _hb_conc = None
-        if _dkr and HANBANG_SLOT_ENABLED and str(an.get("sport") or "") == "horse" and not _is_korea_rk(rk):
+        if _dkr_hb and HANBANG_SLOT_ENABLED and str(an.get("sport") or "") == "horse" and not _is_korea_rk(rk):
             _gate_hit("hanbang_slot", rk, reach_only=True)
             _hb_conc = _qmap_conc((_triple_load().get(rk) or {}).get("quinella"))
-        if _dkr and _hb_conc is not None and _hb_conc < HANBANG_CONC_MAX:
+        if _dkr_hb and _hb_conc is not None and _hb_conc < HANBANG_CONC_MAX:
             lines.append("🎯 한방 승부 (돈이 흩어진 경주): " + " · ".join(
-                "%s (%s배)" % ("+".join(map(str, x["combo"])), x.get("odds")) for x in _dkr))
+                "%s (%s배)" % ("+".join(map(str, x["combo"])), x.get("odds")) for x in _dkr_hb))
             lines.append("  ※ 맞힐 확률은 낮고 배당은 큰 자리 · 시험 중(적중 30건에 판정)")
-            _gate_hit("hanbang_slot", rk, "집중도 %.2f · %d장" % (_hb_conc, len(_dkr)))
+            _gate_hit("hanbang_slot", rk, "집중도 %.2f · %d장" % (_hb_conc, len(_dkr_hb)))
+            _dkr_low = [x for x in _dkr if x.get("top1Low")]
+            if _dkr_low:
+                lines.append("⚡ 급락×유력 짝 · 참고: " + " · ".join(
+                    "%s (%s배)" % ("+".join(map(str, x["combo"])), x.get("odds")) for x in _dkr_low))
             try:
                 _hb_dir = os.path.join(os.path.dirname(__file__), "logs", "hanbang")
                 os.makedirs(_hb_dir, exist_ok=True)
                 with open(os.path.join(_hb_dir, time.strftime("%Y%m%d") + ".jsonl"), "a", encoding="utf-8") as _hbf:
                     _hbf.write(json.dumps({"at": time.strftime("%H:%M:%S"), "rk": rk, "phase": phase,
                                            "conc": _hb_conc,
-                                           "combos": [[list(x["combo"]), x.get("odds")] for x in _dkr]},
+                                           "combos": [[list(x["combo"]), x.get("odds")] for x in _dkr_hb]},
                                           ensure_ascii=False) + "\n")
             except Exception:
                 pass
