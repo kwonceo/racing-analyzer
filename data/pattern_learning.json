@@ -4693,11 +4693,11 @@
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 24066,
+      "count": 24068,
       "hit": 3356
     },
     "전체부진마": {
-      "count": 37506,
+      "count": 37510,
       "hit": 9486
     },
     "대규모급락": {
@@ -4708,11 +4708,11 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13440,
+      "count": 13442,
       "hit": 6130
     },
     "급락동반": {
-      "count": 1032,
+      "count": 1034,
       "hit": 287
     }
   },
@@ -5086,26 +5086,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5849,
+    "count": 5850,
     "hit": 4316,
     "cases": [
-      {
-        "race": "미즈사와 3경주",
-        "date": "2026-12-14",
-        "smart_horses": [
-          1,
-          2,
-          8
-        ],
-        "placed": [
-          1,
-          8
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 6.0,
-        "high_odds": false
-      },
       {
         "race": "오다와라 3경주",
         "date": "2026-12-14",
@@ -6596,6 +6579,20 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 7.1,
+        "high_odds": false
+      },
+      {
+        "race": "사가 2경주",
+        "date": "2026-12-19",
+        "smart_horses": [
+          7,
+          5,
+          9
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
