@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "사가 1경주",
-      "horse_no": 7,
-      "recent_avg": 9.0,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-13"
-    },
-    {
-      "race": "사가 1경주",
       "horse_no": 5,
       "recent_avg": 4.3,
       "win_place": 3,
@@ -4691,16 +4681,26 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-19"
+    },
+    {
+      "race": "코치 7경주",
+      "horse_no": 7,
+      "recent_avg": 4.6,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-19"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 24130,
+      "count": 24137,
       "hit": 3361
     },
     "전체부진마": {
-      "count": 37599,
-      "hit": 9507
+      "count": 37608,
+      "hit": 9508
     },
     "대규모급락": {
       "count": 1,
@@ -4710,8 +4710,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13469,
-      "hit": 6146
+      "count": 13471,
+      "hit": 6147
     },
     "급락동반": {
       "count": 1034,
@@ -5088,21 +5088,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5855,
-    "hit": 4319,
+    "count": 5856,
+    "hit": 4320,
     "cases": [
-      {
-        "race": "오다와라 10경주",
-        "date": "2026-12-14",
-        "smart_horses": [
-          6
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": 1.6,
-        "high_odds": false
-      },
       {
         "race": "카나자와 2경주",
         "date": "2026-12-14",
@@ -6604,6 +6592,23 @@
         "trifecta_odds": null,
         "quinella_odds": 8.0,
         "high_odds": false
+      },
+      {
+        "race": "코치 7경주",
+        "date": "2026-12-19",
+        "smart_horses": [
+          6,
+          9,
+          10,
+          3
+        ],
+        "placed": [
+          9
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 23.8,
+        "high_odds": true
       }
     ],
     "rate": 73.8,
