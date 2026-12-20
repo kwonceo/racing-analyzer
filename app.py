@@ -3782,6 +3782,10 @@ def _do_triple_ingest(rk, q, x, tr, win, sport=None, category=None, source=None,
     #   ⚠ 임계는 **100% 만** 센다 — 두수가 같고 인기가 비슷하면 90% 는 우연히 날 수 있다.
     #     45조합이 **전부** 같은 것은 정상적으로 나오지 않는다. 분포 확인용으로 95·90 도 함께 센다.
     _twin_drop = None
+    # 🔴 [2026-12-20] 조합 10개 미만이면 아래 if 를 건너뛰는데, 그 뒤 계수기 줄이 이 값을 읽어
+    #   UnboundLocalError 가 매번 「[배당 지문 대조] 실패」로 묻혔다. None = 대조 안 함(계수기도 안 셈).
+    _twin_cands = None
+    _twin_best = 0.0
     try:
         if q and len(q) >= 10:
             # 🔴 [2026-08-28] **도달·최고일치율 계수기** — 없으면 「안 걸렸다」의 원인을 못 가른다.
@@ -3855,7 +3859,9 @@ def _do_triple_ingest(rk, q, x, tr, win, sport=None, category=None, source=None,
                             and not _twin_src_trusted(source)):
                         _twin_drop = (_ork, _same, len(_com))
                     break
-        if _twin_cands and _twin_best < 0.90:
+        if _twin_cands is None:
+            pass                                  # 조합 10개 미만 — 대조 대상 아님
+        elif _twin_cands and _twin_best < 0.90:
             _gate_hit("odds_twin_nomatch", rk,
                       "후보 %d경주 · 최고 일치 %.0f%%" % (_twin_cands, _twin_best * 100),
                       once_key=rk)
@@ -21449,8 +21455,10 @@ def _validate_race_result(data, rk=None):
     nums = [res.get(k) for k in ("1st", "2nd", "3rd", "4th") if res.get(k) not in (None, "")]
     for n in nums:
         try:
-            if not (1 <= int(n) <= 16):
-                errs.append(f"마번 범위 초과: {n}(1~16)")
+            # 🔴 [2026-12-20] 16 → 18 — 중앙(JRA)은 18두까지 나온다(_SPORT_MAX_NO horse 18 과 맞춤).
+            #   종전엔 17·18번이 3착 안에 들면 정상 결과가 「검증 실패」·AI 학습 「제외」가 됐다.
+            if not (1 <= int(n) <= 18):
+                errs.append(f"마번 범위 초과: {n}(1~18)")
         except (TypeError, ValueError):
             errs.append(f"마번 숫자 아님: {n}")
     if len(nums) != len(set(int(n) for n in nums if str(n).lstrip('-').isdigit())):
@@ -21957,7 +21965,7 @@ def _ai_quality_score(data):
         n = res.get(k)
         if n not in (None, ""):
             try:
-                if not (1 <= int(n) <= 16):
+                if not (1 <= int(n) <= 18):   # [2026-12-20] 16 → 18(JRA 18두)
                     errors.append(f"마번 범위 초과: {k}={n}")
             except (TypeError, ValueError):
                 errors.append(f"마번 숫자 아님: {k}={n}")
