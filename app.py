@@ -3505,6 +3505,9 @@ def _bettype_guard(kind, combos, label):
     return []
 
 
+CYCLE_MAXNO_GUARD = True   # [2026-12-20] 마번 10+ 배당이 cycle 로 오면 경마로 정정(_do_triple_ingest 주석)
+
+
 def _combo_max_no(*sources):
     """[종목 증거판정용] 배당 조합(복승·쌍승·삼복승)에 등장하는 최대 마번을 추출.
     입력 포맷 무관(리스트 [{combo,odds}]·딕셔너리 {'a+b':odds}·{'a-b':odds}·튜플키) 방어 —
@@ -3912,6 +3915,28 @@ def _do_triple_ingest(rk, q, x, tr, win, sport=None, category=None, source=None,
                 sport, category = "boat", "boat"
     except Exception as _be0:
         print("[종목 정정·경정] 실패(무시):", _be0)
+    # 🔴 [2026-12-20 대표 「2번이 복병으로 잡혔다가 빠졌다」] 마번 10번+ 가 있는 배당은 경륜일 수 없다(경륜 최대 9명).
+    #   실사고: 추쿄 5R(17두) — 확장이 「중경 5경주」를 cycle 로 보내 netkeiba(horse) 틱과 번갈아
+    #   [종목 전환 완전 초기화]가 매 틱 돌았고, 초기화 직후 분석이 유력마 1·2 로 뒤집혀 2번이 화면에 잠깐 떴다.
+    #   ⇒ 경마로 정정한다(JRA 경기장명이면 japan_central · 아니면 japan_local). 경륜 키(「…경륜」)·한국은 위 가드가 먼저 처리.
+    #   🔧 되돌리기: CYCLE_MAXNO_GUARD = False · 계수기 cycle_maxno_fix
+    try:
+        if CYCLE_MAXNO_GUARD and (sport == "cycle" or category == "cycle") and not _KRA_TRACK_RE.search(str(rk)) \
+                and "경륜" not in str(rk):
+            _mxc = _combo_max_no(q, x, tr)
+            if _mxc > 9:
+                _cvc = ""
+                try:
+                    _cvc = _area_num(str(rk))[0] or ""
+                except Exception:
+                    _cvc = ""
+                _ncat = "japan_central" if (_cvc and any(_t in _cvc for _t in _JRA_TRACKS)) else "japan_local"
+                print("[종목 정정] %s: 마번 최대 %d → 경륜 불가 → sport=horse·category=%s (기존 sport=%s·cat=%s · src=%s)"
+                      % (rk, _mxc, _ncat, sport, category, str(source or "")[:40]))
+                _gate_hit("cycle_maxno_fix", rk, "마번 %d · %s" % (_mxc, str(source or "")[:40]))
+                sport, category = "horse", _ncat
+    except Exception as _cme:
+        print("[종목 정정·마번] 실패(무시):", _cme)
     # ══ 🔴 [2026-08-01 · 승인 B] 중앙경마 오분류 가드 — **경기장명으로 확정한다** ══════════
     #   증상: 지방경마(몬베츠·소노다·오오이·나고야·카와사키 …)가 `japan_central` 로 저장돼
     #     **중앙경마 탭에 지방이 뜬다.** 실측 **151건**(실제 JRA 는 15건뿐).
