@@ -2,22 +2,6 @@
   "patterns": [
     {
       "race": "코치 12경주",
-      "horse_no": 2,
-      "recent_avg": 7.4,
-      "win_place": 1,
-      "conditions": [],
-      "date": "2026-12-13"
-    },
-    {
-      "race": "코치 12경주",
-      "horse_no": 10,
-      "recent_avg": 8.0,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-13"
-    },
-    {
-      "race": "코치 12경주",
       "horse_no": 12,
       "recent_avg": 7.8,
       "win_place": 2,
@@ -4694,16 +4678,36 @@
         "복승이상감지"
       ],
       "date": "2026-12-20"
+    },
+    {
+      "race": "오비히로 4경주",
+      "horse_no": 3,
+      "recent_avg": 4.5,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-20"
+    },
+    {
+      "race": "오비히로 4경주",
+      "horse_no": 9,
+      "recent_avg": 6.2,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-20"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 24299,
+      "count": 24305,
       "hit": 3383
     },
     "전체부진마": {
-      "count": 37852,
-      "hit": 9567
+      "count": 37861,
+      "hit": 9569
     },
     "대규모급락": {
       "count": 1,
@@ -4713,8 +4717,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13553,
-      "hit": 6184
+      "count": 13556,
+      "hit": 6186
     },
     "급락동반": {
       "count": 1038,
