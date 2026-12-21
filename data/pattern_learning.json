@@ -2,24 +2,6 @@
   "patterns": [
     {
       "race": "오비히로 11경주",
-      "horse_no": 7,
-      "recent_avg": 4.0,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-14"
-    },
-    {
-      "race": "오비히로 11경주",
-      "horse_no": 2,
-      "recent_avg": 5.4,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-14"
-    },
-    {
-      "race": "오비히로 11경주",
       "horse_no": 3,
       "recent_avg": 4.8,
       "win_place": 2,
@@ -4684,16 +4666,34 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-21"
+    },
+    {
+      "race": "미즈사와 5경주",
+      "horse_no": 6,
+      "recent_avg": 6.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-21"
+    },
+    {
+      "race": "미즈사와 5경주",
+      "horse_no": 1,
+      "recent_avg": 4.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-21"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 24515,
-      "hit": 3415
+      "count": 24521,
+      "hit": 3416
     },
     "전체부진마": {
-      "count": 38172,
-      "hit": 9645
+      "count": 38180,
+      "hit": 9647
     },
     "대규모급락": {
       "count": 1,
@@ -4703,8 +4703,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13657,
-      "hit": 6230
+      "count": 13659,
+      "hit": 6231
     },
     "급락동반": {
       "count": 1038,
