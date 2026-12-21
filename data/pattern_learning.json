@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "카사마츠 5경주",
-      "horse_no": 8,
-      "recent_avg": 6.4,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-15"
-    },
-    {
-      "race": "카사마츠 5경주",
       "horse_no": 5,
       "recent_avg": 4.2,
       "win_place": 1,
@@ -4674,16 +4664,26 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-12-21"
+    },
+    {
+      "race": "사가 2경주",
+      "horse_no": 8,
+      "recent_avg": 4.4,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-21"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 24599,
+      "count": 24605,
       "hit": 3430
     },
     "전체부진마": {
-      "count": 38297,
-      "hit": 9676
+      "count": 38305,
+      "hit": 9677
     },
     "대규모급락": {
       "count": 1,
@@ -4693,8 +4693,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13698,
-      "hit": 6246
+      "count": 13700,
+      "hit": 6247
     },
     "급락동반": {
       "count": 1038,
@@ -5071,26 +5071,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5887,
-    "hit": 4342,
+    "count": 5888,
+    "hit": 4343,
     "cases": [
-      {
-        "race": "카나자와 3경주",
-        "date": "2026-12-15",
-        "smart_horses": [
-          6,
-          4,
-          7,
-          1
-        ],
-        "placed": [
-          6
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 5.2,
-        "high_odds": false
-      },
       {
         "race": "카사마츠 9경주",
         "date": "2026-12-15",
@@ -6604,6 +6587,22 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 5.2,
+        "high_odds": false
+      },
+      {
+        "race": "사가 2경주",
+        "date": "2026-12-21",
+        "smart_horses": [
+          5,
+          3,
+          10
+        ],
+        "placed": [
+          10
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
