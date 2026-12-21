@@ -1,22 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오비히로 12경주",
-      "horse_no": 4,
-      "recent_avg": 8.0,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-14"
-    },
-    {
-      "race": "오비히로 12경주",
-      "horse_no": 5,
-      "recent_avg": 8.2,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-14"
-    },
-    {
       "race": "미즈사와 1경주",
       "horse_no": 3,
       "recent_avg": 7.0,
@@ -4684,16 +4668,32 @@
         "복승이상감지"
       ],
       "date": "2026-12-21"
+    },
+    {
+      "race": "우라와 3경주",
+      "horse_no": 10,
+      "recent_avg": 5.2,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-21"
+    },
+    {
+      "race": "우라와 3경주",
+      "horse_no": 11,
+      "recent_avg": 7.4,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-21"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 24528,
-      "hit": 3416
+      "count": 24535,
+      "hit": 3418
     },
     "전체부진마": {
-      "count": 38191,
-      "hit": 9650
+      "count": 38199,
+      "hit": 9652
     },
     "대규모급락": {
       "count": 1,
@@ -4703,7 +4703,7 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13663,
+      "count": 13664,
       "hit": 6234
     },
     "급락동반": {
@@ -5081,24 +5081,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5882,
-    "hit": 4340,
+    "count": 5883,
+    "hit": 4341,
     "cases": [
-      {
-        "race": "마쓰사카 3경주",
-        "date": "2026-12-15",
-        "smart_horses": [
-          3,
-          6
-        ],
-        "placed": [
-          3
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 1.4,
-        "high_odds": false
-      },
       {
         "race": "오다와라 6경주",
         "date": "2026-12-15",
@@ -6617,6 +6602,23 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 1.6,
+        "high_odds": false
+      },
+      {
+        "race": "우라와 3경주",
+        "date": "2026-12-21",
+        "smart_horses": [
+          3,
+          8,
+          6,
+          12
+        ],
+        "placed": [
+          12
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 6.2,
         "high_odds": false
       }
     ],
