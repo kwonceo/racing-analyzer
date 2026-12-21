@@ -1,26 +1,6 @@
 {
   "patterns": [
     {
-      "race": "카사마츠 5경주",
-      "horse_no": 5,
-      "recent_avg": 4.2,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-15"
-    },
-    {
-      "race": "미즈사와 6경주",
-      "horse_no": 3,
-      "recent_avg": 6.2,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-15"
-    },
-    {
       "race": "미즈사와 6경주",
       "horse_no": 7,
       "recent_avg": 5.8,
@@ -4674,16 +4654,36 @@
         "복승이상감지"
       ],
       "date": "2026-12-21"
+    },
+    {
+      "race": "우라와 7경주",
+      "horse_no": 10,
+      "recent_avg": 4.6,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-21"
+    },
+    {
+      "race": "우라와 7경주",
+      "horse_no": 11,
+      "recent_avg": 4.0,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-21"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 24605,
+      "count": 24613,
       "hit": 3430
     },
     "전체부진마": {
-      "count": 38305,
-      "hit": 9677
+      "count": 38316,
+      "hit": 9679
     },
     "대규모급락": {
       "count": 1,
@@ -4693,8 +4693,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13700,
-      "hit": 6247
+      "count": 13703,
+      "hit": 6249
     },
     "급락동반": {
       "count": 1038,
