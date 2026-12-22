@@ -19134,6 +19134,8 @@ def _raw_profile_snapshot(rk):
         "trackCond": s.get("trackCond"),
         "fieldSize": len(hs) or None,
         "line": s.get("line") or None,                 # 경륜 라인 원본(並び)
+        "lineGroups": s.get("lineGroups") or None,     # [2026-12-22] 라인 구분(keirin.jp ichi 빈칸 · 발주 전 수집분만)
+        "lineKeitai": s.get("lineKeitai") or None,     # 라인 형태(四分戦·先行一車·ライン無し …)
         "tendency": s.get("tendency") or None,         # 경륜장 결정수 경향
     }
     rows = []
@@ -31158,6 +31160,8 @@ def _keirin_autocollect_form(rk, jo, ymd, race):
             # [경륜 특화①·③] 경주 단위 데이터도 함께 저장: 라인(並び)·경륜장 결정수 경향·총평(파싱분 보존).
             sdb[rk] = {"horses": horses, "t": time.time(), "source": "keirin",
                        "line": card.get("line") or [], "tendency": card.get("tendency") or {},
+                       "lineGroups": card.get("lineGroups") or None,   # [2026-12-22] keirin.jp 라인 구분(ichi 빈칸)
+                       "lineKeitai": card.get("lineKeitai") or None,
                        "comment": card.get("comment") or ""}
             _starters_save(sdb)
             print(f"[경륜 전적·자동] {rk}: {len(horses)}두 수집(競走得点·절대등급 A/B/C/D"
@@ -40582,13 +40586,34 @@ def _keirinjp_card(jo, ymd, rno):
             "prev2": _meet_txt(_tyo[1]) if len(_tyo) > 1 else "",
         })
     line = []
+    line_groups, line_keitai = [], None
     try:
-        _nb = ((_keirinjp_json("encp=%s&type=JSJ005" % enc) or {}).get("narabiyoso") or {}).get("shaban") or []
+        _nbo = (_keirinjp_json("encp=%s&type=JSJ005" % enc) or {}).get("narabiyoso") or {}
+        _nb = _nbo.get("shaban") or []
         line = [int(s["shaban"]) for s in sorted(_nb, key=lambda s: int(s.get("ichi") or 99)) if str(s.get("shaban") or "").isdigit()]
+        # 🔴 [2026-12-22] **라인 구분선 보존** — 並び 위치(ichi)가 라인이 바뀌는 곳에서 한 칸 건너뛴다
+        #   (실물 카와사키 5R 四分戦: ichi 1·2 / 4·5·6 / 8·9 / 11·12). 종전엔 순서만 쓰고 빈칸을 버려
+        #   라인을 각질로 추정했다(카와사키 4R 12/21 · 9번 「両」을 젖히기형으로 읽어 3-9-2 가 갈림).
+        #   ⚠ 저장만 한다 — 추천의 라인 묶음(_simulate_race_flow_keirin)은 아직 종전 추정을 쓴다(승인 사항).
+        #   ⚠ keirin.jp 는 경주가 끝나면 이 값을 비운다 → 발주 전 수집분만 남는다(소급 불가).
+        _cur, _prev = [], None
+        for s in sorted(_nb, key=lambda s: int(s.get("ichi") or 99)):
+            if not str(s.get("shaban") or "").isdigit() or not str(s.get("ichi") or "").isdigit():
+                continue
+            _i = int(s["ichi"])
+            if _prev is not None and _i - _prev > 1 and _cur:
+                line_groups.append(_cur)
+                _cur = []
+            _cur.append(int(s["shaban"]))
+            _prev = _i
+        if _cur:
+            line_groups.append(_cur)
+        line_keitai = _nbo.get("lineKeitai") or None
     except Exception:
         line = []
     return {"venue": KEIRIN_JO.get(str(jo)) or "", "race_no": int(rno), "race_name": "", "dist": "", "post": "",
-            "tendency": {}, "riders": riders, "line": line, "comment": "", "src": "keirin.jp"}
+            "tendency": {}, "riders": riders, "line": line, "lineGroups": line_groups, "lineKeitai": line_keitai,
+            "comment": "", "src": "keirin.jp"}
 
 
 # [한국경마 스케줄] KRA 배당 API로 오늘 개최 경주 감지 → 전체 경주 탭 병합용 트랙 리스트.
