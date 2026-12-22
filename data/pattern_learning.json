@@ -1,25 +1,6 @@
 {
   "patterns": [
     {
-      "race": "카와사키 6경주",
-      "horse_no": 2,
-      "recent_avg": 5.0,
-      "win_place": 2,
-      "conditions": [
-        "급락56%",
-        "복승이상감지"
-      ],
-      "date": "2026-12-16"
-    },
-    {
-      "race": "카와사키 7경주",
-      "horse_no": 5,
-      "recent_avg": 8.4,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-16"
-    },
-    {
       "pattern": "대규모급락",
       "raceKey": "마쓰도 6경주",
       "total_combos_dropped": 8,
@@ -4658,16 +4639,34 @@
         "복승이상감지"
       ],
       "date": "2026-12-22"
+    },
+    {
+      "race": "우라와 9경주",
+      "horse_no": 4,
+      "recent_avg": 5.2,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-22"
+    },
+    {
+      "race": "우라와 9경주",
+      "horse_no": 7,
+      "recent_avg": 5.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-22"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 25003,
-      "hit": 3478
+      "count": 25009,
+      "hit": 3479
     },
     "전체부진마": {
-      "count": 38893,
-      "hit": 9826
+      "count": 38900,
+      "hit": 9828
     },
     "대규모급락": {
       "count": 1,
@@ -4677,8 +4676,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13890,
-      "hit": 6348
+      "count": 13891,
+      "hit": 6349
     },
     "급락동반": {
       "count": 1038,
@@ -5055,26 +5054,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5917,
+    "count": 5918,
     "hit": 4363,
     "cases": [
-      {
-        "race": "카와사키 2경주",
-        "date": "2026-12-16",
-        "smart_horses": [
-          4,
-          1,
-          5
-        ],
-        "placed": [
-          4,
-          5
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 3.1,
-        "high_odds": false
-      },
       {
         "race": "구루메 1경주",
         "date": "2026-12-16",
@@ -6597,6 +6579,19 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 1.1,
+        "high_odds": false
+      },
+      {
+        "race": "우라와 9경주",
+        "date": "2026-12-22",
+        "smart_horses": [
+          10,
+          9
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": 3.5,
         "high_odds": false
       }
     ],
