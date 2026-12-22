@@ -1,36 +1,6 @@
 {
   "patterns": [
     {
-      "race": "미즈사와 5경주",
-      "horse_no": 3,
-      "recent_avg": 4.4,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-16"
-    },
-    {
-      "race": "미즈사와 5경주",
-      "horse_no": 6,
-      "recent_avg": 4.6,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-16"
-    },
-    {
-      "race": "미즈사와 5경주",
-      "horse_no": 8,
-      "recent_avg": 6.2,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-16"
-    },
-    {
       "race": "카사마츠 5경주",
       "horse_no": 4,
       "recent_avg": 5.0,
@@ -4670,16 +4640,46 @@
       "win_place": 3,
       "conditions": [],
       "date": "2026-12-22"
+    },
+    {
+      "race": "카나자와 1경주",
+      "horse_no": 4,
+      "recent_avg": 5.8,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-22"
+    },
+    {
+      "race": "카나자와 1경주",
+      "horse_no": 1,
+      "recent_avg": 4.6,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-22"
+    },
+    {
+      "race": "카나자와 1경주",
+      "horse_no": 5,
+      "recent_avg": 5.8,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-22"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 24869,
+      "count": 24876,
       "hit": 3463
     },
     "전체부진마": {
-      "count": 38689,
-      "hit": 9776
+      "count": 38700,
+      "hit": 9779
     },
     "대규모급락": {
       "count": 1,
@@ -4689,8 +4689,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13820,
-      "hit": 6313
+      "count": 13824,
+      "hit": 6316
     },
     "급락동반": {
       "count": 1038,
