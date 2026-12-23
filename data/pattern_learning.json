@@ -1,26 +1,6 @@
 {
   "patterns": [
     {
-      "race": "카사마츠 6경주",
-      "horse_no": 5,
-      "recent_avg": 6.2,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-18"
-    },
-    {
-      "race": "소노다 6경주",
-      "horse_no": 9,
-      "recent_avg": 5.6,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-18"
-    },
-    {
       "race": "소노다 6경주",
       "horse_no": 1,
       "recent_avg": 6.4,
@@ -4645,16 +4625,34 @@
         "복승이상감지"
       ],
       "date": "2026-12-23"
+    },
+    {
+      "race": "카나자와 10경주",
+      "horse_no": 11,
+      "recent_avg": 4.2,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-23"
+    },
+    {
+      "race": "카나자와 10경주",
+      "horse_no": 2,
+      "recent_avg": 8.6,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-23"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 25317,
-      "hit": 3517
+      "count": 25323,
+      "hit": 3518
     },
     "전체부진마": {
-      "count": 39338,
-      "hit": 9929
+      "count": 39346,
+      "hit": 9931
     },
     "대규모급락": {
       "count": 1,
@@ -4664,8 +4662,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 14021,
-      "hit": 6412
+      "count": 14023,
+      "hit": 6413
     },
     "급락동반": {
       "count": 1042,
@@ -5042,24 +5040,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5965,
-    "hit": 4395,
+    "count": 5966,
+    "hit": 4396,
     "cases": [
-      {
-        "race": "다치카와 6경주",
-        "date": "2026-12-20",
-        "smart_horses": [
-          3,
-          4
-        ],
-        "placed": [
-          3
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "도요하시 7경주",
         "date": "2026-12-20",
@@ -6580,6 +6563,22 @@
         ],
         "placed": [
           7
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "카나자와 10경주",
+        "date": "2026-12-23",
+        "smart_horses": [
+          9,
+          11,
+          8
+        ],
+        "placed": [
+          11
         ],
         "hit": true,
         "trifecta_odds": null,
