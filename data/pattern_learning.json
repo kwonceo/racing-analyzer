@@ -2,14 +2,6 @@
   "patterns": [
     {
       "race": "카와사키 1경주",
-      "horse_no": 11,
-      "recent_avg": 7.6,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-17"
-    },
-    {
-      "race": "카와사키 1경주",
       "horse_no": 7,
       "recent_avg": 9.0,
       "win_place": 1,
@@ -4648,16 +4640,26 @@
         "복승이상감지"
       ],
       "date": "2026-12-23"
+    },
+    {
+      "race": "우라와 2경주",
+      "horse_no": 12,
+      "recent_avg": 5.2,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-23"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 25151,
+      "count": 25155,
       "hit": 3494
     },
     "전체부진마": {
-      "count": 39090,
-      "hit": 9870
+      "count": 39095,
+      "hit": 9871
     },
     "대규모급락": {
       "count": 1,
@@ -4667,8 +4669,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13939,
-      "hit": 6376
+      "count": 13940,
+      "hit": 6377
     },
     "급락동반": {
       "count": 1038,
@@ -5045,23 +5047,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5936,
+    "count": 5937,
     "hit": 4374,
     "cases": [
-      {
-        "race": "마쓰야마 4경주",
-        "date": "2026-12-19",
-        "smart_horses": [
-          2,
-          6,
-          4
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "도요하시 1경주",
         "date": "2026-12-19",
@@ -6591,6 +6579,20 @@
         "hit": false,
         "trifecta_odds": 4.1,
         "quinella_odds": 1.4,
+        "high_odds": false
+      },
+      {
+        "race": "우라와 2경주",
+        "date": "2026-12-23",
+        "smart_horses": [
+          8,
+          3,
+          9
+        ],
+        "placed": [],
+        "hit": false,
+        "trifecta_odds": null,
+        "quinella_odds": 5.9,
         "high_odds": false
       }
     ],
