@@ -1,32 +1,6 @@
 {
   "patterns": [
     {
-      "race": "카와사키 5경주",
-      "horse_no": 8,
-      "recent_avg": 6.0,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-17"
-    },
-    {
-      "race": "카와사키 6경주",
-      "horse_no": 2,
-      "recent_avg": 7.4,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-17"
-    },
-    {
-      "race": "카와사키 6경주",
-      "horse_no": 10,
-      "recent_avg": 6.8,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-17"
-    },
-    {
       "race": "카와사키 6경주",
       "horse_no": 3,
       "recent_avg": 7.4,
@@ -4644,16 +4618,44 @@
       "win_place": 2,
       "conditions": [],
       "date": "2026-12-23"
+    },
+    {
+      "race": "나고야 2경주",
+      "horse_no": 8,
+      "recent_avg": 4.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-23"
+    },
+    {
+      "race": "나고야 2경주",
+      "horse_no": 2,
+      "recent_avg": 6.4,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-23"
+    },
+    {
+      "race": "나고야 2경주",
+      "horse_no": 3,
+      "recent_avg": 6.2,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-23"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 25229,
-      "hit": 3505
+      "count": 25235,
+      "hit": 3506
     },
     "전체부진마": {
-      "count": 39193,
-      "hit": 9894
+      "count": 39203,
+      "hit": 9897
     },
     "대규모급락": {
       "count": 1,
@@ -4663,8 +4665,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 13964,
-      "hit": 6389
+      "count": 13968,
+      "hit": 6391
     },
     "급락동반": {
       "count": 1038,
@@ -5041,23 +5043,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 5949,
-    "hit": 4382,
+    "count": 5950,
+    "hit": 4383,
     "cases": [
-      {
-        "race": "사가 2경주",
-        "date": "2026-12-19",
-        "smart_horses": [
-          7,
-          5,
-          9
-        ],
-        "placed": [],
-        "hit": false,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "세이부엔 2경주",
         "date": "2026-12-19",
@@ -6575,6 +6563,22 @@
         "hit": false,
         "trifecta_odds": null,
         "quinella_odds": null,
+        "high_odds": false
+      },
+      {
+        "race": "나고야 2경주",
+        "date": "2026-12-23",
+        "smart_horses": [
+          3,
+          4,
+          6
+        ],
+        "placed": [
+          3
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": 2.4,
         "high_odds": false
       }
     ],
