@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "오비히로 2경주",
-      "horse_no": 7,
-      "recent_avg": 4.0,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-19"
-    },
-    {
-      "race": "오비히로 2경주",
       "horse_no": 1,
       "recent_avg": 5.4,
       "win_place": 1,
@@ -4637,16 +4627,26 @@
         "복승이상감지"
       ],
       "date": "2026-12-24"
+    },
+    {
+      "race": "소노다 7경주",
+      "horse_no": 5,
+      "recent_avg": 5.2,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-24"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 25444,
+      "count": 25448,
       "hit": 3534
     },
     "전체부진마": {
-      "count": 39514,
-      "hit": 9971
+      "count": 39519,
+      "hit": 9972
     },
     "대규모급락": {
       "count": 1,
@@ -4656,8 +4656,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 14070,
-      "hit": 6437
+      "count": 14071,
+      "hit": 6438
     },
     "급락동반": {
       "count": 1042,
