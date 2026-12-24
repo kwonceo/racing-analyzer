@@ -43705,6 +43705,110 @@ def _late_drop_ctx(rk):
         return None
 
 
+# 🟡 [2026-12-24 대표 「그림자 기록 붙여」] 경륜 「말 집중급락」 그림자 기록 — **발송·판정·추천 무개입**.
+#   정의(12/22 소급과 같다 · 문턱 고정 · 원칙 3): oddspark 틱(mb≥1·복승 있음) 중 마지막 틱이 mb≤3 ·
+#   기준 틱 = mb ≥ 마지막+3 인 것 중 가장 늦은 것 · 말마다 기준 200배 미만 조합 3개+의 평균 변화 ·
+#   경주 최대(가장 많이 내린 말) · 평균 ≤ −15% · 시장순위(마지막 틱 최저복승) 4위↓.
+#   소급 10~12월 5,300경주: 3착내 38.2 ↔ 기대 26.4(340두) · 복승 X+시장1·2위 680구좌 3제외 84.4(판정 불가 규모).
+#   기록 logs/conc_drop/<YYYYMMDD>.jsonl — 대상 말이 바뀔 때마다 한 줄(발주 전 시각·left 포함 · 원칙 27).
+#   채점은 tools/measure_conc_drop_shadow.py(마지막 줄 = 발주 전 최종 상태). 🔧 되돌리기: CONC_DROP_SHADOW_ENABLED = False
+CONC_DROP_SHADOW_ENABLED = True
+CONC_DROP_SPORTS = ("cycle",)
+CONC_DROP_TH = -0.15
+CONC_DROP_RANK_MIN = 4
+CONC_DROP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "conc_drop")
+_CONC_DROP_LAST = {}     # (날짜, rk) → 마지막으로 적은 서명(말 번호 또는 None)
+
+
+def _conc_drop_pick(snaps):
+    """순수 함수 — 스냅샷 목록에서 집중급락 말을 고른다. 반환 (pick|None, info)."""
+    sn = [s for s in (snaps or []) if isinstance(s, dict) and s.get("src") == "oddspark"
+          and s.get("minutes_before") is not None and s["minutes_before"] >= 1 and s.get("quinella")]
+    if len(sn) < 4:
+        return None, {"why": "틱 %d" % len(sn)}
+    last = sn[-1]
+    lmb = last["minutes_before"]
+    if lmb > 3:
+        return None, {"why": "마지막 mb %s" % lmb}
+    base = [s for s in sn if s["minutes_before"] >= lmb + 3]
+    if not base:
+        return None, {"why": "기준 틱 없음"}
+    b = base[-1]
+
+    def _qm(q):
+        out = {}
+        for k, v in (q or {}).items():
+            try:
+                a, c = (int(x) for x in str(k).replace("-", "+").split("+"))
+                if v:
+                    out[(min(a, c), max(a, c))] = float(v)
+            except (TypeError, ValueError):
+                pass
+        return out
+    q0, q1 = _qm(b["quinella"]), _qm(last["quinella"])
+    nos = set()
+    for k in q1:
+        nos |= set(k)
+    if not nos:
+        return None, {"why": "복승 없음"}
+    mn = {n: min((v for k, v in q1.items() if n in k), default=999.0) for n in nos}
+    rank = {n: i + 1 for i, n in enumerate(sorted(nos, key=lambda n: mn[n]))}
+    avg, ncomb = {}, {}
+    for n in nos:
+        ch = [(q1[k] - q0[k]) / q0[k] for k in q1 if k in q0 and n in k and q0[k] < 200]
+        if len(ch) >= 3:
+            avg[n] = sum(ch) / len(ch)
+            ncomb[n] = len(ch)
+    if not avg:
+        return None, {"why": "조합 3개+ 말 없음"}
+    x = min(avg, key=lambda n: avg[n])
+    info = {"lastMb": lmb, "baseMb": b["minutes_before"], "lastT": last.get("t") or last.get("timestamp"),
+            "max": x, "maxAvg": round(avg[x] * 100, 1), "maxRank": rank[x]}
+    if avg[x] > CONC_DROP_TH or rank[x] < CONC_DROP_RANK_MIN:
+        return None, info
+    top = sorted(nos, key=lambda n: mn[n])[:2]
+    pairs = []
+    for m in top:
+        k = (min(x, m), max(x, m))
+        pairs.append({"combo": list(k), "odds": q1.get(k), "base": q0.get(k)})
+    return {"no": x, "avg": round(avg[x] * 100, 1), "rank": rank[x], "nComb": ncomb[x],
+            "mkt12": top, "pairs": pairs}, info
+
+
+def _conc_drop_shadow(rk, an):
+    """경륜 집중급락 그림자 기록 — 회원 발송 없음. 실패는 전부 삼키되 계수기로 센다(원칙 21·23)."""
+    if not CONC_DROP_SHADOW_ENABLED or not isinstance(an, dict):
+        return
+    if str(an.get("sport") or "") not in CONC_DROP_SPORTS:
+        return
+    try:
+        _gate_hit("conc_drop_shadow", rk, "도달", reach_only=True)
+        _lp = _analysis_log_path(rk)
+        _lp = _lp[0] if isinstance(_lp, tuple) else _lp
+        _od = _hist_read_any(_lp.replace(os.sep + "analysis_log" + os.sep,
+                                         os.sep + "odds_history" + os.sep)) or {}
+        pick, info = _conc_drop_pick(_od.get("snapshots") or [])
+        dk = (time.strftime("%Y%m%d"), rk)
+        sig = pick["no"] if pick else None
+        if dk not in _CONC_DROP_LAST and sig is None:
+            return                                   # 아직 한 번도 안 뜬 경주는 안 적는다
+        if _CONC_DROP_LAST.get(dk, "∅") == sig:
+            return
+        _CONC_DROP_LAST[dk] = sig
+        _dl = _od.get("deadline_epoch")
+        if pick:
+            _gate_hit("conc_drop_shadow", rk, "%d번 평균 %.1f%% · 시장 %d위" % (pick["no"], pick["avg"], pick["rank"]))
+        os.makedirs(CONC_DROP_DIR, exist_ok=True)
+        with io.open(os.path.join(CONC_DROP_DIR, dk[0] + ".jsonl"), "a", encoding="utf-8") as _f:
+            _f.write(json.dumps({"t": time.time(), "at": time.strftime("%H:%M:%S"), "rk": rk,
+                                 "left": (round(float(_dl) - time.time()) if _dl else None),
+                                 "pick": pick, "info": info}, ensure_ascii=False) + "\n")
+        if pick:
+            print("[집중급락·그림자] %s %d번 평균 %.1f%% 시장 %d위 (발송 없음)" % (rk, pick["no"], pick["avg"], pick["rank"]))
+    except Exception as _cde:
+        _gate_hit("conc_drop_shadow_err", rk, str(_cde)[:60], reach_only=True)
+
+
 def _late_drop_alert(rk, an, db):
     """마감 직전 진성 급락을 **별도 알림**으로 보낸다. 판정·추천 경로 무개입."""
     if not LATE_DROP_ALERT_ENABLED or _LATE_DROP is None or (time.strftime("%Y%m%d"), rk) in _LATE_DROP_SENT:
@@ -43716,6 +43820,10 @@ def _late_drop_alert(rk, an, db):
     if not isinstance(an, dict):
         _gate_hit("late_drop", rk, "컨텍스트 없음", reach_only=True)
         return
+    try:
+        _conc_drop_shadow(rk, an)          # [2026-12-24] 경륜 집중급락 그림자 기록(발송 없음)
+    except Exception:
+        pass
     if str((an or {}).get("sport") or "") not in LATE_DROP_SPORTS:
         return
     try:
