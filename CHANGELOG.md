@@ -10,6 +10,7 @@
 ## v2.4.0 (2026-07-20) — 그리드 파서·타임락 성적표·정직한 회수율 · **현재 최신**
 
 ### 추가된 기능
+- **한국 일정·발주시각을 마사회 경주계획표(`API72_2/racePlan_2` · `schStTime`)에서 받는다 · PDF 없이** — `_kra_race_plan` · `_kra_schedule` 가 계획표를 먼저 써 `today_schedule.json` 에 한국 전 경주·`postTime`(postEpoch 는 비움 · `planEpoch` 보관) · `_korea_kakao_targets` 는 PDF 세션이 없거나 오늘 것이 아니면 계획표로 폴백(KRA 30초 감시 자동등록은 즉시 · 회원 T-5 카톡 폴백은 `KRA_PLAN_KAKAO=False` 로 승인 대기) · 계수기 `kra_race_plan`·`korea_sched_plan`·`korea_targets_plan`·`korea_plan_kakao_hold` · 대조: 과거 PDF 발주시각 386경주 중 382 일치(나머지 4 = PDF 판독 오류) · 12/25 배당판 마감 4/4 · 🔧 되돌리기 `KRA_PLAN_ENABLED = False`
 - 한국 경마 방송 장면 `tools/youtube/korea_board.py`(127.0.0.1:8016) — 발주 카운트다운 · 분석기 축·상대·복승 명단(발주 뒤 고정) · 결과 착순·적중 · 마사회 공식 복승 배당(경주 후 API) · 오늘 적중 n/m · 경주 전 배당 = 배당판 실시간 참고값(대표 12/25 결정 · 출처 이름 미표시 · 상한 100 제외) · 복승 인기 8 · 5분 전 대비(2026-12-25)
 - 경륜 「말 집중급락」 그림자 기록 `_conc_drop_shadow` — 마지막 3분 그 말 복승 조합 평균 −15%↓ · 경주 최대 · 시장 4위↓(12/22 소급 정의 고정) · `logs/conc_drop/<날짜>.jsonl` · 계수기 `conc_drop_shadow` · 회원 발송·판정 무개입 · 채점 `tools/measure_conc_drop_shadow.py` · 30일 뒤 재판정(2026-12-24)
 - 경륜 라인 구분 저장 `lineGroups`·`lineKeitai` — keirin.jp 並び 위치(ichi) 빈칸으로 라인을 나눠 전적 저장소·analysis_log raw_profile 에 보존(저장만 · 추천 라인 묶음은 종전 추정 유지 · 경주 후엔 keirin.jp 가 비워 소급 불가 · 2026-12-22)
