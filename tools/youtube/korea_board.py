@@ -40,6 +40,16 @@ _KRA = {}                      # (ymd, rk) -> {"q": {(a,b): odds}, "t": 시각} 
 _LOCK = threading.Lock()
 
 
+def _channel():
+    if CHANNEL:
+        return CHANNEL
+    try:
+        with io.open(os.path.join(BASE, "youtube_out", "channel.txt"), encoding="utf-8-sig") as f:   # 8014 와 같은 파일
+            return f.readline().strip()[:30]
+    except Exception:
+        return ""
+
+
 def _today():
     return time.strftime("%Y_%m_%d")
 
@@ -275,7 +285,7 @@ def state(qs):
     for c in cards:
         c.pop("_oh", None)
     graded = [c for c in done if c.get("hit") is not None]
-    out = {"now": now, "ymd": ymd, "channel": CHANNEL, "cur": cur,
+    out = {"now": now, "ymd": ymd, "channel": _channel(), "cur": cur,
            "done": list(reversed(done))[:8],
            "tally": {"hit": sum(1 for c in graded if c["hit"]), "n": len(graded)},
            "stat": dict(STAT)}
@@ -318,6 +328,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .rw .rn{width:150px;font-weight:700}.rw .rs{width:170px;color:#c9d3e0}.rw .rq{flex:1;color:#93a1b5;font-size:20px}
 .rw .rh{width:200px;text-align:right;font-weight:900}.rw .rh.y{color:#ffd23f}.rw .rh.n{color:#7d8a9c}
 .foot{height:64px;display:flex;align-items:center;padding:0 32px;font-size:16px;color:#93a1b5;margin-top:-32px}
+#off{position:absolute;left:0;top:0;width:1920px;height:72px;background:#7a3b00;color:#fff;display:none;align-items:center;justify-content:center;font-size:28px;font-weight:900}
 .flash{position:absolute;left:0;top:0;width:1920px;height:1080px;background:rgba(5,8,14,.86);display:none;align-items:center;justify-content:center}
 .fc{background:#131a26;border:4px solid #ffd23f;border-radius:28px;padding:56px 90px;text-align:center}
 .fc .t{font-size:40px;color:#ffd23f;font-weight:900}.fc .r{font-size:30px;margin-top:18px;color:#c9d3e0}.fc .p{font-size:120px;font-weight:900;margin-top:18px;background:none;display:block}
@@ -327,9 +338,9 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 <span class="tl" id="tl"></span><span class="clk" id="clk"></span></div>
 <div class="main"><div class="p a" id="A"></div><div class="p b"><div class="ph"><div class="vn"><b style="font-size:34px">오늘 결과</b><span>착순 · 마사회 발표 복승 배당(경주 후)</span></div></div><div id="B"></div></div></div>
 <div class="foot">경주 전 배당은 실시간 참고값이며 바뀔 수 있습니다 · 결과 배당은 마사회 공식 발표값 · 분석기 추천은 참고 정보이며 결과를 보장하지 않습니다</div>
-<div class="flash" id="F"></div>
+<div class="flash" id="F"></div><div id="off">배당 연결을 다시 잡는 중입니다 · 화면의 배당은 잠시 전 값입니다</div>
 <script>
-let S=null,T0=0,SEEN={};const qs=location.search;
+let S=null,T0=0,SEEN={},OK=Date.now();const qs=location.search;
 const pp=c=>c.join("+");
 function mmss(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+"분 "+String(s%60).padStart(2,"0")+"초"}
 function render(){if(!S)return;const now=S.now+(Date.now()-T0)/1000;
@@ -355,9 +366,9 @@ function render(){if(!S)return;const now=S.now+(Date.now()-T0)/1000;
  const F=document.getElementById("F");const h=(S.done||[]).find(d=>d.hit&&d.pay&&!SEEN[d.rk]);
  if(h){SEEN[h.rk]=Date.now();F.innerHTML='<div class="fc"><div class="t">분석기 추천 적중</div><div class="r">'+h.venue+' '+h.rno+'경주 · '+h.result.join(" - ")+'</div><div class="p">복승 '+h.pay.toFixed(1)+'배</div><div class="s">마사회 발표 배당 · 추천 '+(h.q||[]).length+'장 중 '+pp([h.result[0],h.result[1]].sort((a,b)=>a-b))+'</div></div>';F.style.display="flex";setTimeout(()=>F.style.display="none",15000)}
 }
-async function poll(){try{const r=await fetch("/api/state"+qs,{cache:"no-store"});S=await r.json();T0=Date.now();
+async function poll(){try{const r=await fetch("/api/state"+qs,{cache:"no-store"});if(!r.ok)throw 0;S=await r.json();T0=Date.now();OK=T0;
  if(!poll.init){(S.done||[]).forEach(d=>{if(d.hit&&d.pay)SEEN[d.rk]=1});poll.init=1}render()}catch(e){}}
-poll();setInterval(poll,5000);setInterval(render,1000);
+poll();setInterval(()=>{document.getElementById("off").style.display=Date.now()-OK>25000?"flex":"none"},1000);setInterval(poll,5000);setInterval(render,1000);
 </script></body></html>"""
 
 
