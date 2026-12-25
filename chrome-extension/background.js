@@ -777,7 +777,7 @@ async function _collectOnce() {
       if (r) results.push(r);
       // [2026-12-13] 탭 2개+ 에서 이 탭이 마감을 감지하면(발매마감 문구·마감 임박 무변동) 이 탭만 새로고침해 다음 경주로.
       //   종전엔 카운트다운 소멸(RACE_FINISHED) 때만 탭별 새로고침이 걸려, 카운트다운이 안 사라지는 판은 끝난 경주에 머물렀다.
-      if (MULTI_TAB_CLOSED_RELOAD && r && r.closed && tabs.length >= 2) {
+      if (MULTI_TAB_CLOSED_RELOAD && r && r.closed && (tabs.length >= 2 || _isKoreaTab(tab))) {
         try { await _markFinishedTab(tab.id, r.boardRk || r.raceKey || ''); } catch (_) { /* */ }
       }
     } catch (e) { /* 이 탭만 응답 없음 — 나머지는 계속한다 */ }
@@ -806,6 +806,11 @@ async function _onRaceClosed(reason) {
   //   소프트 일시중지(60초 뒤 재점검)로 처리한다.
   if (definitive && MULTI_TAB_IGNORE_GLOBAL_T0) {
     try { if ((await _findOddsTabs()).length >= 2) definitive = false; } catch (_) { /* */ }
+  }
+  // [2026-12-25 대표 「한국 배당판 자동으로 다음 경주」] 한국 배당판 탭이 있으면 확정 마감이어도 자동전송을 끄지 않는다
+  //   (끄면 탭이 다음 경주로 넘어가도 수집이 영영 안 돈다) · 🔧 되돌리기: KOREA_TAB_RELOAD = false
+  if (definitive && KOREA_TAB_RELOAD) {
+    try { if ((await _findOddsTabs()).some(_isKoreaTab)) definitive = false; } catch (_) { /* */ }
   }
   stopAutoEngine();
   if (definitive) {
@@ -1067,16 +1072,26 @@ async function _armNextRaceChain(raceKey, why) {
  *   ⚠ 다른 탭은 건드리지 않는다(8/30 취지 유지) · 탭 1개면 종전 경로(_nextRaceRefresh) 그대로 · autoNextRace=false 면 안 함.
  *   🔧 되돌리기: FINISHED_TAB_RELOAD = false 한 줄. */
 const FINISHED_TAB_RELOAD = true;
+/* 🔴 [2026-12-25 대표 「한국 경마 사설배당판 자동으로 경기 넘어갈 수 있게 새로고침」]
+ *   한국 배당판(PLACE_TYPE=H)은 끝난 경주를 한동안 붙들고 있다 → 3회·15분으로는 다음 경주까지 못 간다.
+ *   ⇒ 한국 탭은 탭이 1개여도 그 탭만 새로고침하고, **경주가 바뀔 때까지 60초마다 최대 10회(30분 안)** 다시 한다.
+ *   일본·경륜 탭은 종전 그대로(탭 2개+ 만 · 3회 · 15분). 🔧 되돌리기: KOREA_TAB_RELOAD = false */
+const KOREA_TAB_RELOAD = true;
+const KOREA_TAB_RELOAD_MAX = 10;
+const KOREA_TAB_RELOAD_WINDOW_MS = 30 * 60000;
+function _isKoreaTab(t) { return !!(KOREA_TAB_RELOAD && t && /PLACE_TYPE=H(?![A-Z])/i.test(t.url || '')); }
 async function _markFinishedTab(tabId, rk) {
   if (!FINISHED_TAB_RELOAD || tabId == null) return;
   const cfg = await _autoCfg();
   if (cfg.autoNextRace === false) return;
   const tabs = await _findOddsTabs();
-  if (tabs.length < 2) return;                       // 탭 1개면 종전 체인이 새로고침한다
+  const _kt = tabs.find((t) => t.id === tabId);
+  const korea = _isKoreaTab(_kt);
+  if (tabs.length < 2 && !korea) return;             // 탭 1개면 종전 체인이 새로고침한다(한국 탭은 예외)
   const { finishedTabs } = await chrome.storage.local.get({ finishedTabs: {} });
   const cur = finishedTabs[tabId];
   if (cur && cur.rk === (rk || '')) return;          // 같은 경주 중복 통지
-  finishedTabs[tabId] = { rk: rk || '', t: Date.now(), tries: 0 };
+  finishedTabs[tabId] = { rk: rk || '', t: Date.now(), tries: 0, korea };
   await chrome.storage.local.set({ finishedTabs });
   chrome.alarms.create('finTab:' + tabId, { when: Date.now() + 15000 });
   console.log('[다음경주·탭별] 마감 탭 ' + tabId + ' (' + (rk || '?') + ') → 15초 뒤 이 탭만 새로고침');
@@ -1087,7 +1102,18 @@ async function _reloadFinishedTab(tabIdStr) {
   const st = finishedTabs[tabIdStr];
   const _drop = async () => { delete finishedTabs[tabIdStr]; await chrome.storage.local.set({ finishedTabs }); };
   if (!st) return;
-  if (st.tries >= 3 || Date.now() - st.t > 15 * 60000) { await _drop(); return; }
+  const _max = st.korea ? KOREA_TAB_RELOAD_MAX : 3;
+  const _win = st.korea ? KOREA_TAB_RELOAD_WINDOW_MS : 15 * 60000;
+  if (st.tries >= _max || Date.now() - st.t > _win) {
+    if (st.korea) {
+      // 같은 경주로 다시 시작하지 않게 「포기」 표식을 남긴다(_markFinishedTab 의 같은 rk 중복 가드가 막는다)
+      console.log('[다음경주·한국] 탭 ' + tabId + ' ' + st.tries + '회 새로고침에도 ' + (st.rk || '?') + ' 그대로 → 중단');
+      finishedTabs[tabIdStr] = Object.assign({}, st, { gaveUp: true });
+      await chrome.storage.local.set({ finishedTabs });
+      return;
+    }
+    await _drop(); return;
+  }
   if (st.tries > 0) {                                  // 이미 한 번 새로고침했으면 넘어갔는지 확인
     let rkNow = '';
     try { const r = await chrome.tabs.sendMessage(tabId, { type: 'BOARD_RK' }); rkNow = (r && r.raceKey) || ''; } catch (_) { /* */ }
