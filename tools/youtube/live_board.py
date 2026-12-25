@@ -161,11 +161,12 @@ def _alog_picks(rk, ymd):
     # 대표 2026-12-07 「배당판에 색이 있어야 — 어떤 게 유력이고 추천인지 구분이 어렵다」
     # rec = 판정 명단(displayedCombos.quinellas · T-5 뒤로는 회원 카톡 수신분과 같은 명단) · kh = 유력마 상위 3
     rec = _combos(((cp.get("displayedCombos") or {}).get("quinellas")), 2)
+    trio = _combos(((cp.get("displayedCombos") or {}).get("trifectas")), 3)
     # 대표 2026-12-09 — 초록 칸 = 회원이 실제로 받은 명단(T-5 카톡 + 변경 카톡). 판정 명단과 오늘 22경주 중 11경주가 달랐다
     # (막판 변경 카톡으로 보낸 조합이 판정 명단에서 빠짐 · 미즈사와 5R 5+10 ↔ 5+8). 발송 기록이 없으면(T-5 전) 종전 판정 명단.
     ms = _member_set(rk, ymd) if MEMBER_GREEN else None
     if ms is not None:
-        rec = ms["q"]
+        rec, trio = ms["q"], ms["t"]
         STAT["rec_member"] = STAT.get("rec_member", 0) + 1
     else:
         STAT["rec_judge"] = STAT.get("rec_judge", 0) + 1
@@ -177,7 +178,9 @@ def _alog_picks(rk, ymd):
             pass
     if not kh and not pair and not rec:
         return None
-    return {"axis": kh[0] if kh else None, "pair": pair, "rec": rec, "kh": khs}
+    # 대표 2026-12-25 「일본 경마·경륜도 한국처럼 배당 밑에 추천 마권」 — trio·src 를 실어 격자표 아래 마권 줄로 낸다
+    return {"axis": kh[0] if kh else None, "pair": pair, "rec": rec, "trio": trio, "kh": khs,
+            "src": "member" if ms is not None else "judge"}
 
 
 def _combos(lst, n):
@@ -959,6 +962,10 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .lb.late{background:#3a1d08;border:2px solid #e8590c;border-radius:8px;padding:5px 12px;color:#ffd7b5;font-size:18px;align-items:center;white-space:nowrap;overflow:hidden}.lb.late .lr{font-size:14px;color:#c79a76;margin-left:10px}
 .lb.late b{color:#ff9a4d;font-weight:900;margin-right:12px}.lb.late em{font-style:normal;color:#fff;font-weight:800}
 .lb.late.calm{border-color:#46566e;background:#1b2433;color:#c3cede}.lb.late.calm b{color:#e8eef6}
+.tk{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;margin-top:6px;padding:6px 10px;background:#10251a;border:1px solid #17773f;border-radius:8px;height:40px}
+.tk .tl{font-size:16px;font-weight:900;color:#8fe3b0;margin-right:6px}.tk .tg{font-size:14px;color:#93a1b5;margin-left:6px}
+.tk .tq{display:inline-flex;align-items:baseline;gap:6px;background:#17773f;border-radius:6px;padding:2px 10px}.tk .tq b{font-size:20px;color:#fff;font-weight:900}.tk .tq i{font-style:normal;font-size:17px;color:#ffd98a;font-weight:700}
+.tk .tq.tt{background:#24324a}.tk .tq.th{background:#ffd23f}.tk .tq.th b,.tk .tq.th i{color:#111}
 .lg{display:flex;gap:18px;font-size:14px;color:#93a1b5;align-items:center;margin-top:4px}
 .lg i{display:inline-block;width:16px;height:16px;border-radius:3px;margin-right:6px;vertical-align:-3px}
 .sd{width:236px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
@@ -1025,6 +1032,7 @@ const key=(a,b)=>a<b?a+"+"+b:b+"+"+a;
 let S=null,T0=0,SIG="";
 const qs=location.search;
 const FORCE=new URLSearchParams(location.search).get("force");
+const TICKETS=new URLSearchParams(location.search).get("tickets")!=="0";   // ?tickets=0 이면 추천 마권 줄 끔
 const DEMO=new URLSearchParams(location.search).get("demo");   // 미리보기 전용: big | normal | small   // 미리보기 전용: live | money | wait
 const nowS=()=>S?S.now+(Date.now()-T0)/1000:Date.now()/1000;
 // 대표 2026-12-07 「13:51」이 오후 1시 51분처럼 읽힌다 → 「13분 51초」로 적는다
@@ -1049,7 +1057,8 @@ function lateLabel(v,mode){if(!isLate(v,mode))return '<div class="lb"><span>복�
 function matrix(v,mode){
   const n=v.n||0;const late=isLate(v,mode);if(n<2)return '<div class="wait"><span>공식 배당 수집 대기</span></div>';
   // 위 삼각형만 그린다: 행 1~n-1 · 열 2~n (2026-12-06 리허설 — 9대 경주에서 마지막 빈 줄이 아래 맛보기와 겹쳤다)
-  const H=Math.max(26,Math.min(62,Math.floor((late?480:512)/n))),F=Math.max(12,Math.min(24,Math.round(H*0.37)));
+  const _tk=TICKETS&&((v.picks||{}).rec||[]).length>0;
+  const H=Math.max(26,Math.min(62,Math.floor(((late?480:512)-(_tk?52:0))/n))),F=Math.max(12,Math.min(24,Math.round(H*0.37)));
   const ents=Object.entries(v.q).sort((a,b)=>a[1]-b[1]);const lows=ents.slice(0,3).map(e=>e[0]);
   const hit=v.result&&v.result.order[0]&&v.result.order[1]?key(v.result.order[0],v.result.order[1]):null;
   const mh=mode==="money"&&v.money?v.money.horse:null;
@@ -1074,8 +1083,16 @@ function matrix(v,mode){
     h+=`<div class="${c}">${fmt(x)}</div>`;
   }
   return `<div class="grid" style="grid-template-columns:repeat(${n},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
-  <div class="lg">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}${late?'<span><i style="background:#e8590c"></i>2분 사이 가장 많이 내린 3개</span>':'<span><i style="background:#6b4a12"></i>5분 사이 가장 많이 내린 3개</span>'}<span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>`;
+  <div class="lg">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}${late?'<span><i style="background:#e8590c"></i>2분 사이 가장 많이 내린 3개</span>':'<span><i style="background:#6b4a12"></i>5분 사이 가장 많이 내린 3개</span>'}<span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>${_tk?tickets(v,mode,hit):""}`;
 }
+// 추천 마권 줄 — 격자표 바로 아래 · 복승은 지금 배당 · 삼복승은 조합만(실시간 삼복승 배당 없음)
+function tickets(v,mode,hit){const P=v.picks||{};
+  const t3=v.result&&v.result.order.every(x=>x!=null)?v.result.order.map(Number).sort((a,b)=>a-b).join("-"):null;
+  const q=(P.rec||[]).map(c=>{const k=key(c[0],c[1]),x=v.q[k];const h=mode==="result"&&k===hit;
+    return `<span class="tq${h?" th":""}"><b>${esc(c[0])}-${esc(c[1])}</b>${x?`<i>${esc(fmt(x))}배</i>`:""}</span>`}).join("");
+  const t=(P.trio||[]).map(c=>{const k=c.join("-"),h=mode==="result"&&k===t3;return `<span class="tq tt${h?" th":""}"><b>${esc(k)}</b></span>`}).join("");
+  const lab=P.src==="member"?"회원 추천 마권":"분석기 추천 마권";
+  return `<div class="tk"><span class="tl">${lab}</span><span class="tg">복승</span>${q}${t?'<span class="tg">삼복승</span>'+t:""}</div>`}
 function side(v,mode){
   const n=v.n||0,win=Object.keys(v.win||{}).length>=2;let rows=[],title,note;
   if(win){title="단승 배당 · 5분 전 대비";note="▼ 배당 하락 = 그 번호에 돈이 들어옴";
