@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "오비히로 12경주",
-      "horse_no": 1,
-      "recent_avg": 6.6,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-20"
-    },
-    {
-      "race": "오비히로 12경주",
       "horse_no": 3,
       "recent_avg": 7.2,
       "win_place": 2,
@@ -4624,16 +4614,24 @@
         "복승이상감지"
       ],
       "date": "2026-12-25"
+    },
+    {
+      "race": "나고야 11경주",
+      "horse_no": 8,
+      "recent_avg": 7.6,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2026-12-25"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 25875,
-      "hit": 3590
+      "count": 25881,
+      "hit": 3591
     },
     "전체부진마": {
-      "count": 40135,
-      "hit": 10122
+      "count": 40143,
+      "hit": 10123
     },
     "대규모급락": {
       "count": 1,
@@ -4643,7 +4641,7 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 14260,
+      "count": 14262,
       "hit": 6532
     },
     "급락동반": {
