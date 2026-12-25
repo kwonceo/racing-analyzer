@@ -14,6 +14,7 @@
 """
 import re
 
+import bet_split as BS
 import preview7 as P
 
 # [2026-12-08 대표 「너무 길고 글자가 촘촘하다」] 문구를 짧게 · 칸을 띄운다(내용 기준은 그대로)
@@ -30,6 +31,11 @@ SHOW_DARK = False
 #   30일 소급 지방경마 907구좌 회수 89.7 · 3뺀 80.6 ↔ 경륜 1,236구좌 65.9 · 58.9. 중앙·한국은 잰 적이 없어 뺀다.
 #   🔧 되돌리기: ALT_CATEGORIES = None (전 종목)
 ALT_CATEGORIES = ("japan_local",)
+# [2026-12-25 대표 승인 「네, 함께 진행」] 💰 1만원 나눠 사기 — 카드의 사는 복승(✅·💎·💥/🎯)에 1/배당 비례로 금액을 적는다.
+#   명단·판정 무변경(조합을 빼거나 더하지 않는다) · 실제 카드 12/11~24 소급: 본전 이상 경주 지방 28.7→41.0% · 경륜 41.6→47.9%
+#   (tools/measure_card_split.py). 배당이 하나라도 없거나 복승 1장이면 줄을 뺀다. 🔧 되돌리기: SPLIT_TOTAL = 0
+SPLIT_TOTAL = 10000
+SPLIT_HEAD = "💰 1만원 나눠 사기"
 
 
 def _i(x):
@@ -124,6 +130,31 @@ def _team_note(no, lp):
                 return "같은 팀 %s번을 끌어줌" % "·".join(map(str, c[1:]))
             return "같은 팀 %d번 뒤에 붙음" % c[i - 1]
     return ""
+
+
+def split_lines(pairs, head=None, note=True):
+    """[((a,b), 배당)] → 카톡 줄 목록. 못 나누면 [] (복승 1장 · 배당 결측 · 꺼짐).
+    🔴 줄 모양 「a+b N원」은 방송·장부 채점(live_board._split_amounts)이 그대로 읽는다 — 바꾸면 함께 바꾼다."""
+    od = {}
+    for c, o in pairs or []:
+        try:
+            od.setdefault(tuple(c), float(o))
+        except (TypeError, ValueError):
+            return []
+    if not SPLIT_TOTAL or len(od) < 2:
+        return []
+    s = BS.split(od, SPLIT_TOTAL)
+    if not s:
+        return []
+    it = ["%d+%d %s원" % (c[0], c[1], format(s["amt"][c], ",")) for c in od]
+    k = 3 if len(it) <= 3 else 2
+    out = [head or ("%s (복승 %d장)" % (SPLIT_HEAD, len(it)))]
+    out += ["   " + "  ·  ".join(it[i:i + k]) for i in range(0, len(it), k)]
+    if note:
+        lo = min(s["back"].values()) // 100 * 100
+        out.append(("   맞으면 약 %s원 (지금 배당 기준 · 마감 때 달라짐)" if s["cover"]
+                    else "   ⚠ 본전 어려움 — 맞아도 약 %s원 (지금 배당 기준)") % format(lo, ","))
+    return out
 
 
 def build(ctx):
@@ -278,6 +309,12 @@ def build(ctx):
                 rec.append("💥 고배당 한 장 (소액)  %d+%d  %.1f배" % (c[0], c[1], o))
                 ref = {"kind": "alt", "combos": [list(c)], "odds": ["%.1f" % o]}
 
+    # 💰 금액 — 사는 복승 전부(삼복승은 배당이 비는 날이 많아 넣지 않는다)
+    sl = split_lines([(c, odds_of(c, o)) for c, o in picks + list((ctx.get("dia") or [])[:1])]
+                     + list(zip([tuple(c) for c in ((ref or {}).get("combos") or [])], (ref or {}).get("odds") or [])))
+    if sl and ctx.get("split", True):
+        rec += [""] + sl
+
     # ═══ ② 왜 이렇게 골랐나 ═══
     out = ["", "━ 왜 이렇게 골랐나"]
     try:
@@ -385,4 +422,4 @@ def build(ctx):
     # 길이 상한 — 💡 → 「왜」 끝줄 순으로 줄인다(추천 블록은 자르지 않는다)
     while len("\n".join(lines + foot)) > MAX_CHARS and len(lines) > len(rec):
         lines.pop()
-    return {"lines": lines + foot, "dark": dark, "ref": ref}
+    return {"lines": lines + foot, "dark": dark, "ref": ref, "split": bool(sl and ctx.get("split", True))}

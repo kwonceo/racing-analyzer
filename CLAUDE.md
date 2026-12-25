@@ -1714,6 +1714,22 @@ c8105d75a · e825326a3   「결과 자동백업: 이토 5경주 2-5-3」
 보완1  경륜 「뺀 말」 12/07 소급 3착내 22/46(48%) — 7명 경주에서 시장 상위를 빼는 문장 · 실채점 30경주 뒤 판단
 운영   app.py 는 scripts/pull_after_races.ps1(자정 넘기면 영영 안 돌던 결함 · 미리 꺼낸 같은 내용 파일 막힘 수정) 대기 프로세스가 경주 종료 후 pull
 증거   kwonceo 계정으로 만들기로 결정(대표) — 크롬 GitHub 미로그인 · 대표 로그인 대기(비밀번호 로그인은 대표 몫)
+# ✅ [2026-12-25 12:05] **한국 일정·발주시각을 PDF 없이 마사회 경주계획표(API72_2/racePlan_2)로 · KRA 감시 재개 · 회원 카톡 폴백은 승인 대기** (원본 ee5922944 · 운영 반영 12:04)
+```
+원인   한국 일정 3곳(_korea_kakao_targets · _kra_auto_enroll · today_schedule)이 korea_session.json(아침 PDF)만 읽었다 · 10/02 크레딧 소진 뒤 「done 0/0」 고정
+       → 10~12월 한국 카톡 0 · KRA 감시 0 · 일정표의 배당 API 감지(_kra_schedule)는 끝난 경주만 잡아 아침에 한국 0경주
+출처   racePlan_2 schStTime(HHMM) ✅ · entrySheet_2 stTime·dusu ✅(같은 값) · API23_1 403 · API72·API26·API187 400
+대조   과거 PDF 발주시각 386경주 중 382 일치(4 = PDF 판독 오류 · 8/06 세션 14경주는 날짜 어긋남) · 12/25 배당판 마감 4/4 · 12/20 부산 4·5R 배당판 시각 = 서울 6·7R(배당판 혼입)
+코드   _kra_race_plan(rcDate==오늘만) · _kra_schedule 계획표 우선(postTime·planEpoch · 🔴 postEpoch 비움) · _korea_kakao_targets(now, kakao=True) 폴백 · _kra_auto_enroll kakao=False
+🔴 함정 today_schedule 에 postEpoch 가 생기면 _auto_pred_tick·수집 루프가 한국을 일본 경로로 태워 T-5 카톡이 나간다(KOREA_KAKAO_ENABLED=True) — 그래서 비웠다
+⏸ 승인 KRA_PLAN_KAKAO=True 면 PDF 없이 한국 T-5 회원 카톡 · 지금은 계수기 korea_plan_kakao_hold 만 오른다
+확인   12:05 일정표 부산 10·제주 7 postTime · kra_race_plan/korea_sched_plan fire 1 · kra_watch_enroll 제주 2R · 자기검증 23/23 · 주입 3건 검출
+⚠      발주 전 integratedInfo 는 「데이터 없음」 — 감시의 실효는 결과 수집(_kra_collect_result_one → 학습) · 배당판 안 연 한국 경주도 결과가 들어간다(10/02 전 상태)
+측정   11~12월 한국 86경주 integratedInfo 복승식 확정 86/86 · 저장값(market_est)÷공식 중앙 1.008 · ±10% 안 55/84 · 2배+ 어긋남 14(11/07 서울 5R 100.0↔21.0)
+       공식 검증 11/22 서울 단승 integratedInfo ↔ API155 winPrice 5/5(둘 다 마사회)
+⏸ 제안 _kra_collect_result_one 이 1·2착 복승식 확정값을 result.payouts 로 → payout_official · 10~12월 167경주 소급 — 결과 저장 경로 = 승인
+⏳     12/26(토) 아침: 일정표 서울 11·제주 6 postTime · kra_race_plan fire · kra_watch_enroll 경주마다 · KRA 할당량(경주당 integratedInfo 약 60회)
+되돌리기 KRA_PLAN_ENABLED = False
 ```
 
 # ✅ [2026-12-07 23:59] **회원이 계속 찾아올 콘텐츠 — 오늘의 장부 · 증거 장부 · 예상평 7줄 · 마감 2분 강조 · 「와이드」→「포착」** (대표 「돈은 그 이후」·「예상평이 우리 약점」 · 원본 커밋 bb097e6c1·103ebed8d·d8d69604e·c1b614d96·85bacc4e4 · 운영 병합 a6016565a · 8014 재기동 23:5x)

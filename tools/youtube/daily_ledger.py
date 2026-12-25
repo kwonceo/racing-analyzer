@@ -6,6 +6,7 @@
    국내 경마 유튜브 중 분모를 공개하는 곳이 0곳이라는 조사 결과(reports/유튜브 채널 조사 종합)의 「우리 자리」.
 
 채점은 방송 화면(live_board._member_eval)과 **같은 함수**를 쓴다 — 방송 카드와 장부 숫자가 어긋나지 않게.
+  · 적중은 「수익 적중 / 본전권」으로 나눈다(대표 2026-12-25 · live_board._profit — 카톡에 금액이 있으면 그 금액대로)
   · 명단 = 회원 추천 판정 명단(displayedCombos) · 배당 = 공식 확정(payout_source=official)만 · 회수율은 싣지 않는다(대표 12/06)
 사용:
   python tools/youtube/daily_ledger.py [YYYY_MM_DD]         # 기본 오늘
@@ -62,8 +63,7 @@ def _sum(rows):
     hit = [e for e in rows if e["hit"]]
     wide = [e for e in rows if e.get("wHit")]
     pays = sorted([e for e in hit if e.get("pay")], key=lambda e: -e["pay"])
-    return {"n": len(rows), "hit": len(hit), "wide": len(wide), "top": pays[:3],
-            "pend": sum(1 for e in hit if not e.get("pay"))}
+    return dict(LB._hit_split(rows), n=len(rows), hit=len(hit), wide=len(wide), top=pays[:3])
 
 
 def _chip(e):
@@ -71,7 +71,7 @@ def _chip(e):
     if e["hit"]:
         combo = e.get("qHit") or e.get("tHit")
         pay = ("%.1f" % e["pay"]) if e.get("pay") else "집계중"
-        cls = "big" if e.get("tier") == "big" else "hit"
+        cls = "even" if e.get("profit") is False else ("big" if e.get("tier") == "big" else "hit")
         nt = len(e.get("q") or []) + len(e.get("t") or [])      # 회원이 받은 장수(복승+삼복승) — 「몇 장 중 1장」
         return '<div class="ch %s"><b>%s</b><i>✓%s <u>%s · 1/%d장</u></i></div>' % (cls, name, combo, pay, nt)
     if e.get("wHit"):
@@ -89,17 +89,21 @@ def build_html(ymd, rows, channel=""):
             continue
         s = _sum(rs)
         top = " · ".join("%s %s %.1f배" % (html.escape(e["venue"]), e["no"], e["pay"]) for e in s["top"]) or "공식 배당 집계 중"
-        cols = 6 if len(rs) > 30 else (5 if len(rs) > 20 else 4)
+        # 하루 100경주가 넘으면 7칸·작은 글씨 — 6칸이면 아래(지방경마 끝줄·읽는 법)가 카드 밖으로 잘렸다(12/23 138경주)
+        cols = 7 if len(rows) > 100 else (6 if len(rs) > 30 else (5 if len(rs) > 20 else 4))
         secs.append(
             '<section><h2>%s <span>추천 %d경주</span></h2>'
             '<div class="big3"><div><em>%d</em><small>적중 / %d</small></div>'
+            '<div class="pf"><em>%d</em><small>수익</small></div><div class="ev"><em>%d</em><small>본전권</small></div>'
             '<div><em>%d</em><small>포착</small></div>'
             '<div><em>%d</em><small>빗나감</small></div></div>'
-            '<p class="tp">최고 배당 · %s</p>'
+            '<p class="tp">최고 배당 · %s%s</p>'
             '<div class="grid c%d">%s</div></section>'
-            % (KIND_NAME[k], s["n"], s["hit"], s["n"], s["wide"], s["n"] - s["hit"] - s["wide"], top, cols,
+            % (KIND_NAME[k], s["n"], s["hit"], s["n"], s["profit"], s["even"], s["wide"], s["n"] - s["hit"] - s["wide"],
+               top, (" · 배당 집계 중 %d" % s["pend"]) if s["pend"] else "", cols,
                "".join(_chip(e) for e in rs)))
     tot = len(rows)
+    tight = "body{padding:26px 32px;gap:12px}header h1{font-size:52px}header p{font-size:24px;margin-top:2px}section{padding:12px 18px;gap:8px}h2{font-size:32px}.big3 em{font-size:40px}.big3 div{padding:4px 12px}.tp{font-size:22px}footer{font-size:18px}" if tot > 100 else ""
     css = """
 *{box-sizing:border-box;margin:0;padding:0}
 body{width:%dpx;height:%dpx;background:#0d1117;color:#e6edf3;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
@@ -108,16 +112,20 @@ header h1{font-size:64px;font-weight:800;letter-spacing:-1px}
 header p{font-size:28px;color:#8b949e;margin-top:6px}
 section{background:#161b22;border-radius:20px;padding:20px 22px;display:flex;flex-direction:column;gap:12px}
 h2{font-size:38px}h2 span{font-size:26px;color:#8b949e;margin-left:12px;font-weight:400}
-.big3{display:flex;gap:12px}.big3 div{flex:1;background:#0d1117;border-radius:14px;padding:8px 16px;display:flex;align-items:baseline;gap:10px}
-.big3 em{font-style:normal;font-size:52px;font-weight:800;color:#3fb950}
-.big3 div:nth-child(2) em{color:#58a6ff}.big3 div:nth-child(3) em{color:#8b949e}
+.big3{display:flex;gap:12px}.big3 div{flex:1 1 auto;background:#0d1117;border-radius:14px;padding:8px 12px;display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.big3 em{font-style:normal;font-size:48px;font-weight:800;color:#e6edf3}
+.big3 .pf em{color:#3fb950}.big3 .ev em{color:#d29922}
+.big3 div:nth-child(4) em{color:#58a6ff}.big3 div:nth-child(5) em{color:#8b949e}
 .big3 small{font-size:22px;color:#8b949e}
 .tp{font-size:25px;color:#e3b341}
 .grid{display:grid;gap:6px}.grid.c4{grid-template-columns:repeat(4,1fr)}.grid.c5{grid-template-columns:repeat(5,1fr)}.grid.c6{grid-template-columns:repeat(6,1fr)}
 .ch{border-radius:8px;padding:4px 8px;display:flex;flex-direction:column;line-height:1.18;background:#21262d;white-space:nowrap;overflow:hidden}
 .ch b{font-size:20px;font-weight:600}.ch i{font-style:normal;font-size:20px}.ch u{text-decoration:none;font-size:17px;color:#8b949e}
 .c4 .ch b,.c4 .ch i{font-size:24px}.c4 .ch u{font-size:20px}.c5 .ch b,.c5 .ch i{font-size:22px}.c5 .ch u{font-size:18px}
+.grid.c7{grid-template-columns:repeat(7,1fr);gap:4px}.c7 .ch{padding:2px 6px;line-height:1.12}
+.c7 .ch b,.c7 .ch i{font-size:17px}.c7 .ch u{font-size:14px}
 .ch.hit{background:#12361f}.ch.hit i{color:#3fb950}.ch.hit u{color:#7ee787}
+.ch.even{background:#2b2411}.ch.even i{color:#d29922}.ch.even u{color:#c9a65a}
 .ch.big{background:#3b2a05;box-shadow:inset 0 0 0 3px #e3b341}.ch.big i,.ch.big u{color:#ffd33d}
 .ch.wd{background:#0f2747}.ch.wd i{color:#58a6ff}
 .ch.ms i{color:#6e7681}
@@ -125,11 +133,12 @@ footer{margin-top:auto;font-size:21px;color:#8b949e;line-height:1.45}
 footer b{color:#e6edf3}
 """ % (W, H)
     ch = (" · " + html.escape(channel)) if channel else ""
-    return ("<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'><style>%s</style></head><body>"
+    return ("<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'><style>%s%s</style></head><body>"
             "<header><h1>오늘의 장부 %s.%s.%s</h1><p>회원 추천 %d경주 — 맞힌 것도 빗나간 것도 전부%s</p></header>%s"
-            "<footer><b>읽는 법</b> ✓ 추천 복승·삼복승 적중(1/4장 = 받은 4장 중 1장) · △ 포착 = 추천 두 말이 3착 안(적중 수에 안 섞음) · ✗ 빗나감<br>"
+            "<footer><b>읽는 법</b> ✓ 추천 복승·삼복승 적중(1/4장 = 받은 4장 중 1장) · <b>수익</b>(초록) = 산 돈 이상 돌아온 적중 · "
+            "<b>본전권</b>(노랑) = 맞았지만 산 돈보다 적게 돌아옴<br>한 장씩 같은 금액 기준 · 카톡에 1만원 금액이 있던 경주는 그 금액대로 · △ 포착 = 추천 두 말이 3착 안(적중 수에 안 섞음) · ✗ 빗나감<br>"
             "배당 = 주최 측 공식 확정만 · 집계중 = 착순 확정·배당 대기 · 추천 안 낸 경주는 제외 · 매일 같은 형식</footer>"
-            "</body></html>") % (css, y, m, d, tot, ch, "".join(secs))
+            "</body></html>") % (css, tight, y, m, d, tot, ch, "".join(secs))
 
 
 # ── 빗나감 복기 카드(대표 2026-12-08 「회원 입장 · 설명 없는 연패가 이탈 1순위」) ─────────────────
@@ -237,7 +246,8 @@ def main():
         print("복기 카드 생략:", repr(ex)[:160])
     for k in ("c", "h"):
         s = _sum([e for e in rows if e["kind"] == k])
-        print("%s 추천 %d · 적중 %d · 포착 %d · 배당 집계 중 %d" % (KIND_NAME[k], s["n"], s["hit"], s["wide"], s["pend"]))
+        print("%s 추천 %d · 적중 %d(수익 %d · 본전권 %d · 배당 집계 중 %d) · 포착 %d"
+              % (KIND_NAME[k], s["n"], s["hit"], s["profit"], s["even"], s["pend"], s["wide"]))
     print(png or "렌더 실패(크롬 없음)")
 
 

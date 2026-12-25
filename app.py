@@ -44078,9 +44078,14 @@ def _kakao_card_v2(rk, phase, an):
                       "category": an.get("category"),
                       "horses": _src or [], "entries": ents, "dist": _rp.get("distance"), "qm": qm,
                       "picks_q": picks, "trios": trios, "trios_ref": trios_ref, "dia": dia,
-                      "hanbang": hb, "sig": _sig})
+                      "hanbang": hb, "sig": _sig,
+                      "split": phase != "T-7"})      # 💰 금액은 1차(7분 전)에 안 싣는다 — 5분 전 금액과 두 번 달라 보인다
     if not r or not r.get("lines"):
         return None
+    # [2026-12-25 대표 승인] 💰 1만원 나눠 사기 — 도달=카드 생성 · 발동=금액 줄이 실제로 실림(복승 1장·배당 결측이면 안 실린다)
+    _gate_hit("kakao_split", rk, reach_only=True)
+    if r.get("split"):
+        _gate_hit("kakao_split", rk, "%s 금액 줄" % phase, once_key=rk)
     # 🔴 [2026-12-08 대표 「복병 고배당 참고도 넣어」] 카드의 🐎 복병 / 💥 고배당 / 🎯 한방 한 줄 = **사는 조합**.
     #   corePicks.cardRef 에 남기면 ① 발송 기록(_KAKAO_SENT) ② 발송 앵커 sentRef ③ 판정 명단(_kakao_sent_quinellas →
     #   judgeMatch)이 같은 조합을 갖는다(💎 와 같은 경로 · 받은 것 = 재는 것). 🔧 되돌리기: KAKAO_CARD_REF_JUDGE = False
@@ -45028,6 +45033,20 @@ def _timeline_snap_tick(races, now, db):
                             _ln2.append("삼복승 제외: " + _fmt2(_st2 - _ft2))
                     if _ln2:
                         _mn2 = max(1, int(left // 60))
+                        # [2026-12-25 대표 승인] 명단이 바뀌면 첫 카드 금액이 안 맞는다(12/11~24 T-5 카드의 약 3분의 1).
+                        #   복승이 바뀐 알림(마감 2분 전까지)에만 「지금 명단 전체」 금액을 다시 적는다. 계수기 kakao_split_change
+                        if not _after_t2 and _fq2 != _sq2 and _KCARD is not None:
+                            try:
+                                _gate_hit("kakao_split_change", rk, reach_only=True)
+                                _now2 = sorted((_sq2 & _fq2) | ((_fq2 - _sq2) - _t5r))
+                                _qm2 = _locked_qmap((_triple_load().get(rk) or {}).get("quinella")) or {}
+                                _sl2 = _KCARD.split_lines([(c, _qm2.get(c)) for c in _now2],
+                                                          head="💰 아직 안 샀다면 — 지금 명단 1만원 나눠 사기", note=False)
+                                if _sl2:
+                                    _ln2 += [""] + _sl2
+                                    _gate_hit("kakao_split_change", rk, "%d장" % len(_now2))
+                            except Exception as _spe:
+                                print("[카톡 변경알림] 금액 줄 생략(무시):", str(_spe)[:80])
                         _txt2 = ("[적중왕] %s (마감 약 %d분 전)\n" % (_title2, _mn2)) + "\n".join(_ln2)
                         _sr2 = _kakao_send_to_me(_txt2)
                         _kakao_anchor_log(rk, "즉시변경", _txt2, _sr2, None)   # [발송앵커] 기록만 추가
