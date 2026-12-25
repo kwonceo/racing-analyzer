@@ -1,4 +1,49 @@
 <!--REPORT-->
+# [2026-12-25] 한국 일정·발주시각 — PDF 없이 마사회 경주계획표로 · KRA 감시 재개 · 카톡 폴백은 승인 대기
+
+- 시각: 2026-12-25 12:14:25
+- 커밋(작성 시점 HEAD): 확인 실패
+  ⚠ 이 보고가 담긴 커밋은 보통 **그 다음 커밋**이다(작성 후 커밋하므로).
+
+## 1부. 쉬운 설명
+
+한국 경주 일정이 10월 2일부터 비어 있었습니다. 아침 PDF를 읽던 AI 크레딧이 그날 떨어졌고, 일정이 PDF 하나에만 기대고 있었기 때문입니다.
+이제 PDF 없이 마사회 공공데이터 「경주계획표」에서 오늘 한국 전 경주와 예정 발주시각을 받습니다.
+오늘(12/25) 운영 서버 일정표에 부산 10경주·제주 7경주가 발주시각과 함께 들어갔고, 마사회 30초 감시도 다시 자동으로 등록됩니다.
+회원 카톡은 아직 켜지 않았습니다. 스위치 하나(KRA_PLAN_KAKAO)로 켜지며, 대표 승인 사항입니다.
+
+## 2부. 예상
+
+예상: 경주계획표의 schStTime 이 실제 발주시각과 맞으면 PDF 대신 쓸 수 있다.
+위험: 일정표에 postEpoch 를 넣으면 _auto_pred_tick·수집 루프가 한국 경주를 일본 경로로 태워 T-5 카톡이 저절로 나간다(KOREA_KAKAO_ENABLED=True).
+⇒ postEpoch 는 비우고(planEpoch 에 보관) 한국 카톡은 _korea_kakao_targets 하나로만 연다. 그 경로의 폴백은 KRA_PLAN_KAKAO=False 로 막아 둔다.
+
+## 3부. 결과
+
+[엔드포인트 시험 · 읽기 전용] API72_2/racePlan_2 ✅ schStTime(HHMM) · API26_2/entrySheet_2 ✅ stTime·dusu(전 경주 같은 시각) · API23_1 403 · API72·API26·API187 400.
+[대조 · 원칙 8] 과거 PDF 발주시각(git 이력 korea_session 28일) 386경주 중 382 일치(98.96%). 불일치 4건은 PDF 판독 오류(제주 5R 14:55 ↔ 6R 13:15처럼 순서가 뒤집힘). 8/06 세션 14경주는 날짜가 하루 어긋난 세션(8/07 시각과 같음)이라 분모에서 뺐다.
+12/25 배당판 마감시각 4/4 일치(부산 1·2R · 제주 1·2R). 12/20 부산 4·5R 배당판 시각은 서울 6·7R 시각과 같다(배당판 쪽 혼입 · 계획표가 맞음).
+[코드] _kra_race_plan(rcDate==오늘 행만 · 캐시 1시간/비개최 20분/오류 5분) · _kra_schedule 계획표 우선 · _korea_kakao_targets(now, kakao=True) 폴백 · _kra_auto_enroll kakao=False.
+계수기: kra_race_plan · korea_sched_plan · korea_targets_plan · korea_plan_kakao_hold. 되돌리기 KRA_PLAN_ENABLED=False.
+[자기검증] 23/23 · 위험 코드 주입(날짜 가드 삭제 · 카톡 플래그 켬) 3건 검출(원칙 17).
+[운영 반영 12:04] 커밋 ee5922944 · health 200 · 12:05 일정표 한국 17경주 postTime · kra_race_plan fire 1 · korea_sched_plan fire 1 · kra_watch_enroll 제주 2경주 · korea_plan_kakao_hold fire 1(카톡 보류).
+⚠ 발주 전 integratedInfo 는 「데이터 없음」 — 다시 켜진 KRA 감시가 실제로 하는 일은 결과 수집(_kra_collect_result_one → _apply_result_learning)이다. 배당판을 안 연 한국 경주도 결과·학습이 들어간다(10/02 이전 상태로 복귀).
+[4번 측정 · 확정배당 · 제안만] 11~12월 한국 race_results 86경주: integratedInfo 복승식 확정값 86/86(100%) 보유 · 우리 저장값 payout_source=market_est 86 중 84 비교 가능
+  근사÷공식 중앙 1.008 · ±10% 안 55(65%) · 2배 넘게 어긋남 14(17%)(예 11/07 서울 5R 근사 100.0 ↔ 공식 21.0 = 배당판 100배 상한).
+  공식값 검증: 11/22 서울 5경주 단승 integratedInfo ↔ API155 winPrice 5/5 일치(⚠ 둘 다 마사회 자료).
+  표본: race_results 2026-11~12 한국 · 정제 없음 · 구좌 해당 없음(배당 대조) · 명단 해당 없음.
+  ⏸ 제안: _kra_collect_result_one 에서 착순 1·2착 복승식 확정값을 result.payouts 로 넘겨 payout_official(src result_table)로 저장. 소급 167경주(10~12월)도 같은 API로 채울 수 있다. 둘 다 결과 저장 경로라 승인 사항.
+
+## 메타
+
+```
+{
+ "commit": "ee5922944",
+ "counters": "kra_race_plan korea_sched_plan korea_targets_plan korea_plan_kakao_hold"
+}
+```
+
+<!--REPORT-->
 # 다른 AI 경마 예측 서비스 조사 — 적중만 보여주는 시장, 분모로 이긴다
 
 - 시각: 2026-12-07 17:55:10
