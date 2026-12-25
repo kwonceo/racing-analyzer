@@ -98,12 +98,55 @@ def _pair(c):
         return None
 
 
+KRA_CACHE = os.path.join(BASE, "youtube_out", "kra_cache.json")
+_KRA_BUSY = set()              # 지금 받는 중인 경주
+_KRA_GATE = threading.Lock()   # 마사회에는 한 번에 한 경주씩만 묻는다
+
+
+def _kra_load():
+    try:
+        for k, q in json.load(io.open(KRA_CACHE, encoding="utf-8")).items():
+            y, v, n = k.split("|")
+            _KRA[(y, v, int(n))] = {"q": {tuple(int(x) for x in c.split("+")): o for c, o in q.items()}, "t": time.time()}
+    except Exception:
+        pass
+
+
+def _kra_save():
+    try:
+        d = {"%s|%s|%d" % k: {"%d+%d" % c: o for c, o in v["q"].items()} for k, v in list(_KRA.items()) if "q" in v}
+        tmp = "%s.%d.tmp" % (KRA_CACHE, os.getpid())
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(d, ensure_ascii=False))
+        os.replace(tmp, KRA_CACHE)
+    except Exception as e:
+        STAT["kra_err"] = "cache: " + str(e)[:80]
+
+
 def _kra_q(ymd, venue, rno):
-    """경주 후 마사회 공식 복승식 배당 — 경주당 성공 1회(캐시) · 실패는 2분 뒤 재시도."""
+    """경주 후 마사회 공식 복승식 배당 — 경주당 성공 1회(파일에도 저장) · 실패는 2분 뒤 재시도.
+    🔴 화면 요청 안에서 받지 않는다(2026-12-25) — 마사회 응답이 느려 처음 켤 때 화면이 1분 넘게 비었고,
+       방송 중에도 경주가 끝날 때마다 화면이 멈출 수 있었다. 받는 동안은 「배당 확인 중」."""
     ck = (ymd, venue, rno)
     c = _KRA.get(ck)
     if c and ("q" in c or time.time() - c["t"] < 120):
         return c.get("q")
+    if ck not in _KRA_BUSY:
+        _KRA_BUSY.add(ck)
+
+        def run():
+            try:
+                with _KRA_GATE:
+                    if _kra_fetch(ymd, venue, rno):
+                        _kra_save()
+            finally:
+                _KRA_BUSY.discard(ck)
+        threading.Thread(target=run, daemon=True).start()
+    return None
+
+
+def _kra_fetch(ymd, venue, rno):
+    ck = (ymd, venue, rno)
     key = _key()
     if not key:
         return None
@@ -400,6 +443,7 @@ class H(BaseHTTPRequestHandler):
 
 
 def main():
+    _kra_load()
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     print("[한국 방송화면] http://127.0.0.1:%d/" % PORT)
     srv.serve_forever()

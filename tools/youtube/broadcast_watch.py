@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """방송 화면 지킴이 + 방송 전 점검표(2026-12-25 대표 「문제 없이 시작하자」).
 사용  python tools/youtube/broadcast_watch.py --check   방송 전 점검(읽기만)
-      python -u tools/youtube/broadcast_watch.py --loop 20초마다 8014·8016 을 불러 보고, 3번 연속 답이 없으면 그 화면만 다시 띄운다
+      python -u tools/youtube/broadcast_watch.py --loop 10초마다 8014·8016 을 불러 보고, 3번 연속 답이 없으면 그 화면만 다시 띄운다
 왜    화면 프로그램은 부팅 때만 자동으로 뜬다 — 방송 중 죽으면 아무도 되살리지 않았다.
       start_aux.bat 은 「live_board.py 가 떠 있는가」로 보므로 시험용(다른 포트)이 하나만 있어도 8014 를 안 띄운다 → 여기는 **포트**로 본다.
 기록  logs/broadcast_watch.jsonl(되살림·실패만) · logs/broadcast_watch_last.txt(매 바퀴 시각 — 이게 멈추면 지킴이가 죽은 것) """
-import io, json, os, shutil, subprocess, sys, time, urllib.request
+import io, json, os, shutil, subprocess, sys, threading, time, urllib.request
 
 BASE = os.environ.get("LIVE_BOARD_BASE") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PY = sys.executable
 BOARDS = {8014: "live_board", 8016: "korea_board"}
-EVERY, FAILS = 20, 3
+EVERY, FAILS, GRACE = 10, 3, 180
 NOWIN = 0x08000000 | 0x00000008          # 창 없이 · 부모와 분리
 
 
@@ -64,19 +64,27 @@ def restart(port):
     return ok
 
 
-def loop():
-    bad = dict.fromkeys(BOARDS, 0)
+def guard(port):
+    """화면 하나를 맡는다. 되살린 뒤 GRACE 초 동안은 다시 끄지 않는다 — 켜는 데 오래 걸리는 화면을 계속 죽이던 것(2026-12-25 시험에서 발견)."""
+    bad, last = 0, 0
     while True:
-        for port in BOARDS:
-            try:
-                bad[port] = 0 if board_ok(port) else bad[port] + 1
-                if bad[port] >= FAILS:
-                    bad[port] = 0
-                    restart(port)
-            except Exception as e:
-                log(ev="error", port=port, err=repr(e)[:200])
         try:
-            io.open(os.path.join(BASE, "logs", "broadcast_watch_last.txt"), "w", encoding="utf-8").write(time.strftime("%Y-%m-%d %H:%M:%S"))
+            bad = 0 if board_ok(port) else bad + 1
+            if bad >= FAILS and time.time() - last > GRACE:
+                bad, last = 0, time.time()
+                restart(port)
+        except Exception as e:
+            log(ev="error", port=port, err=repr(e)[:200])
+        time.sleep(EVERY)
+
+
+def loop():
+    for port in BOARDS:
+        threading.Thread(target=guard, args=(port,), daemon=True).start()
+    while True:
+        try:
+            with io.open(os.path.join(BASE, "logs", "broadcast_watch_last.txt"), "w", encoding="utf-8") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S"))
         except Exception:
             pass
         time.sleep(EVERY)
