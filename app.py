@@ -32939,7 +32939,8 @@ def _kra_auto_enroll(now=None):
     now = now or time.time()
     added = 0
     try:
-        for pe, venue, rno, rk in (_korea_kakao_targets(now) or []):
+        # 🔴 [2026-12-25] kakao=False — PDF 세션이 없으면 마사회 경주계획표로 등록한다(발송 경로 아님).
+        for pe, venue, rno, rk in (_korea_kakao_targets(now, kakao=False) or []):
             if not (pe and venue and rno):
                 continue
             if not (-KRA_ENROLL_BEFORE_SEC <= (pe - now) <= KRA_ENROLL_BEFORE_SEC):
@@ -40623,14 +40624,104 @@ def _keirinjp_card(jo, ymd, rno):
 _KRA_SCHED_CACHE = {}
 KRA_MEET_FOR_SCHED = [("1", "서울"), ("2", "제주"), ("3", "부산")]
 
+# 🔴 [2026-12-25] **한국 일정·발주시각을 마사회 경주계획표(API72_2/racePlan_2)에서 받는다.**
+#   왜: 한국 일정은 아침 PDF 세션(korea_session.json)만 읽었다. 2026-10-02 Anthropic 크레딧 소진으로
+#     그 세션이 「done 0/0」으로 굳은 뒤 **10~12월 한국 T-5 카톡 0건 · KRA 감시 0경주**였다.
+#     아래 `_kra_schedule` 의 배당 API 감지는 **끝난 경주만** 돌려줘(12/25 부산 1R 1,040건 ↔ 발주 전 2R 0건)
+#     아침에는 한국 경주가 일정표에 하나도 안 잡혔다.
+#   실측(읽기 전용): racePlan_2 `schStTime`(예정 발주 HHMM) — 12/25 부산 10·제주 7 · 12/26 서울 11·제주 6 ·
+#     출전표(API26_2 entrySheet_2) `stTime` 과 전 경주 일치(⚠ 같은 마사회라 독립 대조 아님).
+#     🟢 독립 대조: 과거 PDF 발주시각(git 이력 korea_session 28일) 386경주 중 **382 일치**,
+#        나머지 4건은 PDF 판독 오류(5R 14:55 ↔ 6R 13:15 처럼 순서가 뒤집힘). 8/06 세션 14경주는 날짜가 하루 어긋난 세션.
+#     🟢 12/25 배당판 마감시각(부산 1·2R · 제주 1·2R) 4/4 일치.
+#   ⚠ 「예정」 시각이다 — 당일 발주 지연은 반영되지 않을 수 있다(배당판 deadline 이 오면 그쪽이 우선).
+#   🔧 되돌리기: KRA_PLAN_ENABLED = False (종전 배당 API 감지로 돌아간다)
+KRA_PLAN_ENABLED = True
+# ⏸ **대표 승인 전에는 끈다.** True 면 PDF 가 없어도 경주계획표로 한국 T-5 회원 카톡이 나간다
+#   (`_korea_kakao_targets` 폴백 · KOREA_KAKAO_ENABLED 는 이미 True). False 동안은 일정표·KRA 감시만 돈다.
+KRA_PLAN_KAKAO = False
+KRA_PLAN_PATH = "API72_2/racePlan_2"
+_KRA_PLAN_CACHE = {}
+
+
+def _kra_race_plan(ymd, force=False):
+    """[한국 경주계획표] ymd(YYYYMMDD) → [(venue, raceNo, 'HH:MM', meet)] (경마장·경주번호 순).
+
+    🔴 날짜 가드: 응답 rcDate 가 ymd 와 같은 행만 쓴다.
+    ⚠ 실패해도 빈 목록 — 호출자는 종전 경로로 돌아간다.
+    캐시: 경주 있음 1시간 · 정상 응답인데 없음(비개최) 20분 · 오류 5분.
+    """
+    ck = _KRA_PLAN_CACHE.get(ymd)
+    if ck and not force:
+        _ttl = 3600 if ck["rows"] else (1200 if ck.get("ok") else 300)
+        if time.time() - ck.get("t", 0) < _ttl:
+            return ck["rows"]
+    rows, ok_any, errs = [], False, []
+    if not KRA_PLAN_ENABLED:
+        return rows
+    for meet, venue in KRA_MEET_FOR_SCHED:
+        try:
+            items, err = _kra_api_get(KRA_PLAN_PATH, {"meet": meet, "rc_date": str(ymd)}, num_rows=50)
+        except Exception as _pe:
+            items, err = [], "요청 오류 %s" % str(_pe)[:60]
+        if err:
+            errs.append("%s:%s" % (venue, err))
+            continue
+        ok_any = True
+        for it in (items or []):
+            if str(it.get("rcDate") or "") != str(ymd):
+                continue                                  # 🔴 다른 날짜 행은 쓰지 않는다
+            rno = _kra_int(it.get("rcNo"))
+            st = _kra_int(it.get("schStTime"))
+            if not rno or st is None:
+                continue
+            hh, mm = divmod(int(st), 100)
+            if not (0 <= hh < 24 and 0 <= mm < 60):
+                continue
+            rows.append((venue, int(rno), "%02d:%02d" % (hh, mm), meet))
+    rows.sort(key=lambda r: (r[3], r[1]))
+    _KRA_PLAN_CACHE[ymd] = {"t": time.time(), "rows": rows, "ok": ok_any, "errs": errs}
+    _by = {}
+    for r in rows:
+        _by[r[0]] = _by.get(r[0], 0) + 1
+    _why = " · ".join("%s %d" % kv for kv in _by.items()) or ("비개최" if ok_any else "오류 " + "; ".join(errs))
+    _gate_hit("kra_race_plan", None, "%s %s" % (ymd, _why), reach_only=not rows, once_key=str(ymd))
+    print("[한국 경주계획표] %s: %s" % (ymd, _why))
+    return rows
+
 
 def _kra_schedule(ymd, force=False):
     """[한국경마 서버 감지] 오늘 개최 KRA 경주 → [{venue, meet, sport:'korea', races:[{raceNo, horses, postTime:None}]}].
       경주 존재는 배당 API 응답 유무로 판단(발매 전이면 빈 값 → 아직 안 뜸). 캐시 30분(개최 진행 중 갱신 반영).
-      ⚠ 배당 API를 경주별로 조회하므로 비개최일엔 12R×3장 헛조회가 되지만, 첫 빈 응답 연속 시 조기 중단."""
+      ⚠ 배당 API를 경주별로 조회하므로 비개최일엔 12R×3장 헛조회가 되지만, 첫 빈 응답 연속 시 조기 중단.
+      🔴 [2026-12-25] 경주계획표(_kra_race_plan)가 있으면 그것을 먼저 쓴다 — 발주 전 경주·발주시각까지 나온다.
+        ⚠ postEpoch 는 일부러 비운다: 일정표에 postEpoch 가 생기면 `_auto_pred_tick`·수집 루프가 한국 경주를
+          일본 경로로 태워 **T-5 카톡이 나간다**. 한국 카톡은 `_korea_kakao_targets` 하나로만 연다(planEpoch 에 보관)."""
     ck = _KRA_SCHED_CACHE.get(ymd)
     if ck and not force and (time.time() - ck.get("t", 0) < 1800):
         return ck["tracks"]
+    try:
+        _plan = _kra_race_plan(ymd, force=force) if KRA_PLAN_ENABLED else []
+    except Exception as _kpe:
+        _plan = []
+        print("[한국경마 스케줄] 경주계획표 실패(무시·종전 감지):", str(_kpe)[:80])
+    if _plan:
+        _pt = {}
+        for venue, rno, hhmm, meet in _plan:
+            tr = _pt.get(venue)
+            if tr is None:
+                tr = _pt[venue] = {"venue": venue, "meet": meet, "sport": "korea", "category": "korea",
+                                   "races": [], "src": "kra_plan"}
+            tr["races"].append({"raceNo": rno, "horses": None, "postTime": hhmm, "postEpoch": None,
+                                "planEpoch": _post_time_epoch(hhmm, ymd), "postSrc": "kra_plan"})
+        tracks = list(_pt.values())
+        _KRA_SCHED_CACHE[ymd] = {"t": time.time(), "tracks": tracks}
+        _gate_hit("korea_sched_plan", None, "%s 경마장 %d · 경주 %d"
+                  % (ymd, len(tracks), sum(len(t["races"]) for t in tracks)), once_key=str(ymd))
+        print("[한국경마 스케줄] %s: 경마장 %d곳 · 경주 %d개(마사회 경주계획표 · 발주시각 포함)"
+              % (ymd, len(tracks), sum(len(t["races"]) for t in tracks)))
+        return tracks
+    _gate_hit("korea_sched_plan", None, "%s 계획표 없음 → 배당 감지" % ymd, reach_only=True)
     tracks = []
     for meet, venue in KRA_MEET_FOR_SCHED:
         races = []
@@ -44793,32 +44884,59 @@ def _timeline_snap_save(rk, phase, an):
 KOREA_KAKAO_ENABLED = True       # 🟢 [2026-08-14 대표 지시] 실제 발송 켬 · 롤백은 False 한 줄
 
 
-def _korea_kakao_targets(now):
+def _korea_kakao_targets(now, kakao=True):
     """[한국] korea_session.json 의 postTime 으로 (postEpoch, venue, raceNo, rk) 목록을 만든다.
 
     일본 races 와 **같은 형식**이라 `_timeline_snap_tick` 이 그대로 소비한다.
     ⚠ 발주시각은 이미 확보돼 있다(8/9 `korea_post_from_pdf` 도달 205 · 발동 205).
     ⚠ 실패해도 빈 목록을 돌려준다 — 일본 경로에 영향을 주지 않는다.
+
+    🔴 [2026-12-25] 세션이 없거나 오늘 것이 아니거나 발주시각이 하나도 없으면 **마사회 경주계획표**로 폴백한다
+      (`_kra_race_plan` · 2026-10-02 PDF 세션이 굳은 뒤 한국 카톡·KRA 감시가 0이었다).
+      · kakao=False(KRA 자동등록): 폴백을 그대로 쓴다 — 발송 경로가 아니다.
+      · kakao=True(T-5 카톡 경로): ⏸ KRA_PLAN_KAKAO=True 일 때만 폴백한다(대표 승인 사항). 아니면 빈 목록.
+      계수기(원칙 24): korea_targets_plan(도달=세션 없음 판정 · 발동=폴백 사용) · korea_plan_kakao_hold(발송 보류).
+      🔴 날짜 가드는 그대로다 — 계획표도 rcDate == 오늘 행만 쓴다.
     """
     out = []
+    _today = time.strftime("%Y%m%d", time.localtime(now))
     try:
         p = os.path.join(os.path.dirname(__file__), "data", "korea_session.json")
-        if not os.path.exists(p):
-            return out
-        d = json.load(open(p, encoding="utf-8")) or {}
+        d = {}
+        if os.path.exists(p):
+            d = json.load(open(p, encoding="utf-8")) or {}
         _day = str(d.get("date") or "")[:10].replace("-", "")
-        if len(_day) != 8 or _day != time.strftime("%Y%m%d"):
-            return out                               # 🔴 오늘 세션이 아니면 걸지 않는다(어제 것 재발송 방지)
-        for rc in (d.get("races") or []):
-            _v, _n, _pt = rc.get("venue"), rc.get("raceNo"), rc.get("postTime")
-            if not (_v and _n and _pt):
-                continue
-            pe = _post_time_epoch(_pt, _day)
-            if not pe:
-                continue
-            out.append((pe, _v, int(_n), _multi_key(_v, _n)))
+        if len(_day) == 8 and _day == _today:         # 🔴 오늘 세션이 아니면 걸지 않는다(어제 것 재발송 방지)
+            for rc in (d.get("races") or []):
+                _v, _n, _pt = rc.get("venue"), rc.get("raceNo"), rc.get("postTime")
+                if not (_v and _n and _pt):
+                    continue
+                pe = _post_time_epoch(_pt, _day)
+                if not pe:
+                    continue
+                out.append((pe, _v, int(_n), _multi_key(_v, _n)))
     except Exception as _kte:
         print("[한국카톡] 대상 생성 실패(무시):", _kte)
+    if out or not KRA_PLAN_ENABLED:
+        return out
+    # ── 경주계획표 폴백 ──
+    try:
+        _rows = _kra_race_plan(_today) or []
+        if kakao and not KRA_PLAN_KAKAO:
+            _gate_hit("korea_targets_plan", None, "세션 없음 · 카톡 경로 · 계획표 %d경주 보류" % len(_rows),
+                      reach_only=True)
+            if _rows:
+                _gate_hit("korea_plan_kakao_hold", None, "%s 계획표 %d경주 — 카톡 폴백 꺼짐(승인 대기)"
+                          % (_today, len(_rows)), once_key=_today)
+            return out
+        for _v, _n, _hhmm, _meet in _rows:
+            pe = _post_time_epoch(_hhmm, _today)
+            if pe:
+                out.append((pe, _v, int(_n), _multi_key(_v, _n)))
+        _gate_hit("korea_targets_plan", None, "세션 없음 · %s · 계획표 %d경주"
+                  % ("카톡" if kakao else "KRA등록", len(out)), reach_only=not out)
+    except Exception as _kpe:
+        print("[한국카톡] 경주계획표 폴백 실패(무시):", str(_kpe)[:80])
     return out
 
 
