@@ -171,6 +171,18 @@ def check():
     obs = shutil.which("obs64") or os.path.exists(r"C:\Program Files\obs-studio\bin\64bit\obs64.exe")
     add(bool(obs), "OBS 설치", "")
     add(os.path.exists(os.path.join(os.environ.get("APPDATA", ""), "obs-studio", "basic", "scenes", "Broadcast.json")), "OBS 방송 장면", "")
+    ob = os.path.join(os.environ.get("APPDATA", ""), "obs-studio")      # 유튜브 연결 — 키가 「있는지」만 본다(값은 읽어 내보내지 않는다)
+    prof, linked = "", False
+    try:
+        for ln in io.open(os.path.join(ob, "user.ini"), encoding="utf-8-sig"):
+            if ln.startswith("ProfileDir="):
+                prof = ln.split("=", 1)[1].strip()
+        bi = io.open(os.path.join(ob, "basic", "profiles", prof, "basic.ini"), encoding="utf-8-sig").read()
+        linked = "[Auth]" in bi and "Type=YouTube" in bi          # 「계정 연결」로 이은 경우(키 대신 로그인)
+        linked = linked or bool((json.load(io.open(os.path.join(ob, "basic", "profiles", prof, "service.json"), encoding="utf-8")).get("settings") or {}).get("key"))
+    except Exception:
+        pass
+    add(linked, "OBS 유튜브 연결", "프로필 %s · %s" % (prof or "?", "이어져 있음" if linked else "스트림 키 없음 — OBS 설정 → 방송 → YouTube 에서 넣기"))
     add(shutil.disk_usage(BASE).free > 30e9, "디스크 여유", "%dGB" % (shutil.disk_usage(BASE).free / 1e9))
     q = subprocess.run(["reg", "query", r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired"], capture_output=True)
     add(None if q.returncode == 0 else True, "윈도우 업데이트 재시작", "재시작 대기 중 — 방송 전에 미리 재시작" if q.returncode == 0 else "대기 없음")
