@@ -200,8 +200,9 @@ def _sched(ymd):
                 for t in j.get("tracks") or []:
                     if t.get("category") == "korea" and t.get("venue") in VENUES:
                         for r in t.get("races") or []:
-                            if r.get("raceNo") and r.get("postEpoch"):
-                                d[(t["venue"], int(r["raceNo"]))] = float(r["postEpoch"])
+                            ep = r.get("postEpoch") or r.get("planEpoch")   # 한국은 계획표 시각이 planEpoch 에 온다
+                            if r.get("raceNo") and ep:
+                                d[(t["venue"], int(r["raceNo"]))] = float(ep)
                 _SCHED.update(m=m, ymd=str(j["ymd"]), d=d)
     except Exception as e:
         STAT["sched_err"] = str(e)[:80]
