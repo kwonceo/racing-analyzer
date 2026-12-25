@@ -242,6 +242,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg?.type === 'POST_TRIPLE') {
+    // [2026-12-25] 한국 배당판: 경주 이름만 다음 경주로 바뀌고 배당표는 끝난 경주 그대로면 보내지 않고 그 탭을 새로고침한다
+    try {
+      if (_koreaStaleCheck(_sender && _sender.tab, msg.payload)) {
+        sendResponse({ ok: false, stale: true, error: '한국 배당판: 경주 이름만 바뀌고 배당은 앞 경주 그대로 — 전송 보류·새로고침' });
+        return true;
+      }
+    } catch (_) { /* 검사 실패는 종전대로 보낸다 */ }
     fetch(TRIPLE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1080,6 +1087,51 @@ const KOREA_TAB_RELOAD = true;
 const KOREA_TAB_RELOAD_MAX = 10;
 const KOREA_TAB_RELOAD_WINDOW_MS = 30 * 60000;
 function _isKoreaTab(t) { return !!(KOREA_TAB_RELOAD && t && /PLACE_TYPE=H(?![A-Z])/i.test(t.url || '')); }
+
+/* 🔴 [2026-12-25 실측] 한국 배당판은 경주가 끝나면 **경주 이름은 다음 경주로 바뀌는데 배당표는 끝난 경주 것**을 한동안 띄운다.
+ *   부산 2R(11:35) 뒤 「제주 2경주」 이름으로 1+2 4.7 · 1+6 62.3 이 들어왔다 = 부산 2R 마지막 값(5.0 · 57.7) 그대로.
+ *   ⇒ 이름이 바뀌었으니 「넘어갔다」고 보는 탭별 새로고침(_reloadFinishedTab)으로는 못 잡고, 남의 경주 배당이 다음 경주 이름으로 쌓인다.
+ *   방법: 한국 탭마다 마지막으로 보낸 경주·복승표를 기억 → 경주 이름이 바뀐 첫 전송의 복승표가 앞 경주와 같으면
+ *     (공통 조합 5개+ 중 ±15% 안이 80%+) 보내지 않고 그 탭을 새로고침(60초에 1번 · 새 경주 이름당 최대 10번).
+ *   상한값(100 이상)은 비교에서 뺀다. 🔧 되돌리기: KOREA_STALE_GUARD = false */
+const KOREA_STALE_GUARD = true;
+const _KSTALE = {};          // tabId -> { rk, map }
+const _KSTALE_RL = {};       // tabId -> { rk, n, t }
+function _kqMap(payload) {
+  const m = {};
+  for (const q of ((payload && payload.quinella) || [])) {
+    const c = q && q.combo; const o = Number(q && q.odds);
+    if (!Array.isArray(c) || c.length < 2 || !(o > 0) || o >= 100) continue;
+    const a = Math.min(+c[0], +c[1]), b = Math.max(+c[0], +c[1]);
+    m[a + '+' + b] = o;
+  }
+  return m;
+}
+function _kqSame(m1, m0) {
+  const ks = Object.keys(m1).filter((k) => k in m0);
+  if (ks.length < 5) return false;
+  const near = ks.filter((k) => Math.abs(m1[k] - m0[k]) <= 0.15 * m0[k]).length;
+  return near / ks.length >= 0.8;
+}
+function _koreaStaleCheck(tab, payload) {
+  if (!KOREA_STALE_GUARD || !_isKoreaTab(tab) || tab.id == null || !payload) return false;
+  const rk = String(payload.raceKey || '').replace(/^\d{4}-\d{2}-\d{2}\s+/, '').trim();
+  const m = _kqMap(payload);
+  if (!rk || Object.keys(m).length < 5) return false;          // 복승표가 없으면 판단하지 않는다
+  const st = _KSTALE[tab.id];
+  if (!st || st.rk === rk) { _KSTALE[tab.id] = { rk, map: m }; return false; }
+  if (!_kqSame(m, st.map)) { _KSTALE[tab.id] = { rk, map: m }; delete _KSTALE_RL[tab.id]; return false; }   // 진짜 다음 경주
+  // 이름만 바뀌고 배당은 앞 경주 그대로 → 보내지 않는다 · 새로고침(앞 경주 기억은 그대로 둔다)
+  const rl = (_KSTALE_RL[tab.id] && _KSTALE_RL[tab.id].rk === rk) ? _KSTALE_RL[tab.id] : { rk, n: 0, t: 0 };
+  const now = Date.now();
+  if (rl.n < 10 && now - rl.t >= 60000) {
+    rl.n += 1; rl.t = now; _KSTALE_RL[tab.id] = rl;
+    try { chrome.tabs.reload(tab.id); } catch (_) { /* */ }
+    console.log('[다음경주·한국] 탭 ' + tab.id + ' 「' + rk + '」 이름인데 배당은 「' + st.rk + '」 그대로 → 전송 보류 · 새로고침 ' + rl.n + '회');
+    _setAutoStatus({ running: true, warn: '한국 배당판 전환 대기(' + st.rk + ' → ' + rk + ') · 새로고침 ' + rl.n + '회' });
+  }
+  return true;
+}
 async function _markFinishedTab(tabId, rk) {
   if (!FINISHED_TAB_RELOAD || tabId == null) return;
   const cfg = await _autoCfg();
