@@ -8,7 +8,7 @@
   ② 배당은 **경주 후 마사회 공식 발표값**(API160_1 integratedInfo · 복승식)만 · 적중 판정은 analysis_log 결과 착순.
   ③ 추천 = 분석기 판정 명단(displayedCombos.quinellas) + 결론 상자(summaryBox) · 발주 뒤에는 발주 전 마지막 명단으로 고정.
   ④ 금칙어(BANNED)는 빈칸 · 사설판 이름·주소·권유 문구 없음.
-데이터 analysis_log / odds_history(발주시각 deadline_epoch 만) · 서버 요청 0 · 마사회 API 는 경주당 결과 뒤 1회(캐시).
+데이터 analysis_log / odds_history / today_schedule(마사회 경주계획표 발주 시각 · 없으면 deadline_epoch) · 서버 요청 0 · 마사회 API 는 경주당 결과 뒤 1회(캐시).
 실행 python tools/youtube/korea_board.py  →  http://127.0.0.1:8016/   (?date=YYYY_MM_DD 미리보기)
 """
 import glob
@@ -179,8 +179,39 @@ def _kra_fetch(ymd, venue, rno):
     return None
 
 
+SCHED_FILE = os.path.join(BASE, "data", "today_schedule.json")
+SCHED_ON = os.environ.get("KOREA_BOARD_SCHED", "1") != "0"
+POST_SLACK = 60                # 발주 뒤 이 시간(초)이 지난 틱은 이 경주 배당으로 안 쓴다
+_SCHED = {"m": None, "ymd": None, "d": {}}
+
+
+def _sched(ymd):
+    """[2026-12-26] 마사회 경주계획표(서버가 today_schedule.json 에 넣은 것)의 발주 시각 — 오늘 것만.
+    🔴 배당판이 다음 경주로 넘어가면 앞 경주 파일의 마감 시각이 다음 경주 것으로 덮인다(12/25 부산 4R 13:45 → 14:09 · 제주 4R 14:10 → 14:35)
+       → 카운트다운이 25분 틀리고 발주 뒤에도 남의 배당이 그 경주 이름으로 보였다."""
+    if not SCHED_ON:
+        return {}
+    try:
+        m = os.path.getmtime(SCHED_FILE)
+        if m != _SCHED["m"]:
+            j = _read(SCHED_FILE) or {}
+            if j.get("ymd"):               # 쓰는 중이라 못 읽었으면 앞엣것 유지
+                d = {}
+                for t in j.get("tracks") or []:
+                    if t.get("category") == "korea" and t.get("venue") in VENUES:
+                        for r in t.get("races") or []:
+                            if r.get("raceNo") and r.get("postEpoch"):
+                                d[(t["venue"], int(r["raceNo"]))] = float(r["postEpoch"])
+                _SCHED.update(m=m, ymd=str(j["ymd"]), d=d)
+    except Exception as e:
+        STAT["sched_err"] = str(e)[:80]
+    return _SCHED["d"] if _SCHED["ymd"] == ymd.replace("_", "") else {}
+
+
 def _races(ymd):
     out = []
+    sched = _sched(ymd)
+    seen = set()
     for v in VENUES:
         for p in glob.glob(os.path.join(ALOG_DIR, "%s_%s_*경주.json" % (ymd, v))):
             m = re.search(r"_(\d+)경주\.json$", p)
@@ -193,9 +224,21 @@ def _races(ymd):
                 if os.path.exists(q):
                     oh = _read(q)
                     break
-            post = (oh or {}).get("deadline_epoch")
+            post = sched.get((v, rno))
+            if post:
+                if oh and oh.get("deadline_epoch") and abs(float(oh["deadline_epoch"]) - post) > 120:
+                    STAT["post_fixed"] = STAT.get("post_fixed", 0) + 1
+                if oh:                     # 발주 뒤 틱은 다음 경주 배당일 수 있다
+                    oh = dict(oh, snapshots=[s for s in oh.get("snapshots") or []
+                                             if isinstance(s, dict) and float(s.get("t") or 0) <= post + POST_SLACK])
+            else:
+                post = (oh or {}).get("deadline_epoch")
+            seen.add((v, rno))
             out.append({"venue": v, "rno": rno, "rk": "%s %d경주" % (v, rno), "path": p,
                         "post": float(post) if post else None, "oh": oh})
+    for (v, rno), post in sched.items():   # 아직 분석이 없는 경주도 순서·카운트다운은 보인다
+        if (v, rno) not in seen:
+            out.append({"venue": v, "rno": rno, "rk": "%s %d경주" % (v, rno), "path": None, "post": post, "oh": None})
     out.sort(key=lambda r: (r["post"] or 0, r["venue"], r["rno"]))
     return out
 
@@ -258,7 +301,18 @@ def _picks(an):
     sb = cp.get("summaryBox") or {}
     axis = sb.get("axis")
     partners = [x for x in (sb.get("partners") or sb.get("opponents") or []) if x != axis][:3]
-    return {"q": q, "axis": axis, "partners": partners}
+    return {"q": q, "axis": axis, "partners": partners, "at": str((cp.get("displayedCombos") or {}).get("at") or "")}
+
+
+def _made_late(ymd, pk, post):
+    """[2026-12-26] 명단이 발주 뒤에 만들어졌나 — 12/25 부산 7·8·10R·제주 6·7R 은 경주가 끝난 뒤 배당판이 떠서
+    그때 명단이 생겼고, 그대로 채점하면 결과를 보고 적은 것과 같다. 시각을 모르면 늦은 것으로 본다(채점 안 함)."""
+    if not post:
+        return True
+    try:
+        return time.mktime(time.strptime(ymd + " " + pk["at"], "%Y_%m_%d %H:%M:%S")) > post + POST_SLACK
+    except Exception:
+        return True
 
 
 def _result(an):
@@ -277,7 +331,7 @@ def state(qs):
     races = _races(ymd)
     cards, done = [], []
     for r in races:
-        an = _read(r["path"]) or {}
+        an = (_read(r["path"]) if r["path"] else None) or {}
         pk = _picks(an)
         ck = (ymd, r["rk"])
         with _LOCK:
@@ -287,6 +341,9 @@ def state(qs):
             elif ck in _PICK_LAST:
                 pk = _PICK_LAST[ck]           # 발주 뒤에는 발주 전 마지막 명단(원칙 27)
                 STAT["pick_frozen"] += 1
+            elif pk["q"] and _made_late(ymd, pk, r["post"]):
+                pk = {"q": [], "axis": None, "partners": []}      # 발주 뒤에 생긴 명단은 보이지도 세지도 않는다
+                STAT["pick_late"] = STAT.get("pick_late", 0) + 1
         res = _result(an)
         card = {"rk": r["rk"], "venue": r["venue"], "rno": r["rno"], "post": r["post"],
                 "postHM": time.strftime("%H:%M", time.localtime(r["post"])) if r["post"] else None,
@@ -327,9 +384,13 @@ def state(qs):
             cur["odds"] = None
     for c in cards:
         c.pop("_oh", None)
+    # 발주는 끝났는데 결과가 아직인 경주 · 앞으로의 경주(시간표)
+    brief = lambda c: {"venue": c["venue"], "rno": c["rno"], "hm": c["postHM"], "q": c["q"]}
+    pend = [brief(c) for c in cards if c is not cur and not c["result"] and c["post"] and 0 <= now - c["post"] < 2400]
+    nxt = [brief(c) for c in cards if c is not cur and c["post"] and c["post"] > now]
     graded = [c for c in done if c.get("hit") is not None]
     out = {"now": now, "ymd": ymd, "channel": _channel(), "cur": cur,
-           "done": list(reversed(done))[:8],
+           "done": list(reversed(done))[:8], "pend": pend[-2:], "next": nxt[:4], "left": len(nxt),
            "tally": {"hit": sum(1 for c in graded if c["hit"]), "n": len(graded)},
            "stat": dict(STAT)}
     return _scrub(out)
@@ -370,6 +431,8 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .rw{display:flex;align-items:center;gap:16px;padding:18px 28px;border-bottom:1px solid #1c2638;font-size:24px}
 .rw .rn{width:150px;font-weight:700}.rw .rs{width:170px;color:#c9d3e0}.rw .rq{flex:1;color:#93a1b5;font-size:20px}
 .rw .rh{width:200px;text-align:right;font-weight:900}.rw .rh.y{color:#ffd23f}.rw .rh.n{color:#7d8a9c}
+.nx{padding:16px 28px;background:#182131;margin-top:auto}.nx .h{font-size:18px;color:#93a1b5;margin-bottom:10px}
+.nx .r{display:flex;gap:10px}.nx .c{flex:1;background:#131a26;border-radius:10px;padding:10px 6px;text-align:center;font-size:20px;font-weight:700}.nx .c b{display:block;font-size:26px;color:#ffd23f}
 .foot{height:64px;display:flex;align-items:center;padding:0 32px;font-size:16px;color:#93a1b5;margin-top:-32px}
 #off{position:absolute;left:0;top:0;width:1920px;height:72px;background:#7a3b00;color:#fff;display:none;align-items:center;justify-content:center;font-size:28px;font-weight:900}
 .flash{position:absolute;left:0;top:0;width:1920px;height:1080px;background:rgba(5,8,14,.86);display:none;align-items:center;justify-content:center}
@@ -379,7 +442,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 </style></head><body>
 <div class="top"><span class="live">LIVE</span><span class="ch" id="ch"></span><span class="ti">한국 경마 · 분석기 실시간</span>
 <span class="tl" id="tl"></span><span class="clk" id="clk"></span></div>
-<div class="main"><div class="p a" id="A"></div><div class="p b"><div class="ph"><div class="vn"><b style="font-size:34px">오늘 결과</b><span>착순 · 마사회 발표 복승 배당(경주 후)</span></div></div><div id="B"></div></div></div>
+<div class="main"><div class="p a" id="A"></div><div class="p b"><div class="ph"><div class="vn"><b style="font-size:34px">오늘 결과</b><span>착순 · 마사회 발표 복승 배당(경주 후)</span></div></div><div id="B" style="flex:1;overflow:hidden"></div><div class="nx" id="N" style="display:none"></div></div></div>
 <div class="foot">경주 전 배당은 실시간 참고값이며 바뀔 수 있습니다 · 결과 배당은 마사회 공식 발표값 · 분석기 추천은 참고 정보이며 결과를 보장하지 않습니다</div>
 <div class="flash" id="F"></div><div id="off">배당 연결을 다시 잡는 중입니다 · 화면의 배당은 잠시 전 값입니다</div>
 <script>
@@ -391,10 +454,12 @@ function render(){if(!S)return;const now=S.now+(Date.now()-T0)/1000;
  document.getElementById("clk").textContent=new Date(now*1000).toLocaleTimeString("ko-KR",{hour12:false});
  document.getElementById("tl").innerHTML=S.tally.n?("오늘 분석기 추천 적중 <b>"+S.tally.hit+" / "+S.tally.n+"</b>"):"";
  const c=S.cur,A=document.getElementById("A");
- if(!c){A.innerHTML='<div class="wait">다음 한국 경주를 기다리는 중입니다<br><span style="font-size:22px">배당판이 경주를 띄우면 자동으로 나옵니다</span></div>'}
+ if(!c&&(S.done||[]).length){A.innerHTML='<div class="wait">오늘 한국 경주가 모두 끝났습니다<br><span style="font-size:22px">오른쪽에서 오늘 결과를 확인하세요</span></div>'}
+ else if(!c){A.innerHTML='<div class="wait">다음 한국 경주를 기다리는 중입니다<br><span style="font-size:22px">배당판이 경주를 띄우면 자동으로 나옵니다</span></div>'}
  else{const left=c.post?c.post-now:null;
   let cd=left==null?'<div class="cd off">발주 시각 확인 중</div>':left>0?'<div class="cd">'+mmss(left)+'</div>':'<div class="cd off">발주</div>';
-  let ax=c.axis?'<div class="ax"><div class="no">'+c.axis+'</div><span class="x">축</span>'+(c.partners||[]).map(n=>'<div class="no s">'+n+'</div>').join("")+(c.partners&&c.partners.length?'<span class="x">상대</span>':'')+'</div>':'<div class="note">분석 준비 중</div>';
+  const far=left!=null&&left>1500&&!c.axis;
+  let ax=c.axis?'<div class="ax"><div class="no">'+c.axis+'</div><span class="x">축</span>'+(c.partners||[]).map(n=>'<div class="no s">'+n+'</div>').join("")+(c.partners&&c.partners.length?'<span class="x">상대</span>':'')+'</div>':'<div class="note">'+(far?'발주 20분쯤 전부터 분석이 나옵니다':'분석 준비 중')+'</div>';
   const top2=c.result?[c.result[0],c.result[1]].sort((a,b)=>a-b).join("+"):null;
   const O=c.odds,om={};if(O&&!O.wait&&!c.result)(O.mine||[]).forEach(m=>om[pp(m.c)]=m);
   const chs=m=>m&&m.ch!=null?((m.ch>0?'+':'')+m.ch.toFixed(0)+'%'):'';
@@ -404,8 +469,10 @@ function render(){if(!S)return;const now=S.now+(Date.now()-T0)/1000;
   A.innerHTML='<div class="ph"><span class="tag">한국</span><div class="vn"><b>'+c.venue+' '+c.rno+'경주</b><span>'+(c.postHM?c.postHM+' 발주':'')+'</span></div><div class="cdw"><div class="l">발주까지</div>'+cd+'</div></div>'+
    '<div class="bd"><div class="sec"><div class="h">분석기 축 · 상대</div>'+ax+'</div><div class="sec"><div class="h">분석기 복승 추천 '+((c.q||[]).length?(c.q.length+'장'):'')+'</div>'+q+'</div>'+tp+
    (c.result?'<div class="sec"><div class="h">결과</div><div style="font-size:44px;font-weight:900">'+c.result.join(" - ")+'</div></div>':'<div class="note">추천은 발주 직전까지 바뀔 수 있습니다 · 발주 뒤에는 발주 전 마지막 명단으로 고정합니다</div>')+'</div>'}
- const B=document.getElementById("B");
- B.innerHTML=(S.done||[]).map(d=>'<div class="rw"><span class="rn">'+d.venue+' '+d.rno+'R</span><span class="rs">'+(d.result||[]).join("-")+'</span><span class="rq">'+(d.q||[]).map(pp).join(" · ")+'</span><span class="rh '+(d.hit?'y':'n')+'">'+(d.hit==null?'—':d.hit?('적중 '+(d.pay?d.pay.toFixed(1)+'배':'배당 확인 중')):'빗나감')+'</span></div>').join("")||'<div class="wait" style="font-size:24px">아직 끝난 경주가 없습니다</div>';
+ const N=document.getElementById("N"),nx=S.next||[];N.style.display=nx.length?"block":"none";
+ N.innerHTML='<div class="h">다음 경주 · 남은 '+(S.left||0)+'경주</div><div class="r">'+nx.map(d=>'<div class="c"><b>'+d.hm+'</b>'+d.venue+' '+d.rno+'R</div>').join("")+'</div>';
+ const B=document.getElementById("B"),pd=S.pend||[];
+ B.innerHTML=pd.slice().reverse().map(d=>'<div class="rw"><span class="rn">'+d.venue+' '+d.rno+'R</span><span class="rs">결과 대기</span><span class="rq">'+(d.q||[]).map(pp).join(" · ")+'</span><span class="rh n">'+d.hm+' 발주</span></div>').join("")+((S.done||[]).slice(0,8-pd.length).map(d=>'<div class="rw"><span class="rn">'+d.venue+' '+d.rno+'R</span><span class="rs">'+(d.result||[]).join("-")+'</span><span class="rq">'+(d.q||[]).map(pp).join(" · ")+'</span><span class="rh '+(d.hit?'y':'n')+'">'+(d.hit==null?'추천 없음':d.hit?('적중 '+(d.pay?d.pay.toFixed(1)+'배':'배당 확인 중')):'빗나감')+'</span></div>').join("")||(pd.length?"":'<div class="wait" style="font-size:24px;padding-top:120px">아직 끝난 경주가 없습니다</div>'));
  const F=document.getElementById("F");const h=(S.done||[]).find(d=>d.hit&&d.pay&&!SEEN[d.rk]);
  if(h){SEEN[h.rk]=Date.now();F.innerHTML='<div class="fc"><div class="t">분석기 추천 적중</div><div class="r">'+h.venue+' '+h.rno+'경주 · '+h.result.join(" - ")+'</div><div class="p">복승 '+h.pay.toFixed(1)+'배</div><div class="s">마사회 발표 배당 · 추천 '+(h.q||[]).length+'장 중 '+pp([h.result[0],h.result[1]].sort((a,b)=>a-b))+'</div></div>';F.style.display="flex";setTimeout(()=>F.style.display="none",15000)}
 }
