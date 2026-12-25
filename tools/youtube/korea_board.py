@@ -119,8 +119,8 @@ def _kra_q(ymd, venue, rno):
             _KRA[ck] = {"q": q, "t": time.time()}
             STAT["kra_ok"] += 1
             return q
-    except Exception:
-        pass
+    except Exception as e:
+        STAT["kra_err"] = "%s %s%s: %s" % (venue, rno, "R", str(e)[:80])
     STAT["kra_fail"] += 1
     _KRA[ck] = {"fail": 1, "t": time.time()}
     return None
@@ -177,7 +177,16 @@ def _odds_view(oh, picks):
     if not q1:
         return None
     t1 = float(last.get("t") or 0)
-    ref = [s for s in sn if t1 - float(s.get("t") or 0) >= ODDS_REF_SEC]
+    # 변화율 기준 틱은 「이 경주 배당」 구간 안에서만 고른다 — 배당판이 앞 경주 배당을 띄우던 틱(전환 대기)과 비교하면
+    #   −86%·+104% 같은 엉터리가 나온다(12/25 제주 2R). 이웃 틱끼리 공통 조합의 절반 넘게 ±30% 밖이면 구간이 끊긴 것으로 본다.
+    start = 0
+    for i in range(len(sn) - 1, 0, -1):
+        a_, b_ = qm(sn[i]), qm(sn[i - 1])
+        ks = [k for k in a_ if k in b_]
+        if len(ks) < 3 or sum(1 for k in ks if abs(a_[k] - b_[k]) <= 0.30 * b_[k]) / len(ks) < 0.5:
+            start = i
+            break
+    ref = [s for s in sn[start:] if t1 - float(s.get("t") or 0) >= ODDS_REF_SEC]
     q0 = qm(ref[-1]) if ref else {}
 
     def row(p):
