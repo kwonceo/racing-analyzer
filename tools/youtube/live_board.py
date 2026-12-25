@@ -251,6 +251,23 @@ def _card_buys(text):
     return q, t
 
 
+_AMT_RE = re.compile(r"(\d+)\+(\d+) ([\d,]+)원")
+
+
+def _split_amounts(text):
+    """카톡의 「💰 … 1만원 나눠 사기」 금액 → {"a-b": 원}. 없으면 None(tools/kakao_card.split_lines 와 같은 모양)."""
+    out, on = {}, False
+    for ln in (text or "").split("\n"):
+        if ln.startswith("💰") and "1만원 나눠 사기" in ln:
+            on = True
+        elif on and ln.startswith("   ") and _AMT_RE.search(ln):
+            for a, b, w in _AMT_RE.findall(ln):
+                out[_cj((a, b))] = int(w.replace(",", ""))
+        elif on:
+            break
+    return out or None
+
+
 def _kakao_events(rk, ymd):
     """그 경주의 회원 카톡 발송 기록(성공분만) → 시각순 [{t, hm, phase, qAdd, qDel, tAdd, tDel}]."""
     p = os.path.join(KAKAO_DIR, ymd.replace("_", "") + ".json")
@@ -290,6 +307,7 @@ def _kakao_events(rk, ymd):
                        "삼복승 추가": "tAdd", "삼복승 제외": "tDel"}.get(hd)
                 if key:
                     e[key] += [_cj(m.split("+")) for m in _COMBO_RE.findall(line.split(":", 1)[1])]
+        e["amt"] = _split_amounts(x.get("text"))
         if any(e[k] for k in ("qAdd", "qDel", "tAdd", "tDel")):
             out.append(e)
     out.sort(key=lambda e: e["t"])
@@ -315,7 +333,35 @@ def _member_set(rk, ymd, until=None):
                 if c in lst:
                     lst.remove(c)
     conv = lambda xs: [sorted(int(y) for y in c.split("-")) for c in xs]
-    return {"q": conv(q), "t": conv(t)}
+    # 카톡 금액 — 마지막 명단과 조합이 똑같은 금액표만 쓴다(명단이 더 바뀌었으면 None → 똑같이 나눠 산 것으로 센다)
+    amt = next((e["amt"] for e in reversed(evts) if e.get("amt") and set(e["amt"]) == set(q)), None)
+    return {"q": conv(q), "t": conv(t), "amt": amt}
+
+
+def _profit(ev):
+    """적중 경주를 「수익 적중」(산 돈 이상 돌아옴)과 「본전권」으로 가른다 — 대표 2026-12-25 승인.
+    산 돈 = 받은 장수(복승+삼복승)만큼 · 복승 몫은 카톡에 금액이 있으면 그 비율대로, 없으면 한 장씩 똑같이.
+    공식 배당이 다 안 들어와 아직 모르면 None(「배당 집계 중」) · 적중이 아니면 None."""
+    if not ev["hit"]:
+        return None
+    nq, nt = len(ev["q"]), len(ev["t"])
+    amt, got, miss = ev.get("amt"), 0.0, False
+    for hit, pay, unit in ((ev["qHit"], ev["qPay"], (nq * amt[ev["qHit"]] / sum(amt.values())) if (amt and ev["qHit"]) else 1.0),
+                           (ev["tHit"], ev["tPay"], 1.0)):
+        if hit:
+            try:
+                got += unit * float(pay)
+            except (TypeError, ValueError):
+                miss = True
+    if got >= nq + nt - 1e-9:
+        return True
+    return None if miss else False
+
+
+def _hit_split(evs):
+    """적중 n 의 속 — {"profit", "even", "pend"} (합 = 적중 수)."""
+    h = [e.get("profit") for e in evs if e["hit"]]
+    return {"profit": h.count(True), "even": h.count(False), "pend": h.count(None)}
 
 
 def _mmss_kr(sec):
@@ -424,8 +470,10 @@ def _member_eval(rk, ymd, kind):
     결과·배당은 race_results(공식 확정)만. 결과가 아직 없으면 None.
     반환 confirmedAt = race_results 파일 시각(처음 저장된 시각 ≈ 확정이 들어온 시각)."""
     # 🔴 키에 날짜를 넣는다 — rk 만 쓰면 자정을 넘긴 프로그램이 어제 「다마노 10경주」 채점을 오늘 것으로 낸다(원칙 16)
-    if (ymd, rk) in _EVAL:
-        return _EVAL[(ymd, rk)]
+    old = _EVAL.get((ymd, rk))
+    # 적중인데 공식 배당이 아직이면 1분마다 다시 읽는다(종전엔 첫 채점이 굳어 재기동 전까지 배당이 안 떴다)
+    if old and not (old["hit"] and old["profit"] is None and time.time() - old["_at"] > 60):
+        return old
     p = os.path.join(RES_DIR, "%s_%s.json" % (ymd, rk.replace(" ", "_")))
     if not os.path.exists(p):
         return None
@@ -443,7 +491,8 @@ def _member_eval(rk, ymd, kind):
     src = "member" if ms is not None else "judge"
     if ms is not None:
         qs, ts = ms["q"], ms["t"]
-    STAT["eval_" + src] = STAT.get("eval_" + src, 0) + 1
+    if not old:
+        STAT["eval_" + src] = STAT.get("eval_" + src, 0) + 1
     top2 = sorted(int(x) for x in order[:2])
     top3 = sorted(int(x) for x in order) if all(order) else None
     qhit = top2 in qs
@@ -453,6 +502,14 @@ def _member_eval(rk, ymd, kind):
     wide = [c for c in qs if top3 and set(c) <= set(top3)] if not (qhit or thit) else []
     tpay = pay.get("trifecta") if kind == "c" else (pay.get("trio") or pay.get("trifecta"))  # 경륜·지방 trifecta = 3連複
     off = r.get("payout_source") == "official"   # 원칙 ①: 공식 확정이 아니면 배당은 안 싣는다(적중 표시는 착순으로)
+    # [2026-12-25] 결과 저장이 결과표보다 먼저 끝난 경주는 race_results 가 끝까지 「미확정」으로 남는다(12/18~24 적중 415 중 26).
+    #   분석 기록(result.payouts)은 주최 측 결과표 값이다 — 착순이 같을 때만 그것을 쓴다(기간 성적표 period_board 와 같은 값)
+    if not off:
+        ar = d.get("result") or {}
+        ap = ar.get("payouts") or {}
+        if ap.get("quinella") and [str(ar.get(x)) for x in ("1st", "2nd", "3rd")] == [str(x) for x in order]:
+            pay, off = ap, True
+            tpay = pay.get("trifecta") if kind == "c" else (pay.get("trio") or pay.get("trifecta"))
     j = lambda c: "-".join(str(x) for x in c)
     ev = {"rk": rk, "venue": _venue_name(rk.split(" ")[0]), "no": re.sub(r"\D", "", rk.split(" ")[-1]),
           "order": order, "q": [j(c) for c in qs], "t": [j(c) for c in ts],
@@ -461,12 +518,16 @@ def _member_eval(rk, ymd, kind):
           "hit": bool(qhit or thit), "hasPicks": bool(qs or ts),
           "wHit": j(wide[0]) if wide else None,
           "wPos": "·".join(str(i) for i in sorted([int(o) if o else None for o in order].index(x) + 1 for x in wide[0])) + "착" if wide else None,
-          "official": off, "kind": kind, "src": src,
+          "official": off, "kind": kind, "src": src, "amt": ms.get("amt") if ms else None, "_at": time.time(),
           "confirmedAt": os.path.getmtime(p)}
     ev["pay"] = _hit_pay(ev)
     ev["tier"] = ("big" if ev["pay"] >= BIG_PAY else ("small" if 0 < ev["pay"] < SMALL_PAY else "normal")) if ev["hit"] else None
+    ev["profit"] = _profit(ev)
+    if old:
+        ev["confirmedAt"] = old["confirmedAt"]        # 착순 확정 시각은 처음 것을 지킨다(적중 카드가 다시 뜨지 않게)
+    else:
+        STAT["result_seen"] += 1
     _EVAL[(ymd, rk)] = ev
-    STAT["result_seen"] += 1
     return ev
 
 
@@ -527,8 +588,8 @@ def _results_of(cards, kind, now, ymd, v=None):
             _FLASH_SEEN.add(e["rk"])
             STAT["small_hit"] += 1
     return {"last": last, "flash": flash,
-            "tally": {"hit": sum(1 for e in evs if e["hit"]), "n": len(evs),
-                      "wide": sum(1 for e in evs if e.get("wHit"))}}
+            "tally": dict(_hit_split(evs), hit=sum(1 for e in evs if e["hit"]), n=len(evs),
+                          wide=sum(1 for e in evs if e.get("wHit")))}
 
 
 def _highlights_build():
@@ -537,8 +598,9 @@ def _highlights_build():
     since = (datetime.date.today() - datetime.timedelta(days=HIGHLIGHT_DAYS)).strftime("%Y_%m_%d")
     # 대표 2026-12-09 「다른 곳과 비교해 보충」 — Racing Post Naps 표처럼 기간 성적을 상시 띠로(빗나감 포함 · 같은 채점)
     wk_since = (datetime.date.today() - datetime.timedelta(days=6)).strftime("%Y_%m_%d")
-    week = {"c": [0, 0], "h": [0, 0]}
-    top, tally = [], {"c": [0, 0], "h": [0, 0]}
+    # [적중, 추천 경주, 수익 적중] — 셋째 칸은 2026-12-25 「수익 적중 / 본전권」
+    week = {"c": [0, 0, 0], "h": [0, 0, 0]}
+    top, tally = [], {"c": [0, 0, 0], "h": [0, 0, 0]}
     try:
         names = sorted(os.listdir(RES_DIR))
     except Exception:
@@ -560,8 +622,10 @@ def _highlights_build():
         if ymd >= wk_since:
             week[kind][1] += 1
             week[kind][0] += 1 if ev["hit"] else 0
+            week[kind][2] += 1 if ev["profit"] else 0
         if ev["hit"]:
             tally[kind][0] += 1
+            tally[kind][2] += 1 if ev["profit"] else 0
             if ev["pay"] >= BIG_PAY:
                 kinds = []
                 if ev.get("qPay"):
@@ -1138,19 +1202,21 @@ function hitLine(e){const p=[];
   if(e.qHit)p.push(`<span>복승</span><b>${esc(e.qHit)}</b>${e.qPay?`<i>${esc(e.qPay)}배</i>`:""}`);
   if(e.tHit)p.push(`<span>삼복승</span><b>${esc(e.tHit)}</b>${e.tPay?`<i>${esc(e.tPay)}배</i>`:""}`);
   return p.join('<span style="width:24px"></span>')}
+// 적중의 속 — 수익 적중(산 돈 이상 돌아옴) / 본전권(맞았지만 산 돈보다 적음) / 배당 집계 중
+function hs(T){return T.hit?` <span>(수익 ${esc(T.profit)} · 본전권 ${esc(T.even)}${T.pend?" · 배당 집계 중 "+esc(T.pend):""})</span>`:""}
 function flashCard(e,name,R){const o=e.order.filter(x=>x!=null).join(" - ");
   const all=e.q.map(esc).join(" · ")+(e.t.length?"  /  삼복승 "+e.t.map(esc).join(" · "):"");
   const big=e.tier==="big";
   const hp=!!((e.prov&&e.prov.length)||e.proofImg);
   return `<div class="fl${big?" big":""}${hp?" hasp":""}"><span class="a">결과 확정 · ${esc(name)}</span><span class="rn">${esc(e.venue)} ${esc(e.no)}R${e.postTime?` <span class="pt">· ${esc(e.postTime)} 발주</span>`:""}</span><span class="od">${esc(o)}</span>
-  <span class="st">${big?"고배당 적중":"회원 추천 적중"}</span><div class="cb">${hitLine(e)}</div>
+  <span class="st">${big?"고배당 적중":"회원 추천 적중"}${e.profit===true?" · 수익":(e.profit===false?" · 본전권":"")}</span><div class="cb">${hitLine(e)}</div>
   ${(e.prov&&e.prov.length)?`<div class="pv">${e.prov.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
   ${e.fp?`<div class="fpz">${esc(e.fp.hm)} 발송 카톡 지문 <b>${esc(e.fp.h)}…</b> · 발송 즉시 공개 증거 장부(GitHub)에 기록 — 결과 뒤 원문 공개</div>`:""}
   <div class="pfw">${e.proofImg?`<figure><img src="${esc(e.proofImg)}" alt=""><figcaption>${esc(e.proofAt)} 발주 직전 이 방송 화면</figcaption></figure>`:""}<span class="ls">${e.src==="member"?"회원이 받은 명단(카톡)":"회원 추천 판정 명단"}<br>복승 ${all}</span></div>
-  <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
+  <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${hs(R.tally)}${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
 function prevLine(e,R){const o=e.order.filter(x=>x!=null).join("-");
-  const h=e.hit?`<span class="${e.tier==="small"?"sm":"ok"}">회원 추천 적중${e.tier==="small"?" (본전권)":""} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:(e.wHit?`<span class="wd">포착 · 추천 두 말 ${esc(e.wHit)} ${esc(e.wPos)}</span>`:'<span class="no">회원 추천 빗나감</span>');
-  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
+  const h=e.hit?`<span class="${e.profit===false?"sm":"ok"}">${e.profit===true?"수익 적중":(e.profit===false?"적중 (본전권)":"회원 추천 적중")} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:(e.wHit?`<span class="wd">포착 · 추천 두 말 ${esc(e.wHit)} ${esc(e.wPos)}</span>`:'<span class="no">회원 추천 빗나감</span>');
+  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주 (수익 ${esc(R.tally.profit)})${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
 function flashOn(v,kind,now){const R=S[kind+"R"];if(!R||!R.flash)return null;
   const m=modeOf(v,now);
   if(m==="money"&&v.post&&v.post>now)return null;               // 발주 전 돈 몰림이 우선(발주 뒤엔 적중 카드가 우선 — 리허설 코치 1R 카드가 가려졌다)
@@ -1160,7 +1226,7 @@ function hlBoard(rows){const H=S.hl;if(!H||!H.top||!H.top.length)return "";
   const t=H.tally||{};const tc=t.c||[0,0],th=t.h||[0,0];
   const li=H.top.slice(0,rows).map(x=>`<div class="hr"><span class="d">${esc(x.date)}</span><span class="tag ${x.kind}">${x.kind==="c"?"경륜":"지방"}</span><span class="r">${esc(x.venue)} ${esc(x.no)}R</span><span class="w">${esc(x.what)}</span><span class="hp">${esc(fmt(x.pay))}배</span></div>`).join("");
   return `<div class="hl"><h3>최근 ${esc(H.days)}일 회원 추천 <em>고배당 적중</em></h3><span class="hs">${esc(H.big)}배 이상 ${esc(H.n)}건 (경륜 ${esc(H.nC)} · 지방경마 ${esc(H.nH)}) · 공식 확정 배당</span>${li}
-  <span class="hf">같은 기간 회원 추천 적중 · 경륜 <b>${esc(tc[0])}</b> / ${esc(tc[1])}경주 · 지방경마 <b>${esc(th[0])}</b> / ${esc(th[1])}경주 — 빗나간 경주도 함께 셉니다</span></div>`}
+  <span class="hf">같은 기간 회원 추천 적중 · 경륜 <b>${esc(tc[0])}</b> / ${esc(tc[1])}경주 (수익 ${esc(tc[2])}) · 지방경마 <b>${esc(th[0])}</b> / ${esc(th[1])}경주 (수익 ${esc(th[2])}) — 빗나간 경주도 함께 · 수익 = 산 돈 이상 돌아온 적중</span></div>`}
 function panel(v,kind,now){
   const name=kind==="c"?"경륜":"지방경마";const mode=modeOf(v,now);const R=S[kind+"R"];const fl=flashOn(v,kind,now);
   if(mode==="none"&&!fl){const hb=hlBoard(9);return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><span style="font-size:20px">오늘 남은 경주가 없습니다</span></div></div>${hb||'<div class="wait"><span>오늘 남은 경주가 없습니다</span></div>'}${R&&R.last?prevLine(R.last,R):""}</div>`}
@@ -1195,7 +1261,7 @@ function render(){
   const tt=(S.tt||[]).map(t=>`<span><b>${esc(t.hm)}</b>${t.kind==="c"?"경륜":"지방경마"} ${esc(t.name)} · ${t.sent&&t.axis?`<i>축 ${esc(t.axis)}</i>`:"<em>추천 5분 전 공개</em>"} · ${t.pan?esc(t.pan):"<em>판 읽기 준비 중</em>"}</span>`).join("");
   document.getElementById("tt").innerHTML=idle?"":(tt||(document.getElementById("nx").textContent?`<span>${esc(document.getElementById("nx").textContent)}</span>`:""));
   const W=S.hl&&S.hl.week;
-  document.getElementById("wk").innerHTML=W?`최근 7일 회원 추천 적중 · 경륜 <b>${W.c[0]}/${W.c[1]}</b> · 지방경마 <b>${W.h[0]}/${W.h[1]}</b>`:"";
+  document.getElementById("wk").innerHTML=W?`최근 7일 회원 추천 적중 · 경륜 <b>${W.c[0]}/${W.c[1]}</b> (수익 ${W.c[2]}) · 지방경마 <b>${W.h[0]}/${W.h[1]}</b> (수익 ${W.h[2]})`:"";
   tick();
 }
 function tick(){
