@@ -26,6 +26,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "  @{tag='8012'; args='-u tools/forecast_ui.py';           key='forecast_ui.py';   out='forecast_ui'}," ^
   "  @{tag='8013'; args='-u tools/review_ui.py';             key='review_ui.py';     out='review_ui'}," ^
   "  @{tag='8014'; args='-u tools/youtube/live_board.py';    key='live_board.py';    out='live_board'}," ^
+  "  @{tag='8016'; args='-u tools/youtube/korea_board.py';   key='korea_board.py';   out='korea_board'}," ^
   "  @{tag='proof'; args='-u tools/youtube/proof_ledger.py --loop --push'; key='proof_ledger.py'; out='proof_ledger'}," ^
   "  @{tag='pv7';   args='-u tools/preview7.py --live';     key='preview7.py';      out='preview7_live'}" ^
   ");" ^
