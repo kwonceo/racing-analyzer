@@ -78,7 +78,52 @@ def guard(port):
         time.sleep(EVERY)
 
 
+KOREA_LEAD, KOREA_QUIET = 720, 240       # 발주 12분 전부터 · 배당판 틱이 4분 넘게 없으면 끊김
+
+
+def korea_races():
+    d = json.load(io.open(os.path.join(BASE, "data", "today_schedule.json"), encoding="utf-8"))
+    if d.get("ymd") != time.strftime("%Y%m%d"):
+        return []
+    return sorted((float(r.get("postEpoch") or r.get("planEpoch")), t["venue"], int(r["raceNo"])) for t in d.get("tracks") or []
+                  if t.get("category") == "korea" for r in t.get("races") or [] if r.get("postEpoch") or r.get("planEpoch"))
+
+
+def korea_quiet(post, snaps, now):
+    """배당판이 끊겼나 — 발주 12분~1분 전인데 배당판 틱(private)이 최근 4분 안에 없다. 마사회 사후 배당(kra_api)은 안 센다."""
+    if not 60 <= post - now <= KOREA_LEAD:
+        return False
+    ts = [float(s.get("t") or 0) for s in snaps if (s.get("source") or s.get("src")) == "private" and float(s.get("t") or 0) <= now]
+    return not ts or now - max(ts) > KOREA_QUIET
+
+
+def korea_watch():
+    """[2026-12-26] 12/25 15:13 한국 배당판 탭만 전송이 멈춰 그 뒤 5경주가 추천 없이 지나갔는데 아무도 몰랐다 → PC 에 경고창(경주당 1번 · 방송 화면에는 안 나간다)."""
+    told = set()
+    while True:
+        try:
+            now = time.time()
+            for post, v, no in korea_races():
+                k = (time.strftime("%Y_%m_%d"), v, no)
+                if k in told or not 60 <= post - now <= KOREA_LEAD:
+                    continue
+                p = os.path.join(BASE, "data", "odds_history", "%s_%s_%d경주.json" % k)
+                try:
+                    sn = json.load(io.open(p, encoding="utf-8")).get("snapshots") or [] if os.path.exists(p) else []
+                except ValueError:
+                    continue                      # 쓰는 중 — 다음 바퀴에 다시
+                if korea_quiet(post, sn, now):
+                    told.add(k)
+                    m = "[한국 배당판 끊김] %s %d경주 발주 %d분 전인데 배당이 안 들어옵니다. 크롬의 한국 배당판 탭을 열고 F5 를 눌러 주세요." % (v, no, (post - now) // 60)
+                    q = subprocess.run(["msg", "*", "/TIME:240", m], capture_output=True, creationflags=0x08000000)
+                    log(ev="korea_quiet", race="%s %d" % (v, no), popup=q.returncode == 0)
+        except Exception as e:
+            log(ev="error", port="korea", err=repr(e)[:200])
+        time.sleep(30)
+
+
 def loop():
+    threading.Thread(target=korea_watch, daemon=True).start()
     for port in BOARDS:
         threading.Thread(target=guard, args=(port,), daemon=True).start()
     while True:
@@ -114,6 +159,8 @@ def check():
         add(today and bool(h or c), "오늘 일정", "지방경마 %d곳 · 경륜 %d곳%s" % (len(h), len(c), "" if today else " · 어제 일정임(자정 직후면 정상)"))
         add(None if not c else True, "경륜", "일정이 없어 화면 두 칸 모두 지방경마" if not c else "정상")
         now = time.time()
+        kr = korea_races()
+        add(True if kr else None, "한국 경마", "오늘 %d경주 · 첫 발주 %s" % (len(kr), time.strftime("%H:%M", time.localtime(kr[0][0]))) if kr else "오늘 일정 없음")
         live = [(r["postEpoch"], x["venue"], r["raceNo"]) for x in h + c for r in x.get("races") or [] if r.get("postEpoch") and 0 < r["postEpoch"] - now < 540]
         for ep, v, no in sorted(live)[:3]:
             p = os.path.join(BASE, "data", "odds_history", "%s_%s_%s경주.json" % (time.strftime("%Y_%m_%d"), v, no))
