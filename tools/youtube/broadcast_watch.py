@@ -1,0 +1,138 @@
+# -*- coding: utf-8 -*-
+"""방송 화면 지킴이 + 방송 전 점검표(2026-12-25 대표 「문제 없이 시작하자」).
+사용  python tools/youtube/broadcast_watch.py --check   방송 전 점검(읽기만)
+      python -u tools/youtube/broadcast_watch.py --loop 20초마다 8014·8016 을 불러 보고, 3번 연속 답이 없으면 그 화면만 다시 띄운다
+왜    화면 프로그램은 부팅 때만 자동으로 뜬다 — 방송 중 죽으면 아무도 되살리지 않았다.
+      start_aux.bat 은 「live_board.py 가 떠 있는가」로 보므로 시험용(다른 포트)이 하나만 있어도 8014 를 안 띄운다 → 여기는 **포트**로 본다.
+기록  logs/broadcast_watch.jsonl(되살림·실패만) · logs/broadcast_watch_last.txt(매 바퀴 시각 — 이게 멈추면 지킴이가 죽은 것) """
+import io, json, os, shutil, subprocess, sys, time, urllib.request
+
+BASE = os.environ.get("LIVE_BOARD_BASE") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PY = sys.executable
+BOARDS = {8014: "live_board", 8016: "korea_board"}
+EVERY, FAILS = 20, 3
+NOWIN = 0x08000000 | 0x00000008          # 창 없이 · 부모와 분리
+
+
+def get(url, timeout=8):
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        return r.status, r.read()
+
+
+def board_ok(port):
+    try:
+        st, b = get("http://127.0.0.1:%d/api/state" % port, 15)
+        return st == 200 and "now" in json.loads(b)
+    except Exception:
+        return False
+
+
+def owners(port):
+    out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, creationflags=0x08000000).stdout.decode("cp949", "ignore")
+    return sorted({ln.split()[-1] for ln in out.splitlines() if (":%d " % port) in ln.split("  0.0.0.0")[0] + " " and "LISTENING" in ln and ln.split()[1].endswith(":%d" % port)})
+
+
+def cmdline(pid):
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Process -Filter 'ProcessId=%s').CommandLine" % pid],
+                       capture_output=True, creationflags=0x08000000)
+    return r.stdout.decode("cp949", "ignore")
+
+
+def log(**k):
+    k["at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    with io.open(os.path.join(BASE, "logs", "broadcast_watch.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(k, ensure_ascii=False) + "\n")
+
+
+def restart(port):
+    name = BOARDS[port]
+    killed = []
+    for pid in owners(port):                      # 멈춘 것을 먼저 끈다 — 같은 포트에 둘이 뜨면 어느 쪽이 답할지 모른다
+        if (name + ".py") in cmdline(pid):
+            subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True, creationflags=0x08000000)
+            killed.append(pid)
+        else:
+            log(ev="refuse", port=port, pid=pid)  # 우리 화면이 아닌 프로그램이 그 포트를 쓰면 손대지 않는다
+            return False
+    out = open(os.path.join(BASE, "logs", name + ".out"), "ab")
+    err = open(os.path.join(BASE, "logs", name + ".err"), "ab")
+    env = {k: v for k, v in os.environ.items() if k not in ("LIVE_BOARD_PORT", "KOREA_BOARD_PORT")}
+    p = subprocess.Popen([PY, "-u", "tools/youtube/%s.py" % name], cwd=BASE, stdout=out, stderr=err, stdin=subprocess.DEVNULL, env=env, creationflags=NOWIN)
+    time.sleep(6)
+    ok = board_ok(port)
+    log(ev="restart", port=port, killed=killed, pid=p.pid, ok=ok)
+    return ok
+
+
+def loop():
+    bad = dict.fromkeys(BOARDS, 0)
+    while True:
+        for port in BOARDS:
+            try:
+                bad[port] = 0 if board_ok(port) else bad[port] + 1
+                if bad[port] >= FAILS:
+                    bad[port] = 0
+                    restart(port)
+            except Exception as e:
+                log(ev="error", port=port, err=repr(e)[:200])
+        try:
+            io.open(os.path.join(BASE, "logs", "broadcast_watch_last.txt"), "w", encoding="utf-8").write(time.strftime("%Y-%m-%d %H:%M:%S"))
+        except Exception:
+            pass
+        time.sleep(EVERY)
+
+
+def check():
+    R = []
+    add = lambda ok, name, note="": R.append((ok, name, note))
+    try:
+        t = time.time(); st, _ = get("http://127.0.0.1:8011/api/snapshot/health", 25)
+        add(st == 200, "본 서버", "응답 %.1f초" % (time.time() - t))
+    except Exception as e:
+        add(False, "본 서버", str(e)[:60])
+    for port, nm in ((8014, "본방송 화면"), (8016, "한국경마 화면")):
+        n = len(owners(port))
+        add(board_ok(port) and n == 1, nm, "떠 있는 수 %d" % n)
+    try:
+        st = json.loads(get("http://127.0.0.1:8014/api/stat")[1])
+        add(st.get("banned_hit", 0) == 0, "금칙어 걸린 횟수", str(st.get("banned_hit", 0)))
+    except Exception as e:
+        add(False, "화면 계수", str(e)[:60])
+    try:
+        d = json.load(io.open(os.path.join(BASE, "data", "today_schedule.json"), encoding="utf-8"))
+        today = d.get("ymd") == time.strftime("%Y%m%d")
+        tr = d.get("tracks") or []
+        c = [x for x in tr if x.get("sport") == "cycle"]; h = [x for x in tr if x.get("category") == "japan_local"]
+        add(today and bool(h or c), "오늘 일정", "지방경마 %d곳 · 경륜 %d곳%s" % (len(h), len(c), "" if today else " · 어제 일정임(자정 직후면 정상)"))
+        add(None if not c else True, "경륜", "일정이 없어 화면 두 칸 모두 지방경마" if not c else "정상")
+        now = time.time()
+        live = [(r["postEpoch"], x["venue"], r["raceNo"]) for x in h + c for r in x.get("races") or [] if r.get("postEpoch") and 0 < r["postEpoch"] - now < 540]
+        for ep, v, no in sorted(live)[:3]:
+            p = os.path.join(BASE, "data", "odds_history", "%s_%s_%s경주.json" % (time.strftime("%Y_%m_%d"), v, no))
+            age = now - os.path.getmtime(p) if os.path.exists(p) else None
+            add(age is not None and age < 120, "배당 수집 %s %sR" % (v, no), "마지막 %s" % ("%d초 전" % age if age is not None else "없음"))
+    except Exception as e:
+        add(False, "오늘 일정", str(e)[:80])
+    obs = shutil.which("obs64") or os.path.exists(r"C:\Program Files\obs-studio\bin\64bit\obs64.exe")
+    add(bool(obs), "OBS 설치", "")
+    add(os.path.exists(os.path.join(os.environ.get("APPDATA", ""), "obs-studio", "basic", "scenes", "Broadcast.json")), "OBS 방송 장면", "")
+    add(shutil.disk_usage(BASE).free > 30e9, "디스크 여유", "%dGB" % (shutil.disk_usage(BASE).free / 1e9))
+    q = subprocess.run(["reg", "query", r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired"], capture_output=True)
+    add(None if q.returncode == 0 else True, "윈도우 업데이트 재시작", "재시작 대기 중 — 방송 전에 미리 재시작" if q.returncode == 0 else "대기 없음")
+    try:
+        age = time.time() - os.path.getmtime(os.path.join(BASE, "logs", "broadcast_watch_last.txt"))
+        add(age < 90, "화면 지킴이", "%d초 전 확인" % age)
+    except OSError:
+        add(False, "화면 지킴이", "안 떠 있음")
+    for ok, n, note in R:
+        print("%s %s%s" % ("✅" if ok else ("⚠️" if ok is None else "❌"), n, (" — " + note) if note else ""))
+    bad = sum(1 for r in R if r[0] is False)
+    print("\n" + ("🟢 방송해도 됩니다" if not bad else "🔴 ❌ %d개를 먼저 해결하세요" % bad))
+    return bad
+
+
+if __name__ == "__main__":
+    if "--loop" in sys.argv:
+        loop()
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+    sys.exit(1 if check() else 0)
