@@ -76,7 +76,7 @@ TEXT = """유튜브에 붙여 넣을 글 ({md}) — 필요한 부분만 복사�
 정보·연구용 방송입니다. 마권 구매를 권하지 않으며, 사이트·연락처 홍보와 대리 구매 이야기는 바로 지웁니다.
 
 ■ 채널 설명
-일본 지방경마와 경륜의 공개 배당이 발주 직전까지 어떻게 움직이는지 기록하고, 맞은 경주와 빗나간 경주를 함께 남기는 데이터 채널입니다.
+한국 경마와 일본 지방경마·경륜의 배당이 발주 직전까지 어떻게 움직이는지 기록하고, 맞은 경주와 빗나간 경주를 함께 남기는 데이터 채널입니다.
 정보·연구 목적이며 마권 구매를 권하지 않습니다.
 
 ■ 차단 단어 (스튜디오 → 설정 → 커뮤니티 → 자동 필터 → 차단된 단어에 한 번에 붙여 넣기)
@@ -92,12 +92,25 @@ DVR: 켬   채팅: 켬 (링크 차단 켬)
 """
 
 
+# [2026-12-26] 한국 경마가 주인공인 날(--main korea). 🔴 한국 경주 전 배당은 마사회 공식 실시간값이 아니다 → 「공식 배당」이라고 쓰지 않는다
+KOREA_SWAP = [
+    ("일본 지방경마의 공식 공개 배당이 발주 직전까지 어떻게 움직이는지 보여 드리는 정보 방송입니다.",
+     "한국 경마의 배당이 발주 직전까지 어떻게 움직이는지, 분석기가 어떤 말을 보는지 보여 드리는 정보 방송입니다."),
+    ("· 가로 번호와 세로 번호가 만나는 칸이 그 두 번호의 복승 배당입니다.\n· 갈색 칸은 5분 사이 배당이 가장 많이 내려간 조합입니다.\n· 초록 칸은 분석기가 고른 조합, 노란 칸은 결과입니다.",
+     "· 파란 번호는 분석기가 중심으로 본 말, 초록 칸은 분석기가 고른 복승 조합입니다.\n· 주황 테두리는 5분 사이 배당이 10% 넘게 내려간 조합입니다.\n· 경주 전 배당은 참고값이고, 결과 배당은 한국마사회 발표값입니다.\n· 추천은 발주 뒤에는 바꾸지 않습니다."),
+    ("일본경마, 지방경마, 경마 배당", "한국경마, 경마 실시간, 경마 배당"),
+]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--channel", default="")
     ap.add_argument("--date", default=(datetime.date.today() + datetime.timedelta(1)).isoformat())
     ap.add_argument("--venues", default="")
+    ap.add_argument("--main", default="japan", choices=("japan", "korea"))
     a = ap.parse_args()
+    kr = a.main == "korea"
+    what = "한국 경마" if kr else "일본 지방경마"
     os.makedirs(OUT, exist_ok=True)
     d = datetime.date.fromisoformat(a.date)
     md = "%d월 %d일(%s)" % (d.month, d.day, "월화수목금토일"[d.weekday()])
@@ -107,14 +120,14 @@ def main():
     shot("썸네일", 1280, 720, grid(7, 92, 28, 640, 120) + '<div style="position:absolute;inset:0;background:linear-gradient(90deg,#0b0f17 47%,rgba(11,15,23,0) 66%)"></div>'
          '<div style="position:absolute;left:64px;top:84px"><span class="lv" style="font-size:40px;padding:6px 24px">LIVE</span>'
          '<div style="font-size:112px;font-weight:900;line-height:1.12;margin-top:34px">배당이<br><span style="color:#ffd23f">움직인다</span></div>'
-         '<div style="font-size:46px;font-weight:700;margin-top:30px">일본 지방경마 실시간</div>'
+         '<div style="font-size:46px;font-weight:700;margin-top:30px">' + what + ' 실시간</div>'
          + (small % (34, md + (" · " + a.venues if a.venues else ""))).replace("font-weight:700", "font-weight:700;margin-top:14px") + '</div>'
          + ('<div style="position:absolute;right:48px;bottom:32px;font-size:28px;font-weight:900;color:#c9d3e0">%s</div>' % ch if ch else ""))
     # ② 채널 배너 2560×1440 — 모든 기기에서 보이는 가운데 1546×423 안에만 글자를 둔다
     shot("채널배너", 2560, 1440, grid(24, 100, 26, 30, -40, "opacity:.35;")
          + '<div style="position:absolute;left:507px;top:508px;width:1546px;height:424px;background:#0b0f17;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px">'
          '<div style="font-size:104px;font-weight:900;line-height:1.1">%s</div><div style="font-size:42px;color:#c9d3e0;font-weight:700">발주 직전까지 배당이 움직이는 모습을 그대로</div>'
-         '<div style="font-size:30px;color:#93a1b5">일본 지방경마 · 경륜 · 정보·연구용</div></div>' % (ch or '실시간 <span style="color:#ffd23f">배당 흐름</span>'))
+         '<div style="font-size:30px;color:#93a1b5">한국 경마 · 일본 지방경마 · 경륜 · 정보·연구용</div></div>' % (ch or '실시간 <span style="color:#ffd23f">배당 흐름</span>'))
     # ③ 프로필 800×800 — 원으로 잘리므로 가운데에만
     shot("프로필", 800, 800, '<div style="position:absolute;inset:0;background:#131a26"></div>'
          '<svg style="overflow:visible;position:absolute;left:170px;top:190px" width="460" height="420" viewBox="0 0 460 420" fill="none"><path d="M20 70 150 180 250 130 400 330" stroke="#ffd23f" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M300 350H420V230" stroke="#ffd23f" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg>')
@@ -123,13 +136,19 @@ def main():
     note = '<div style="position:absolute;left:120px;bottom:72px;font-size:26px;color:#93a1b5">정보·연구용 방송 · 마권 구매를 권하지 않습니다 · 만 19세 이상 시청</div>'
     shot("시작대기", 1920, 1080, grid(7, 104, 28, 1130, 250, "opacity:.9;") + head +
          '<span class="lv" style="font-size:34px;padding:6px 22px">LIVE</span><div style="font-size:120px;font-weight:900;margin-top:28px">잠시 후 시작합니다</div>'
-         '<div style="font-size:44px;color:#c9d3e0;font-weight:700;margin-top:24px">일본 지방경마 실시간 배당 흐름</div></div>' + note, png=False)
+         '<div style="font-size:44px;color:#c9d3e0;font-weight:700;margin-top:24px">' + what + ' 실시간 배당 흐름</div></div>' + note, png=False)
     shot("방송종료", 1920, 1080, grid(7, 104, 28, 1130, 250, "opacity:.9;") + head +
          '<div style="font-size:120px;font-weight:900">오늘 방송을 마칩니다</div>'
          '<div style="font-size:44px;color:#c9d3e0;font-weight:700;margin-top:24px">맞은 경주도 빗나간 경주도 영상에 그대로 남깁니다</div></div>' + note, png=False)
     title = TITLE.format(md="%d/%d" % (d.month, d.day), venues=a.venues).strip()
+    text = TEXT
+    if kr:
+        title = title.replace("일본 지방경마", "한국 경마")
+        for x, y in KOREA_SWAP:
+            assert x in text, x[:30]           # 본문을 고치면 여기도 함께 고친다
+            text = text.replace(x, y)
     io.open(os.path.join(OUT, "제목_설명_태그.txt"), "w", encoding="utf-8-sig", newline="\r\n").write(
-        TEXT.format(md=md, title=title, tags=", ".join(v for v in a.venues.split("·") if v) or "일본 경주"))
+        text.format(md=md, title=title, tags=", ".join(v for v in a.venues.split("·") if v) or "일본 경주"))
     print("만듦:", OUT)
     for f in sorted(os.listdir(OUT)):
         print("  ", f, os.path.getsize(os.path.join(OUT, f)))
