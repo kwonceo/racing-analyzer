@@ -1574,6 +1574,19 @@ c8105d75a · e825326a3   「결과 자동백업: 이토 5경주 2-5-3」
 
 # ═══ 최근 일지 (2026-09-07) ═══
 
+# ✅ [2026-12-26] **서울 1R 오버레이 배당 ≠ 배당판 — T-2 잠금이 발주 5분 46초 전에 이미 걸려 있었다** (대표 신고 · 🔴 운영 미반영 — PR 병합 후 pull·재기동 · 확장 2.1.192 재로드)
+```
+증거   옛 코드에 캡처 값을 넣으면 화면과 숫자까지 같다: 추천 상자 66.7·31.2·10.5·38.0 / 결론 상자 5.8·7.8·10.5·14
+       (잠금 갱신은 finalQuinellas 만 · 「100 미만」만 → 결론 상자는 통째로, 100배가 된 5+8 은 10.5 로 남음)
+🔴     표시만의 문제가 아니다 — **명단 자체가 잠긴 옛 명단**(유력마 1위 2번이 0장 · 배당판 최저 2+5 3.7)
+미확인 왜 2분 전으로 읽혔나: 확장 timerDeadline 이 탭 공용 1칸(다른 경주 시각) 추정 · 한국은 일정표 대조에서 빠져 있었다
+       확정 재료 = 운영 PC data/_gate_hits.json(t2_display_lock_set) · odds_history/2026_12_26_서울_1경주.json(mb_signed·src·quinella)
+수정   ① 결론 상자·💎 배당 갱신(100배 포함) ② _release_premature_locks(다시 4분 이상이면 해제 · 카톡 발송 경주는 T-5 명단 유지)
+       ③ _korea_deadline_plan_fix(마사회 계획보다 2분+ 이르거나 없으면 계획 시각 · 늦은 값은 그대로) ④ 확장 _deadlineFor
+되돌리기 PREMATURE_LOCK_RELEASE · KOREA_DEADLINE_PLAN_FIX = False · 검증 tests/run_premature_lock.py(차단 등급)
+```
+⏳ 반영 뒤: 계수기 premature_lock_release · korea_deadline_plan_fix 발동(원칙 23) · T-5 복원 조합·교체 전 보조 조합은 T-2 전까지 옛 배당으로 남을 수 있다(미수정)
+
 # ✅ [2026-12-25 12:05] **한국 일정·발주시각을 PDF 없이 마사회 경주계획표(API72_2/racePlan_2)로 · KRA 감시 재개 · 회원 카톡 폴백은 승인 대기** (원본 ee5922944 · 운영 반영 12:04)
 ```
 원인   한국 일정 3곳(_korea_kakao_targets · _kra_auto_enroll · today_schedule)이 korea_session.json(아침 PDF)만 읽었다 · 10/02 크레딧 소진 뒤 「done 0/0」 고정
