@@ -1228,6 +1228,23 @@
     try { if (typeof self.kbVenueSame === 'function' && self.kbVenueSame(va, vb)) return false; } catch (_) { /* 표 없으면 종전 */ }
     return true;
   }
+  // 🔴 [2026-12-26 대표 「오버레이와 배당판이 틀리다」] 발주시각(timerDeadline)도 탭 공용 1칸이라 다른 탭 경주의 시각이 실려 갔다.
+  //   그러면 서버가 「마감 2분 전」으로 알고 추천 명단을 일찍 잠근다(12/26 서울 1경주 · 발주 5분 46초 전에 이미 잠김).
+  //   자동 감지한 시각인데 감지한 경주가 지금 보내는 경주와 확실히 다르면 이 탭 화면의 남은시간을 쓰고, 그것도 없으면 비운다. 수동 입력은 그대로.
+  function _deadlineFor(raceKey) {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.get({ timerDeadline: 0, deadlineSource: '', autoDeadlineRaceKey: '' }, (v) => {
+          const own = v.autoDeadlineRaceKey, no = (x) => (/(\d{1,2})\s*(?:경주|R\b|レース)/.exec(String(x || '')) || [])[1];
+          const other = v.deadlineSource === 'auto' && own && raceKey
+            && (_rkVenueDiffers(own, raceKey) || (no(own) && no(raceKey) && +no(own) !== +no(raceKey)));
+          if (other) console.warn(`[발주시각] ${own} 의 시각이라 ${raceKey} 에는 싣지 않습니다`);
+          const left = other ? detectRemainingMs() : null;      // 이 탭 화면의 남은시간이 보이면 그것으로
+          resolve(other ? (left != null ? Date.now() + left : null) : (v.timerDeadline || null));
+        });
+      } catch (_) { resolve(null); }
+    });
+  }
   // 🔴 [2026-11-29 대표 승인] 한국 경주 이름은 일본 페이지(keiba.go.jp · 사설 J판)에서 빌려 쓰지 않는다.
   //   실사고: 11/29 서울 2경주에 반에이 출마표·배당 혼입(같은 사고 세 번째 — 10/18 서울 9R · 11/28 서울 10R).
   //   raceKey 는 탭 공용 1칸이라 한국 탭이 30초마다 서울 키를 쓰고, 경주 이름을 못 읽은 일본 탭이 그것을 썼다.
@@ -1352,8 +1369,7 @@
         console.log(`[전적수집] ${isKorea ? '한국경마' : '중앙경마'} → 출마표2(전적표) 생략`);
       }
       if (starters.length) {
-        const { timerDeadline } = await getSettings();
-        await chrome.runtime.sendMessage({ type: 'POST_JAPAN', reason, payload: { raceKey, horses: starters, deadline: timerDeadline || null, source: location.href } });
+        await chrome.runtime.sendMessage({ type: 'POST_JAPAN', reason, payload: { raceKey, horses: starters, deadline: await _deadlineFor(raceKey), source: location.href } });
       }
       setTripleProgress(res && res.ok
         ? (isKorea
@@ -2173,10 +2189,9 @@
     console.log(`[전적수집] DebaTable 추출 ${starters.length}두:`, starters.slice(0, 3).map((h) => `${h.no}번 ${h.name} [${(h.recent || []).join('-')}]`).join(' / '));
     const { raceKey: override } = await getSettings();
     const raceKey = _overrideOrBoard(override, extractRaceKey(), '전적수집') || extractRaceKey();   // [2026-09-18 ⓐ]
-    const { timerDeadline } = await getSettings();
     const res = await chrome.runtime.sendMessage({
       type: 'POST_JAPAN', reason: 'deba-page',
-      payload: { raceKey, horses: starters, deadline: timerDeadline || null, source: location.href },
+      payload: { raceKey, horses: starters, deadline: await _deadlineFor(raceKey), source: location.href },
     });
     console.log(`[전적수집] DebaTable 전적 서버 전송: ${res && res.ok ? '✅ ' + starters.length + '두 (raceKey=' + raceKey + ')' : '❌ ' + (res && res.error)}`);
   }
@@ -2212,7 +2227,7 @@
       _quietMode = true;
       console.log('[무클릭 관전] 복승 탭 관전 중 — 클릭 없이 복승만 수집(쌍승·삼복승 생략)');
     }
-    const { raceKey: override, timerDeadline, sport, market, japanType } = await getSettings();
+    const { raceKey: override, sport, market, japanType } = await getSettings();
     const raceKey = _resolveRaceKey(reason, override);   // [경주 자동추종] 자동수집은 배당판 표시 경주 우선
     // [종목 자동감지 강화] resolveSport: 강한 신호(경마장명 raceKey·URL/제목 종목어)로 팝업 stale 정정 → 항상 정확 전송.
     const effSport = resolveSport(sport, raceKey);
@@ -2584,7 +2599,7 @@
         quinella: _q, exacta: _x, trio: _tr,
         sport: effSport,       // [수정#3] 종목(horse|cycle|boat|bike)
         category,              // [탭분리] 분석기 탭 라우팅용(korea|japan_local|japan_central|boat|cycle|bike)
-        deadline: timerDeadline || null, capturedAt: new Date().toISOString(), source: location.href,
+        deadline: await _deadlineFor(raceKey), capturedAt: new Date().toISOString(), source: location.href,
       };
       console.log(`[배당수집] ===== 완료: [${CATEGORY_LABEL[category]}] 복승 ${payload.quinella.length}·쌍승 ${payload.exacta.length}·삼복승 ${payload.trio.length}·전적 ${starters.length}두 =====`);
       if (!payload.quinella.length && !payload.exacta.length && !payload.trio.length && !starters.length) {
@@ -2602,7 +2617,7 @@
       if (starters.length) {
         japan = await chrome.runtime.sendMessage({
           type: 'POST_JAPAN', reason,
-          payload: { raceKey, horses: starters, deadline: timerDeadline || null, source: location.href },
+          payload: { raceKey, horses: starters, deadline: await _deadlineFor(raceKey), source: location.href },
         });
         console.log('[전적] /api/extract/japan 응답:', japan && japan.ok ? 'ok' : (japan && japan.error));
       }
@@ -2956,7 +2971,11 @@
     if (msg?.type === 'BOARD_RK') {
       let rk = '';
       try { rk = extractRaceKey() || ''; } catch (_) { rk = ''; }
-      sendResponse({ raceKey: rk });
+      // [2026-12-26] 한국 배당판 멈춤 감시(_koreaWatch)용 — 남은시간·배당이 움직이는지 함께 알린다
+      let rem = null, sig = '';
+      try { rem = detectRemainingMs(); } catch (_) { rem = null; }
+      try { sig = oddsSignature(); } catch (_) { sig = ''; }
+      sendResponse({ raceKey: rk, rem, sig });
       return;
     }
     if (msg?.type === 'PREVIEW') {

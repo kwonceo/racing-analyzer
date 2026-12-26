@@ -69,7 +69,7 @@ SYNTAX_TARGETS = discover_syntax_targets()
 # 🔴 [2026-07-31] `run_smoke_render.py` 추가 — **문법 검사로는 안 잡히는 유형**을 잡는다.
 #    실사고: 프롬프트 주석의 `100%)` 가 `%` 포맷과 충돌해 `ValueError` 로 생성이 통째로 죽었다.
 #    `ast.parse` 는 통과했고(문법은 완벽) **실행해야만** 드러났다.
-BLOCKING_SUITES = ["tests/run_report.py", "tests/run_formula.py", "tests/run_flow.py",
+BLOCKING_SUITES = ["tests/run_waiting_content.py", "tests/run_report.py", "tests/run_formula.py", "tests/run_flow.py",
                    "tests/run_freeze_behavior.py", "tests/run_smoke_render.py",
                    # 🔴 [2026-07-31] 원칙 16 — 날짜 없는 glob 매칭은 커밋에서 막는다.
                    #    중복 자체는 정상이라 매일 감시하면 영원히 빨간불이 된다(I5 제거·이관).
@@ -92,7 +92,9 @@ BLOCKING_SUITES = ["tests/run_report.py", "tests/run_formula.py", "tests/run_flo
                    #  ⚠ 비용이 낮다 — AST 정적 분석만이라 네트워크·서버·실데이터를 쓰지 않는다.
                    #  ⚠ 폐기로 분류하려면 `tools/schema_contract.py` 에 **사유를 반드시 적는다.**
                    #    사유가 비면 그것도 실패다(「실수인지 의도인지」를 구분하기 위해서다).
-                   "tests/run_schema_contract.py"]
+                   "tests/run_schema_contract.py",
+                   # [2026-12-26] 이른 T-2 잠금 · 잠긴 명단의 배당(서울 1경주 오버레이 ↔ 배당판)
+                   "tests/run_premature_lock.py"]
 
 # 🟡 아직 고치지 않은 결함을 재현하는 테스트 — 실패해도 커밋을 막지 않는다.
 #

@@ -3357,6 +3357,54 @@ def _deadline_sched_fix(rk, deadline, source=None, category=None):
         return deadline
 
 
+# ══ [한국 발주시각 대조 (2026-12-26 대표 「오버레이와 배당판이 틀리다」)] ══
+#   한국은 위 일정표 대조에서 빠져 있어(그때는 일정표에 한국 시각이 없었다) 확장이 다른 탭 경주의 발주시각을 실어 보내면 그대로 썼다.
+#   12/25 부터 일정표에 마사회 계획표 시각(planEpoch)이 있다. 🔴 **계획보다 이른 쪽만** 고친다 — 경주는 늦어질 수는 있어도
+#   앞당겨지는 일은 사실상 없다. 늦은 값(발주 지연)은 배당판 값을 그대로 믿는다. 발주시각이 아예 없으면 계획표 값을 쓴다.
+#   계수기 korea_deadline_plan_check / korea_deadline_plan_fix · 🔧 되돌리기: KOREA_DEADLINE_PLAN_FIX = False
+KOREA_DEADLINE_PLAN_FIX = True
+KOREA_DEADLINE_EARLY_TOL_SEC = 120
+
+
+def _korea_plan_epoch(rk):
+    """오늘 일정표에서 이 한국 경주의 마사회 계획 발주시각(초). 없거나 오늘 것이 아니면 None."""
+    v, num = _area_num(rk)
+    if not (v and num):
+        return None
+    for t in (_schedule_load().get("tracks") or []):
+        if t.get("sport") != "korea" or _track_norm(t.get("venue")) != _track_norm(v):
+            continue
+        for rc in (t.get("races") or []):
+            if str(rc.get("raceNo")) == str(num) and rc.get("planEpoch"):
+                pe = float(rc["planEpoch"])
+                same_day = time.strftime("%Y%m%d", time.localtime(pe)) == time.strftime("%Y%m%d")
+                return pe if same_day else None
+    return None
+
+
+def _korea_deadline_plan_fix(rk, deadline):
+    """한국 경주의 발주시각이 없거나 마사회 계획보다 2분 넘게 이르면 계획 시각(ms)으로. 아니면 그대로."""
+    try:
+        if not KOREA_DEADLINE_PLAN_FIX or not _KRA_TRACK_RE.search(str(rk)):
+            return deadline
+        pe = _korea_plan_epoch(rk)
+        if not pe:
+            return deadline
+        _gate_hit("korea_deadline_plan_check", rk, "계획표 대조", reach_only=True)
+        if not deadline:
+            return pe * 1000.0
+        dl = float(deadline)
+        dl_s = dl / 1000.0 if dl > 1e12 else dl
+        if pe - dl_s <= KOREA_DEADLINE_EARLY_TOL_SEC:
+            return deadline
+        _gate_hit("korea_deadline_plan_fix", rk, "받은 %s → 계획 %s" % (
+            time.strftime("%H:%M:%S", time.localtime(dl_s)), time.strftime("%H:%M", time.localtime(pe))))
+        return pe * 1000.0 if dl > 1e12 else pe
+    except Exception as e:
+        print("[한국 발주시각 대조] 실패(원래 값 유지·무시):", str(e)[:80])
+        return deadline
+
+
 _ARITY_MIN, _ARITY_MAX = 0.4, 1.5
 # 서버가 직접 fetch 하는 신뢰 소스(탭 롤링과 무관 → 조합 수 검증 면제).
 #   oddspark = 공식 HTML 직접 크롤링 · kra_api = 한국마사회 API. 이 경로엔 탭 오염이 원천적으로 없고,
@@ -3754,6 +3802,7 @@ def _do_triple_ingest(rk, q, x, tr, win, sport=None, category=None, source=None,
     # 🔴 [2026-11-08 대표 「지금 고쳐도된다 · 전부 진행」] 배당판이 보낸 마감 시각이 서버 일정표와 1분+ 다르면 일정표를 쓴다
     #   (_deadline_sched_fix 주석 · 교토 10R 15:13:30 ↔ 실제 15:10 · 발주 뒤 배당이 「마감급락」·「고배당 유력마」로 표시됨)
     deadline = _deadline_sched_fix(rk, deadline, source, category)
+    deadline = _korea_deadline_plan_fix(rk, deadline)      # [2026-12-26] 한국 — 계획표보다 이른 발주시각은 다른 경주 것
 
     # 🔴 [죽은 값 감지 · 관찰 모드] 같은 값이 4분 이상 이어지면 기록만 한다(_dead_odds_suspect 주석).
     #   ⚠ 폐기하지 않는다 — 배당은 그대로 저장된다. 계수기와 로그만 남긴다.
@@ -15063,6 +15112,10 @@ def _triple_analyze(rk, rec):
     #   시뮬(오늘 실데이터 31경주): 적중 8/31 → 8/31 동일(정확도 무손실) · 회원에게 보인 추천 교체
     #   40회 → 5회 (88% 감소·기후 3R A/B 12초 플래핑 등 제거). 실패 시 원본 그대로(안전).
     try:
+        _release_premature_locks(rk, _an_out, cur_mb, after_close)   # [2026-12-26] 틀린 발주시각에 걸린 잠금 풀기(함수 주석 참조)
+    except Exception as _ple:
+        print("[이른 잠금 해제] 실패(무시):", str(_ple)[:90])
+    try:
         _apply_rec_hysteresis(rk, _an_out, curQ)     # [2026-09-06 ②] 그 시점 배당 맵을 넘긴다(리프라이스용)
     except Exception as _hye:
         print("[히스테리시스] 적용 실패(무시·원본 표시):", _hye)
@@ -15593,6 +15646,65 @@ def _apply_scratched_final(rk, an, curQ=None):
     print("🔴 [빠진 말] %s: %s번 빠짐 → 대신 %s번 · %s" % (rk, sorted(gone), r, changed[:4]))
 
 
+def _t2_refresh_pair_odds(items, curQ):
+    """잠긴 복승 목록의 배당만 지금 배당판(curQ)으로 고쳐 쓴다(제자리). 배당판에 없는 조합·껍데기 값(9999 이상)은 그대로 둔다."""
+    if not isinstance(items, list) or not isinstance(curQ, dict) or not curQ:
+        return
+    for q in items:
+        try:
+            c = q.get("combo")
+            if len(c) != 2:
+                continue
+            o = float(curQ.get((min(int(c[0]), int(c[1])), max(int(c[0]), int(c[1])))))
+            if 0 < o < 9999:
+                q["odds"] = round(o, 1)
+        except Exception:
+            continue
+
+
+def _summary_combos(sb):
+    """비교용 — 결론 상자에서 조합만 뽑는다."""
+    sb = sb if isinstance(sb, dict) else {}
+    return [sb.get("axis"), [p.get("combo") for p in sb.get("pairs") or []], [t.get("combo") for t in sb.get("trios") or []]]
+
+
+# ══ [너무 일찍 걸린 잠금 풀기 (2026-12-26 대표 「오버레이와 배당판이 틀리다」)] ══
+#   실물: 서울 1경주 발주 5분 46초 전 화면에 **이미 T-2 잠금이 걸려 있었다** — 배당판 최저는 2+5 3.7 · 2+9 7.2 · 2+4 8.7 인데
+#     명단은 5+6·5+9·5+8·4+5(잠글 때 배당 5.8·7.8·10.5·14)로 묶여 유력마 1위 2번이 한 장에도 없었다.
+#   원인 구조: 확장의 발주시각은 탭 공용 1칸이라 다른 경주 시각이 실려 올 수 있고, 한 번이라도 「2분 전」으로 읽히면
+#     그날 끝까지 잠금이 유지된다. 발주시각이 바로잡혀도 푸는 곳이 없었다(마감 판정만 풀었다 — deadline_corrected).
+#   규칙: 잠금(2분 전)이 걸린 경주의 남은 시간이 다시 T2_LOCK_MB+2 분 이상이면 잠금은 틀린 시각에 걸린 것 → 푼다.
+#     T-5 확정·1순위 유지도 같은 틀린 시각의 명단이라 함께 비운다. 🔴 단 회원 카톡이 이미 나간 경주는 그 둘을 남긴다
+#     (보낸 조합이 화면에서 사라지면 안 된다 — 발주 지연 경주가 여기 해당).
+#   계수기 premature_lock_release · 🔧 되돌리기: PREMATURE_LOCK_RELEASE = False
+PREMATURE_LOCK_RELEASE = True
+
+
+def _release_premature_locks(rk, an, cur_mb, after_close):
+    """틀린 발주시각에 걸린 잠금을 푼다. ⚠ 히스테리시스 **앞**에서 불러야 이번 틱부터 지금 배당으로 명단이 선다."""
+    if not PREMATURE_LOCK_RELEASE or after_close or not isinstance(cur_mb, (int, float)):
+        return False
+    today = time.strftime("%Y-%m-%d")
+    t2, t5 = _T2_LOCK.get(rk), _T5_FROZEN.get(rk)
+    bad_t2 = bool(t2 and t2.get("day") == today and cur_mb >= T2_DISPLAY_LOCK_MB + 2)
+    bad_t5 = bool(t5 and t5.get("day") == today and cur_mb >= T5_FREEZE_MB + 2)
+    if not (bad_t2 or bad_t5):
+        return False
+    sent = (_KAKAO_SENT.get(rk) or {}).get("day") == today
+    if bad_t2:
+        _T2_LOCK.pop(rk, None)
+    if not sent:
+        _T5_FROZEN.pop(rk, None)
+        _REC_HYST.pop(rk, None)
+    elif not bad_t2:
+        return False
+    an["prematureLockReleased"] = {"mb": cur_mb, "t2": bad_t2, "t5": bad_t5, "sent": sent}
+    _gate_hit("premature_lock_release", rk, "지금 %s분 전 · T-2잠금 %s · T-5확정 %s · 카톡 %s" % (
+        cur_mb, (t2 or {}).get("mb"), (t5 or {}).get("mb"), "발송됨" if sent else "없음"))
+    print("🔓 [이른 잠금 해제] %s: 지금 발주 %s분 전 — 틀린 시각에 걸린 명단 잠금을 풀었습니다" % (rk, cur_mb))
+    return True
+
+
 def _apply_t2_display_lock(rk, an, cur_mb, after_close, curQ=None):
     """[2026-09-06 대표 승인] T-2 이후 **회원 화면 명단을 잠근다**(순서 포함) — 표시 계층.
 
@@ -15640,17 +15752,18 @@ def _apply_t2_display_lock(rk, an, cur_mb, after_close, curQ=None):
     for k, v in st["keys"].items():
         cur = cp.get(k)
         vv = json.loads(json.dumps(v, default=str))
-        if k == "finalQuinellas" and isinstance(curQ, dict) and curQ:
-            for q in vv:
-                try:
-                    c = q.get("combo")
-                    pair = (min(int(c[0]), int(c[1])), max(int(c[0]), int(c[1])))
-                    o = curQ.get(pair)
-                    if o is not None and 0 < float(o) < 100:
-                        q["odds"] = round(float(o), 1)
-                except Exception:
-                    continue
-        if _t2_combos(cur) != _t2_combos(v):
+        # 🔴 [2026-12-26 대표 「오버레이와 배당판이 틀리다」] 서울 1경주 — 잠근 뒤 배당 갱신이 finalQuinellas 에만 걸려
+        #   결론 상자는 5+6(5.8) ↔ 바로 아래 상자·배당판 66.7 이었고, 100배가 된 5+8 은 「100 미만만 갱신」 조건 탓에 10.5 로 남았다.
+        #   ⇒ 결론 상자·💎도 같은 함수로 갱신하고 100배(배당판 표시 상한)도 그대로 적는다. 명단·순서는 종전대로 안 바꾼다.
+        if k in ("finalQuinellas", "bmedSpecial"):
+            _t2_refresh_pair_odds(vv, curQ)
+        elif k == "summaryBox" and isinstance(vv, dict):
+            _t2_refresh_pair_odds(vv.get("pairs"), curQ)
+        if k == "summaryBox":
+            _diff = _summary_combos(cur) != _summary_combos(v)      # 배당만 달라진 것은 「되돌림」이 아니다
+        else:
+            _diff = _t2_combos(cur) != _t2_combos(v)
+        if _diff:
             changed.append(k)
         cp[k] = vv
     an["t2DisplayLock"] = {"locked": True, "since": st["at"], "mb": st["mb"], "held": True,
