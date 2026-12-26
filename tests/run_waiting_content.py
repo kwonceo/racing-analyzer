@@ -53,8 +53,30 @@ ok("빈 출전표·두 마리는 None", WC.preview("h", "a", None) is None and W
 ok("성적이 하나도 없으면 출전표도 뺀다", WC.field_table("h", "a", {"horses": [{"no": i} for i in range(1, 6)]}) is None)
 
 r = WC.results("h", RES)
-ok("빗나감도 표시 · 배당 전이면 집계 중", r["rows"][0][3] == "빗나감" and r["rows"][1][2] == "집계 중")
-ok("회원에게 안 보낸 경주는 적중으로 적지 않는다", r["rows"][1][3] == "-" and not r["mark"])
+ok("빗나감도 표시 · 배당 전이면 집계 중", r["rows"][0]["v"] == "조합 빗나감" and r["rows"][1]["pay"] == "배당 집계 중")
+ok("회원에게 안 보낸 경주는 적중으로 적지 않는다", r["rows"][1]["hit"] is None and r["rows"][1]["v"] == "" and "적중 0" in r["sub"])
+
+# 추천한 말의 착순 — 실제 파일(카톡·배당 틱)을 만들어 live_board 함수로 읽는다
+Y, POST = "2026_12_26", 1798250000.0
+for q in (LB.KAKAO_DIR, LB.ODDS_DIR):
+    os.makedirs(q)
+KK = lambda rk, dt, cs: {"raceKey": rk, "phase": "T-5", "sentEpoch": POST + dt, "kakaoOk": True, "sentQuinellas": cs}
+json.dump([KK("미즈사와 2경주", -300, [[4, 8], [1, 4]]), KK("미즈사와 3경주", 60, [[2, 4]])], open(os.path.join(LB.KAKAO_DIR, "20261226.json"), "w"))
+json.dump({"deadline_epoch": POST, "snapshots": [
+    {"src": "oddspark", "t": POST - 60, "quinella": {"1+2": 3.0, "1+4": 9.0, "2+4": 20.0}, "win": {"4": 23.4, "2": 1.8}},
+    {"src": "private", "t": POST - 5, "quinella": {"1+4": 2.0}, "win": {"4": 99.9}},
+    {"src": "oddspark", "t": POST + 90, "quinella": {"1+4": 2.0}, "win": {"4": 15.0}}]}, open(os.path.join(LB.ODDS_DIR, Y + "_미즈사와_2경주.json"), "w"))
+E = {"rk": "미즈사와 2경주", "order": [4, 2, 5], "src": "member"}
+pk = LB._pick_horses(E, POST, Y)
+ok("추천한 말만 · 착순 · 발주 전 공식 단승(사설·발주 뒤 값 제외)", pk == {"n": 3, "in": [{"no": 4, "pos": 1, "win": 23.4, "pop": 3}]})
+ok("발주 뒤에 나간 추천은 세지 않는다", LB._pick_horses({"rk": "미즈사와 3경주", "order": [2, 4, 1]}, POST, Y) is None)
+r = WC.results("h", [dict(RES[0], pk=pk), dict(RES[0], pk={"n": 4, "in": []})])
+ok("조합이 빗나가도 추천한 말의 착순을 적고 빗나감은 그대로", r["rows"][0]["hit"] is False and r["rows"][0]["v"] == "조합 빗나감"
+   and r["rows"][0]["in"] == [{"t": "4번 1착", "first": True, "high": True, "o": "단승 23.4배"}])
+ok("말 성과는 적중 수에 섞지 않는다", r["sub"].endswith("조합 적중 0 · 추천한 말이 1착 1"))
+ok("모두 밖이면 밖이라고 적는다", r["rows"][1]["line"] == "추천 4두 모두 3착 밖")
+rc = WC.results("c", [dict(RES[0], pk={"n": 3, "in": [{"no": 2, "pos": 1, "win": None, "pop": 5}]})])
+ok("경륜은 단승이 없어 인기 순위로", rc["rows"][0]["in"][0]["o"] == "인기 5위" and "단승" not in rc["foot"])
 
 P = [p for k, rec in (("h", HORSE), ("c", CYCLE)) for p in WC.pages(k, "미즈사와 5R", rec, {"1+3": 3.4}, RES, hl=True)] + WC.pages("c")
 txt = json.dumps(P, ensure_ascii=False)

@@ -4,7 +4,8 @@
 live_board.py 가 발주 10분 넘게 남은 칸에 돌려 보여 줄 쪽(page)을 만든다. 파일을 읽지 않는 순수 함수만 둔다.
 
   text   이름표 + 문장      예상문 · 보는 법
-  table  표                출전표 한눈에 · 오늘 결과 · 경기장 비교
+  table  표                출전표 한눈에 · 경기장 비교
+  res    두 줄 묶음          오늘 결과(조합 결과 + 추천한 말의 착순)
   stats  큰 숫자 + 막대     경기장 성격
 
 🔴 저장된 값에서만 쓴다. 값이 없으면 그 줄을 뺀다(preview7 과 같은 규칙).
@@ -172,19 +173,45 @@ def _best(H, fn, pick):
     return pick(v, key=v.get) if len(v) >= 3 else None
 
 
+RES_ROWS = 7
+
+
 def results(kind, evs):
-    """오늘 끝난 경주 — 맞은 것과 빗나간 것을 같이. evs = 최근 것이 앞."""
+    """오늘 끝난 경주 — 맞은 것과 빗나간 것을 같이. evs = 최근 것이 앞.
+    대표 2026-12-26 「3위 안에 들어간 말을 추천했다는 내용이라도」 → 경주마다 추천한 말이 몇 착이었는지 둘째 줄에 적는다.
+    🔴 모든 경주에 같은 기준 · 조합이 빗나간 경주는 빗나감 그대로 · 말 성과는 적중 수에 섞지 않는다.
+    e["pk"] = {"n": 추천한 말 수, "in": [{"no","pos","win","pop"}..]} (발주 전 회원 카톡에 든 말만 · live_board._pick_horses)"""
     if not evs:
         return None
-    rows, mark = [], []
-    for i, e in enumerate(evs[:9]):
-        who = ("적중" if e.get("hit") else "빗나감") if e.get("hasPicks") and e.get("src") == "member" else "-"
-        if who == "적중":
-            mark.append([i, 3])
-        rows.append(["%s %sR" % (e["venue"], e["no"]), " - ".join(str(x) for x in e["order"] if x),
-                     "%.1f배" % e["resPay"] if _num(e.get("resPay")) else "집계 중", who])
-    return {"type": "table", "title": "오늘 끝난 %s" % NAME[kind], "sub": "최근 %d경주" % len(rows), "cols": ["경주", "1 - 2 - 3착", "복승 배당", "회원 추천"],
-            "rows": rows, "mark": mark, "foot": "공식 결과 기준 · 빗나간 경주도 그대로 보여 드립니다"}
+    unit = "명" if kind == "c" else "두"
+    rows = []
+    for e in evs[:RES_ROWS]:
+        r = {"race": "%s %sR" % (e["venue"], e["no"]), "order": " - ".join(str(x) for x in e["order"] if x),
+             "pay": "복승 %.1f배" % e["resPay"] if _num(e.get("resPay")) else "배당 집계 중", "hit": None, "v": "", "line": "", "in": []}
+        if e.get("hasPicks") and e.get("src") == "member":
+            r["hit"] = bool(e.get("hit"))
+            r["v"] = ("·".join(n for n, k in (("복승", "qHit"), ("삼복승", "tHit")) if e.get(k)) + " 적중").strip() if r["hit"] else "조합 빗나감"
+            pk = e.get("pk") or {}
+            if pk.get("n"):
+                r["line"] = "추천 %d%s 중 %d%s 3착 안" % (pk["n"], unit, len(pk["in"]), unit) if pk["in"] else "추천 %d%s 모두 3착 밖" % (pk["n"], unit)
+                for x in pk["in"]:
+                    w, o = _num(x.get("win")), _ints([x.get("pop")])
+                    r["in"].append({"t": "%d번 %d착" % (x["no"], x["pos"]), "first": x["pos"] == 1, "high": bool(w and w >= 10),
+                                    "o": "단승 %.1f배" % w if w else ("인기 %d위" % o[0] if o else "")})
+        else:
+            r["line"] = "회원 추천을 보내지 않은 경주"
+        rows.append(r)
+    sent = [r for r in rows if r["hit"] is not None]
+    sub = "최근 %d경주" % len(rows)
+    if sent:
+        sub += " · 조합 적중 %d · 추천한 %s 1착 %d" % (sum(1 for r in sent if r["hit"]), "선수가" if kind == "c" else "말이", sum(1 for r in sent if any(x["first"] for x in r["in"])))
+    odds = [x["o"] for r in rows for x in r["in"]]
+    foot = "공식 결과 · 발주 전 카톡으로 보낸 추천만"
+    if any(o.startswith("단승") for o in odds):
+        foot += " · 단승은 발주 직전 공식 배당"
+    if any(o.startswith("인기") for o in odds):
+        foot += " · 인기는 발주 직전 복승 배당 순"
+    return {"type": "res", "title": "오늘 끝난 %s" % NAME[kind], "sub": sub, "rows": rows, "foot": foot}
 
 
 def _venues(tr, kind):

@@ -1058,6 +1058,38 @@ def _canon(venue, kind):
         return venue
 
 
+_PK = {}                     # (ymd, rk) -> 추천한 말의 착순(발주 전 값만 쓰므로 한 번만 읽는다)
+
+
+def _pick_horses(e, post, ymd):
+    """발주 전 회원 카톡에 든 말이 몇 착이었나 — {"n", "in": [{"no","pos","win","pop"}]} · 발송 기록이 없으면 None.
+    win = 발주 직전 공식 단승 배당 · 경륜은 단승이 없어 pop(복승 지지율 순위)으로 대신한다. 둘 다 없으면 착순만."""
+    key = (ymd, e["rk"], tuple(e["order"]))
+    if key in _PK:
+        return _PK[key]
+    d = _read_json(os.path.join(ODDS_DIR, "%s_%s.json" % (ymd, e["rk"].replace(" ", "_")))) or {}
+    post = d.get("deadline_epoch") or post
+    ms = _member_set(e["rk"], ymd, until=post)
+    if ms is None:
+        return None
+    nos = sorted({x for c in ms["q"] + ms["t"] for x in c})
+    win, sup = {}, {}
+    for s in d.get("snapshots") or []:
+        if s.get("src") in SRC_ALLOW and post - 600 <= (s.get("t") or 0) <= post + 30:
+            win = s.get("win") or win
+            sup = _support(s.get("quinella")) or sup
+    rank = {int(h): i + 1 for i, h in enumerate(sorted(sup, key=lambda h: -sup[h]))}
+    out = {"n": len(nos), "in": []}
+    for i, x in enumerate(e["order"]):
+        if x and int(x) in nos:
+            w = win.get(str(int(x)))
+            out["in"].append({"no": int(x), "pos": i + 1, "win": w if isinstance(w, (int, float)) and w > 0 else None, "pop": rank.get(int(x))})
+            k = "pk_win" if out["in"][-1]["win"] else ("pk_pop" if out["in"][-1]["pop"] else "pk_noodds")
+            STAT[k] = STAT.get(k, 0) + 1
+    _PK[key] = out
+    return out
+
+
 def _wait_pages(kind, v, cards, ymd, now):
     """발주가 10분 넘게 남았거나 경주가 없는 칸에 돌릴 읽을거리."""
     evs = []
@@ -1067,6 +1099,9 @@ def _wait_pages(kind, v, cards, ymd, now):
             if e:
                 evs.append(dict(e, postEpoch=c["postEpoch"]))
     evs.sort(key=lambda e: -e["postEpoch"])
+    for e in evs[:WC.RES_ROWS]:
+        if e["src"] == "member":
+            e["pk"] = _pick_horses(e, e["postEpoch"], ymd)
     name = rec = q = canon = label = None
     if v:
         label = v["venue"]
@@ -1250,6 +1285,9 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .wt{width:100%;border-collapse:collapse;height:100%;font-size:25px}.wt th{font-size:18px;font-weight:500;color:#93a1b5;text-align:left;padding:0 10px 8px}
 .wt td{padding:4px 10px;border-top:1px solid #233047;font-weight:500;white-space:nowrap}.wt td.k{color:#ffd23f;font-weight:900}.wt td.mut{color:#7d8a9c}
 .wt .bd{display:inline-flex}
+.wr{flex:1;display:flex;flex-direction:column}.wr .r{flex:1;max-height:120px;border-top:1px solid #233047;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.wr .r>div{display:grid;grid-template-columns:190px 210px 1fr auto;align-items:baseline;white-space:nowrap;font-size:25px}.wr .r b{font-weight:700}.wr .o{font-weight:900}.wr .q{color:#c9d3e0;font-size:22px}.wr .v{color:#93a1b5;font-size:23px;font-weight:700}.wr .v.ok{color:#ffd23f;font-weight:900}
+.wr .r>div.s{display:flex;gap:12px;font-size:20px;color:#93a1b5}.wr .s i{font-style:normal;color:#e8eef7;font-weight:700;background:#1d2a40;border-radius:6px;padding:1px 10px}.wr .s i.f{background:#24457a}.wr .s u{text-decoration:none;font-weight:500;color:#c9d3e0}.wr .s u.h{color:#ffb454;font-weight:900}
 .ws{flex:1;display:flex;flex-direction:column;justify-content:space-evenly}.ws .r{display:grid;grid-template-columns:1fr auto;row-gap:10px;align-items:baseline}
 .ws .r span{font-size:25px;font-weight:500}.ws .r b{font-size:40px;font-weight:900;color:#ffd23f;line-height:1}.ws .r em{font-style:normal;font-size:19px;color:#93a1b5;font-weight:500;margin-left:14px}
 .ws .br{grid-column:1/3;height:14px;background:#233047;border-radius:7px;position:relative}.ws .br i{position:absolute;left:0;top:0;height:14px;border-radius:7px;background:#4a8cf0}.ws .br u{position:absolute;top:-5px;width:4px;height:24px;margin-left:-2px;background:#fff;border-radius:2px}
@@ -1419,6 +1457,7 @@ function waitBox(slot,kind,now){const L=S[slot+"W"]||[],i=pageNo(slot,now);if(i<
   if(p.type==="hl"){t="최근 "+S.hl.days+"일 고배당 적중";sub=S.hl.big+"배 이상 "+(kind==="c"?S.hl.nC:S.hl.nH)+"건";b=hlBoard(9,kind)}
   else if(p.type==="text")b=`<div class="wx">${p.rows.map(r=>`<div><b>${esc(r[0])}</b><span>${esc(r[1])}</span></div>`).join("")}</div>`;
   else if(p.type==="stats")b=`<div class="ws">${p.stats.map(x=>`<div class="r"><span>${esc(x.k)}</span><span><b>${esc(x.v)}</b><em>전체 ${esc(x.b)}</em></span><div class="br"><i style="width:${esc(x.p)}%"></i><u style="left:${esc(x.bp)}%"></u></div></div>`).join("")}</div>`;
+  else if(p.type==="res")b=`<div class="wr">${p.rows.map(r=>`<div class="r"><div><b>${esc(r.race)}</b><span class="o">${esc(r.order)}</span><span class="q">${esc(r.pay)}</span><span class="v${r.hit?" ok":""}">${esc(r.v)}</span></div><div class="s">${esc(r.line)}${r.in.map(x=>`<i class="${x.first?"f":""}">${esc(x.t)}${x.o?` <u class="${x.high?"h":""}">${esc(x.o)}</u>`:""}</i>`).join("")}</div></div>`).join("")}</div>`;
   else if(p.type==="table"){const mk=(p.mark||[]).map(m=>m.join(","));
     b=`<table class="wt" style="font-size:${p.rows.length>12?20:25}px"><tr>${p.cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>${p.rows.map((r,y)=>`<tr>${r.map((c,x)=>`<td class="${mk.indexOf(y+","+x)>=0?"k":(c==="-"||c==="집계 중"||c==="빗나감"?"mut":"")}">${p.no&&!x?`<span class="bd">${esc(c)}</span>`:esc(c)}</td>`).join("")}</tr>`).join("")}</table>`}
   return `<div class="wp"><div class="wh"><h3>${esc(t)}</h3><span>${esc(sub||"")}</span><div class="dots">${L.map((_,j)=>`<i class="${j===i?"on":""}"></i>`).join("")}</div></div><div class="wb">${b}</div>${f?`<div class="wf">${esc(f)}</div>`:""}</div>`}
