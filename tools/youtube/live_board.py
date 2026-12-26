@@ -1232,6 +1232,8 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 @keyframes ltp{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
 .lb.late{background:#3a1d08;border:2px solid #e8590c;border-radius:8px;padding:5px 12px;color:#ffd7b5;font-size:18px;align-items:center;white-space:nowrap;overflow:hidden}.lb.late .lr{font-size:14px;color:#c79a76;margin-left:10px}
 .lb.late b{color:#ff9a4d;font-weight:900;margin-right:12px}.lb.late em{font-style:normal;color:#fff;font-weight:800}
+/* 자리가 모자라면 둘째 조합을 통째로 감춘다(글자가 중간에 잘리지 않게) */
+.lb.late .lf{display:flex;min-width:0;flex:1}.lb.late .li{display:flex;flex-wrap:wrap;height:27px;line-height:27px;overflow:hidden;min-width:0;flex:1}.lb.late .li i{font-style:normal;margin-right:14px;font-size:17px}.lb.late .lf>b,.lb.late .lr{flex:none;line-height:27px}
 .lb.late.calm{border-color:#46566e;background:#1b2433;color:#c3cede}.lb.late.calm b{color:#e8eef6}
 .tk{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;margin-top:6px;padding:6px 10px;background:#10251a;border:1px solid #17773f;border-radius:8px;height:40px}
 .tk .tl{font-size:16px;font-weight:900;color:#8fe3b0;margin-right:6px}.tk .tg{font-size:14px;color:#93a1b5;margin-left:6px}
@@ -1339,8 +1341,8 @@ function isLate(v,mode){const now=Date.now()/1000;if(FORCE==="late")return !!(v.
 function lateLabel(v,mode){if(!isLate(v,mode))return '<div class="lb"><span>복승 배당표 (가로 × 세로 번호)</span><span>30초 갱신</span></div>';
   const L=v.late||[];
   if(!L.length)return '<div class="lb late calm"><span><b>마감 2분</b>판 그대로 — 처음 인기 순서가 바뀌지 않았습니다</span></div>';
-  const it=L.slice(0,2).map(e=>`<em>${esc(e.k.replace("+","-"))}</em> ${esc(fmt(e.p2))}→<em>${esc(fmt(e.now))}</em> ▼${esc(Math.abs(e.drop))}%`).join("  ·  ");
-  return `<div class="lb late"><span><b>마감 2분 · 돈이 움직인 칸</b>${it}</span><span class="lr">2분 전→지금</span></div>`}
+  const it=L.slice(0,2).map(e=>`<em>${esc(e.k.replace("+","-"))}</em> ${esc(fmt(e.p2))}→<em>${esc(fmt(e.now))}</em> ▼${esc(Math.abs(e.drop))}%`).map(x=>`<i>${x}</i>`).join("");
+  return `<div class="lb late"><span class="lf"><b>${L.length>1?"":"마감 2분 · "}돈이 움직인 칸</b><span class="li">${it}</span></span>${L.length>1?"":'<span class="lr">2분 전→지금</span>'}</div>`}
 function matrix(v,mode){
   const n=v.n||0;const late=isLate(v,mode);if(n<2)return '<div class="wait"><span>공식 배당 수집 대기</span></div>';
   // 위 삼각형만 그린다: 행 1~n-1 · 열 2~n (2026-12-06 리허설 — 9대 경주에서 마지막 빈 줄이 아래 맛보기와 겹쳤다)
