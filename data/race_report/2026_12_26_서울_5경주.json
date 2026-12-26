@@ -1,0 +1,178 @@
+{
+ "race": "서울 5경주",
+ "raceKey": "서울 5경주",
+ "date": "2026-12-26",
+ "result": {
+  "1st": 6,
+  "2nd": 11,
+  "3rd": 4,
+  "4th": null
+ },
+ "hit": true,
+ "hit_type": null,
+ "odds": "미상",
+ "win_odds": 0,
+ "why_recommended": {
+  "signal_6": {
+   "horse": 6,
+   "placed": true,
+   "recommended": true,
+   "place_rank": 1,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": 44.0,
+   "reason": "일반"
+  },
+  "signal_11": {
+   "horse": 11,
+   "placed": true,
+   "recommended": false,
+   "place_rank": 2,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": 100.0,
+   "reason": "일반"
+  },
+  "signal_4": {
+   "horse": 4,
+   "placed": true,
+   "recommended": true,
+   "place_rank": 3,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": 52.0,
+   "reason": "일반"
+  },
+  "signal_8": {
+   "horse": 8,
+   "placed": false,
+   "recommended": true,
+   "place_rank": null,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": 88.0,
+   "reason": "일반"
+  }
+ },
+ "recommended_horses": [
+  4,
+  8,
+  6
+ ],
+ "recommendation_process": [
+  "1. 전적 분석: 6번 전적 정보 제한",
+  "2. 배당 수집 시작 13:05:36",
+  "5. 종합 신뢰도 44.0점(중) 판정"
+ ],
+ "confidence_breakdown": {
+  "horse": 6,
+  "excess_drop_score": 0,
+  "exacta_reversal_score": 0,
+  "quinella_mismatch_score": 0,
+  "record_score": null,
+  "total": 44.0,
+  "grade": "중"
+ },
+ "win_tags": [],
+ "combo_tags": false,
+ "hit_basis": {
+  "formScore": null,
+  "dropAmt": null,
+  "dropScore": 0.0,
+  "inverse": false,
+  "inverseHorses": [],
+  "inverseHit": [],
+  "confidence": 100.0,
+  "reason": "적중"
+ },
+ "signal_change_history": {
+  "changes": [],
+  "confirmed": [],
+  "candidates": [
+   2,
+   5,
+   7
+  ],
+  "events": {
+   "2": {
+    "first": {
+     "time": "13:25:58",
+     "minutes_before": 9
+    },
+    "count": 1,
+    "last": {
+     "time": "13:25:58",
+     "minutes_before": 9
+    },
+    "vanished": {
+     "time": "13:26:39",
+     "minutes_before": 9
+    }
+   },
+   "5": {
+    "first": {
+     "time": "13:30:22",
+     "minutes_before": 5
+    },
+    "count": 1,
+    "last": {
+     "time": "13:30:22",
+     "minutes_before": 5
+    },
+    "vanished": {
+     "time": "13:30:29",
+     "minutes_before": 4
+    }
+   },
+   "7": {
+    "first": {
+     "time": "13:30:57",
+     "minutes_before": 4
+    },
+    "count": 2,
+    "last": {
+     "time": "13:33:13",
+     "minutes_before": 2
+    },
+    "vanished": {
+     "time": "13:31:22",
+     "minutes_before": 4
+    }
+   }
+  },
+  "finalSignal": 7,
+  "finalConfirmed": false,
+  "excluded": {
+   "after_close": 0,
+   "next_race": 0
+  },
+  "validCount": 119
+ },
+ "pnl": -1000,
+ "stake": 1000,
+ "generated_at": "2026-12-26 13:51:23"
+}
