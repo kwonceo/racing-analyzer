@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "오비히로 3경주",
-      "horse_no": 3,
-      "recent_avg": 6.8,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-21"
-    },
-    {
-      "race": "오비히로 3경주",
       "horse_no": 9,
       "recent_avg": 4.6,
       "win_place": 3,
@@ -4640,6 +4630,16 @@
         "복승이상감지"
       ],
       "date": "2026-12-26"
+    },
+    {
+      "race": "미즈사와 10경주",
+      "horse_no": 4,
+      "recent_avg": 7.8,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-26"
     }
   ],
   "condition_stats": {
@@ -4648,8 +4648,8 @@
       "hit": 3609
     },
     "전체부진마": {
-      "count": 40343,
-      "hit": 10173
+      "count": 40351,
+      "hit": 10174
     },
     "대규모급락": {
       "count": 1,
@@ -4659,11 +4659,11 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 14321,
-      "hit": 6564
+      "count": 14329,
+      "hit": 6565
     },
     "급락동반": {
-      "count": 1042,
+      "count": 1043,
       "hit": 289
     }
   },
@@ -5037,26 +5037,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 6007,
-    "hit": 4428,
+    "count": 6008,
+    "hit": 4429,
     "cases": [
-      {
-        "race": "우라와 4경주",
-        "date": "2026-12-22",
-        "smart_horses": [
-          4,
-          7,
-          9
-        ],
-        "placed": [
-          7,
-          9
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": null,
-        "high_odds": false
-      },
       {
         "race": "우라와 5경주",
         "date": "2026-12-22",
@@ -6588,6 +6571,20 @@
         "trifecta_odds": null,
         "quinella_odds": 22.9,
         "high_odds": true
+      },
+      {
+        "race": "미즈사와 10경주",
+        "date": "2026-12-26",
+        "smart_horses": [
+          3
+        ],
+        "placed": [
+          3
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
+        "high_odds": false
       }
     ],
     "rate": 73.7,
