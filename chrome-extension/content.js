@@ -2971,7 +2971,11 @@
     if (msg?.type === 'BOARD_RK') {
       let rk = '';
       try { rk = extractRaceKey() || ''; } catch (_) { rk = ''; }
-      sendResponse({ raceKey: rk });
+      // [2026-12-26] 한국 배당판 멈춤 감시(_koreaWatch)용 — 남은시간·배당이 움직이는지 함께 알린다
+      let rem = null, sig = '';
+      try { rem = detectRemainingMs(); } catch (_) { rem = null; }
+      try { sig = oddsSignature(); } catch (_) { sig = ''; }
+      sendResponse({ raceKey: rk, rem, sig });
       return;
     }
     if (msg?.type === 'PREVIEW') {
