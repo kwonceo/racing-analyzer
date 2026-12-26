@@ -2975,7 +2975,10 @@
       let rem = null, sig = '';
       try { rem = detectRemainingMs(); } catch (_) { rem = null; }
       try { sig = oddsSignature(); } catch (_) { sig = ''; }
-      sendResponse({ raceKey: rk, rem, sig });
+      // [2026-12-26] 칸별 배당 전부(빈칸도 자리를 지킨다) — 남은시간은 다른 경주 것이 섞여 보여 배당 움직임으로 마감을 가린다
+      let odds = null;
+      try { odds = [...document.querySelectorAll('.odds_content')].slice(0, 400).map((c) => (c.textContent || '').trim()); } catch (_) { odds = null; }
+      sendResponse({ raceKey: rk, rem, sig, odds });
       return;
     }
     if (msg?.type === 'PREVIEW') {
