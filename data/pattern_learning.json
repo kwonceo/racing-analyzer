@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "우라와 9경주",
-      "horse_no": 10,
-      "recent_avg": 5.0,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-21"
-    },
-    {
-      "race": "우라와 9경주",
       "horse_no": 4,
       "recent_avg": 7.2,
       "win_place": 3,
@@ -4640,16 +4630,26 @@
       "win_place": 1,
       "conditions": [],
       "date": "2026-12-26"
+    },
+    {
+      "race": "사가 9경주",
+      "horse_no": 3,
+      "recent_avg": 9.8,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2026-12-26"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 26091,
+      "count": 26096,
       "hit": 3619
     },
     "전체부진마": {
-      "count": 40443,
-      "hit": 10200
+      "count": 40451,
+      "hit": 10201
     },
     "대규모급락": {
       "count": 1,
@@ -4659,8 +4659,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 14352,
-      "hit": 6581
+      "count": 14355,
+      "hit": 6582
     },
     "급락동반": {
       "count": 1043,
