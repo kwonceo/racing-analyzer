@@ -123,9 +123,13 @@ def _venue_name(v):
     return re.sub(r"경륜$", "", str(v or ""))
 
 
+CYCLE_NONE = {"v": False}      # 오늘 경륜 개최가 없다고 서버가 확인했나(일정을 못 받은 것과 다르다)
+
+
 def _schedule():
     """오늘 일정 = 서버가 저장한 data/today_schedule.json(파일 읽기 · 서버 부하 0).
     ⚠ /api/multi/dashboard 는 응답 18~60초+ 라 쓰지 않는다(2026-12-04 실측)."""
+    CYCLE_NONE["v"] = False
     try:
         with io.open(SCHED_FILE, encoding="utf-8") as f:
             d = json.load(f)
@@ -134,6 +138,7 @@ def _schedule():
         return [], []
     if str(d.get("ymd")) != time.strftime("%Y%m%d"):
         return [], []
+    CYCLE_NONE["v"] = d.get("cycleNone") is True
     cards, venues = [], []
     for tr in d.get("tracks") or []:
         sp = tr.get("sport")
@@ -1126,7 +1131,7 @@ def state(qs):
     out = {"now": time.time(), "c": None, "h": None, "channel": _channel(),
            "activeBefore": ACTIVE_BEFORE, "hold": HOLD_AFTER_POST, "lateSec": LATE_SEC, "lateMax": LATE_MAX_ODDS,
            "pageSec": WAIT_PAGE_SEC, "openBefore": OPEN_BEFORE,
-           "venues": venues, "stat": dict(STAT)}
+           "venues": venues, "cycleNone": CYCLE_NONE["v"], "stat": dict(STAT)}
     solo = bool(SOLO_H and not qs.get("c") and not qs.get("h") and any(c["kind"] == "h" for c in cards)
                 and not any(c["kind"] == "c" for c in cards))
     out["solo"] = solo
@@ -1469,7 +1474,7 @@ function panel(v,slot,now){
   const name=kind==="c"?"경륜":"지방경마";const mode=modeOf(v,now);const R=S[slot+"R"];const fl=flashOn(v,slot,now);
   const wb=(mode==="none"||mode==="wait")&&!fl?waitBox(slot,kind,now):"";
   if(mode==="none"&&!fl&&wb){const had=(S.venues||[]).some(x=>x.kind===kind);
-    return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><span style="font-size:20px">${had?"오늘 경주가 모두 끝났습니다":"오늘은 "+name+" 일정이 없습니다"}</span></div></div>${wb}${R&&R.last?prevLine(R.last,R):""}</div>`}
+    return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><span style="font-size:20px">${had?"오늘 경주가 모두 끝났습니다":kind==="c"&&!S.cycleNone?"경륜 일정을 확인하고 있습니다":"오늘은 "+name+" 일정이 없습니다"}</span></div></div>${wb}${R&&R.last?prevLine(R.last,R):""}</div>`}
   if(mode==="none"&&!fl){const hb=hlBoard(9);return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><span style="font-size:20px">${S.solo&&slot==="c"?"다음 경주를 기다리는 동안":"오늘 남은 경주가 없습니다"}</span></div></div>${hb||'<div class="wait"><span>오늘 남은 경주가 없습니다</span></div>'}${R&&R.last?prevLine(R.last,R):""}</div>`}
   if(mode==="none")return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span></div>${flashCard(fl,name,R)}</div>`;
   const field=v.n?(v.n+(kind==="c"?"차":"두")):"";

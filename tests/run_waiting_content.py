@@ -90,6 +90,36 @@ json.dump({"미즈사와 5경주": dict(HORSE, t=now), "미즈사와 6경주": d
 ok("오늘 출전표만 쓴다", bool(LB._starters("미즈사와 5경주", "h")) and LB._starters("미즈사와 6경주", "h") is None)
 ok("종목이 다른 출전표는 버린다", LB._starters("오가키 1경주", "h") is None and bool(LB._starters("오가키 1경주", "c")))
 ok("경마가 경륜 칸을 쓰지 않는다(기본값)", LB.SOLO_H is False)
+os.makedirs(os.path.dirname(LB.SCHED_FILE), exist_ok=True)
+
+
+def cycle_none(**kw):
+    json.dump(dict({"ymd": time.strftime("%Y%m%d"), "tracks": []}, **kw), open(LB.SCHED_FILE, "w", encoding="utf-8"))
+    return LB.state({})["cycleNone"]
+
+
+ok("서버가 확인한 날만 경륜 없음", cycle_none(cycleNone=True) is True)
+ok("일정을 못 받은 날은 경륜 없음이 아니다", cycle_none(cycleNone=False) is False and cycle_none() is False)
+ok("어제 일정 파일로는 경륜 없음을 말하지 않는다", cycle_none(cycleNone=True, ymd="20200101") is False)
+
+# app.py 의 _keirinjp_schedule 원문을 그대로 꺼내 돌린다(app.py 전체를 불러오면 서버 작업이 함께 뜬다)
+_src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py"), encoding="utf-8").read()
+_fn = re.search(r"^def _keirinjp_schedule\(.*?(?=^\S)", _src, re.S | re.M).group(0)
+
+
+def no_race(reply):
+    def fake(_q):
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    g = {"_keirinjp_json": fake, "_KEIRINJP_NO_RACE": {"20261226": True}, "_KEIRINJP_SCHED_CACHE": {}}
+    exec(_fn, g)
+    g["_keirinjp_schedule"]("20261226")
+    return bool(g["_KEIRINJP_NO_RACE"].get("20261226"))
+
+
+ok("정상 응답의 빈 목록 = 개최 없음", no_race({"RaceList": []}) is True)
+ok("점검·차단·다른 날짜 목록 = 모름", not any(map(no_race, [ValueError("점검"), {}, None, {"RaceList": None}, {"RaceList": [{"kaisaiDate": "20261225"}]}])))
 
 print("\n%s · 실패 %d" % ("통과" if not BAD else "🔴 실패", len(BAD)))
 sys.exit(1 if BAD else 0)
