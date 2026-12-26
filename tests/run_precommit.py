@@ -92,7 +92,9 @@ BLOCKING_SUITES = ["tests/run_report.py", "tests/run_formula.py", "tests/run_flo
                    #  ⚠ 비용이 낮다 — AST 정적 분석만이라 네트워크·서버·실데이터를 쓰지 않는다.
                    #  ⚠ 폐기로 분류하려면 `tools/schema_contract.py` 에 **사유를 반드시 적는다.**
                    #    사유가 비면 그것도 실패다(「실수인지 의도인지」를 구분하기 위해서다).
-                   "tests/run_schema_contract.py"]
+                   "tests/run_schema_contract.py",
+                   # [2026-12-26] 이른 T-2 잠금 · 잠긴 명단의 배당(서울 1경주 오버레이 ↔ 배당판)
+                   "tests/run_premature_lock.py"]
 
 # 🟡 아직 고치지 않은 결함을 재현하는 테스트 — 실패해도 커밋을 막지 않는다.
 #
