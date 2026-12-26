@@ -40378,6 +40378,7 @@ _KEIRINJP_HEADERS = {
     "Referer": "https://keirin.jp/pc/racelive",
 }
 _KEIRINJP_SCHED_CACHE = {}     # ymd -> {경륜장코드: {"venue", "races"}}
+_KEIRINJP_NO_RACE = {}         # ymd -> True = keirin.jp 가 정상 응답으로 「오늘 개최 없음」을 알려 준 날(방송 화면 문구용)
 
 
 def _keirinjp_json(query):
@@ -40412,7 +40413,11 @@ def _keirinjp_schedule(ymd, have=()):
     have = 이미 목록에 있는 경기장 표준명(중복 방지). 실패해도 예외 전파 안 함."""
     tracks = []
     try:
-        lst = (_keirinjp_json("type=JSJ048") or {}).get("RaceList") or []
+        _KEIRINJP_NO_RACE.pop(ymd, None)
+        lst = (_keirinjp_json("type=JSJ048") or {}).get("RaceList")
+        if isinstance(lst, list) and not lst:
+            _KEIRINJP_NO_RACE[ymd] = True       # 정상 응답 + 빈 목록일 때만 「개최 없음」 — 접속 실패·점검·다른 날짜 목록은 모르는 것
+        lst = lst or []
     except Exception as e:
         print("[keirin.jp 스케줄] 개최 목록 실패(경륜 생략):", e)
         return tracks
@@ -41462,6 +41467,8 @@ def _multi_schedule_fetch():
                     sched["tracks"].append(kt)
     except Exception as e:
         print("[스케줄] keirin.jp 폴백 실패(무시):", e)
+    # [2026-12-26] 방송 화면이 「경륜 없음」과 「일정을 못 받음」을 가르게 한다(12/24~26 은 접속 차단·점검이라 못 받은 날이었다).
+    sched["cycleNone"] = bool(_KEIRINJP_NO_RACE.get(ymd)) and not any(t.get("sport") == "cycle" for t in sched["tracks"])
     # [한국경마 병합] KRA API로 오늘 개최 한국경마(서울·부산·제주)를 감지해 병합(sport=korea) → 전체 경주 탭에 🇰🇷 표시.
     #   ⚠ 비개최일엔 빈 리스트(정상). 발주시각은 KRA 미제공이라 목록만(카운트다운 없음).
     try:
