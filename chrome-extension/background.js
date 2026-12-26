@@ -1132,19 +1132,22 @@ function _koreaStaleCheck(tab, payload) {
  *   방법: 30초마다(chrome.alarms) 한국 탭에 「지금 몇 경주 · 남은시간 · 배당」을 묻는다.
  *     남은시간이나 배당이 움직이면 살아 있는 경주로 보고 건드리지 않는다.
  *     새로고침 = 마감 통지 뒤 그 경주 그대로 · 마사회 발주시각 +3분이 지났는데 그 경주 그대로 · 3분간 아무 움직임 없음 · 90초간 응답 없음.
+ *     🔴 [2026-12-26 2차 · 확장 2.1.194] 끝난 경주 화면에도 **다른 경주의 남은시간**이 보인다(서울 6R 끝난 뒤 21분·15분·14분으로 튐).
+ *       그걸 「발주 지연」으로 읽어 15분을 기다렸고(오늘 9경주), 일정표까지 못 읽으면 끝없이 기다렸다(서울 6R 49분 → 제주 4R 배당 0).
+ *       ⇒ 발주 3분 뒤부터는 남은시간을 믿지 않고 **배당이 2분 멈췄는가**로 본다. 일정표를 모르면 배당이 5분 멈췄을 때.
  *     간격 60초 → 10번 넘으면 3분 → 40번 넘으면 10분. 포기하지 않는다(09~22시만).
  *   ⚠ 일본·경륜 탭은 건드리지 않는다 · 자동전환(autoNextRace) 끄면 안 한다. 🔧 되돌리기: KOREA_WATCH = false (한국 탭 새로고침 전부 꺼짐) */
 const KOREA_WATCH = true;
 const KOREA_WATCH_ALARM = 'koreaBoardWatch';
 let _kw = null;               // tabId -> { rk, rem, sig, live, ok, fin, rl:{rk,n,t} }  (서비스워커가 죽어도 남게 storage 에도 둔다)
-let _kPlan = { at: 0, map: {} };
+let _kPlan = null;            // { at(다음에 읽을 시각), ymd, map } — 서비스워커가 죽어도 남게 storage(koreaPlan)에도 둔다
 async function _kwLoad() {
   if (!_kw) { const v = await chrome.storage.local.get({ koreaWatch: {} }); if (!_kw) _kw = v.koreaWatch || {}; }
   return _kw;
 }
 function _kwSave() { return chrome.storage.local.set({ koreaWatch: _kw }); }
 function _kRk(rk) { return String(rk || '').replace(/^\d{4}-\d{2}-\d{2}\s+/, '').trim(); }
-function _kNew(rk, now) { return { rk, rem: null, sig: '', live: now, ok: now, fin: 0, rl: null }; }
+function _kNew(rk, now) { return { rk, rem: null, cells: [], mv: now, live: now, ok: now, fin: 0, rl: null }; }
 async function _koreaMarkFinished(tabId, rk) {
   const w = await _kwLoad(); const k = _kRk(rk), now = Date.now();
   if (!w[tabId] || (k && w[tabId].rk !== k)) w[tabId] = _kNew(k, now);
@@ -1159,52 +1162,86 @@ async function _koreaReload(tabId, rk, why) {
   const w = await _kwLoad();
   const st = w[tabId] || (w[tabId] = _kNew(rk, now));
   const rl = (st.rl && st.rl.rk === rk) ? st.rl : { rk, n: 0, t: 0 };
-  const gap = rl.n < 10 ? 60000 : (rl.n < 40 ? 180000 : 600000);
+  // 오늘 한국 마지막 경주까지 끝났으면 넘어갈 곳이 없다 → 3번 뒤로는 10분 간격
+  const posts = Object.values((_kPlan && _kPlan.map) || {});
+  const dayDone = posts.length > 0 && now > Math.max(...posts) + 180000;
+  const gap = dayDone && rl.n >= 3 ? 600000 : (rl.n < 10 ? 60000 : (rl.n < 40 ? 180000 : 600000));
   if (now - rl.t < gap - 5000) return false;          // 알람 간격(30초) 흔들림 5초 허용
   rl.n += 1; rl.t = now; st.rl = rl;
   await _kwSave();
   try { await chrome.tabs.reload(tabId); } catch (_) { return false; }   // 탭이 닫혔다
+  await _koreaLog({ rk, why, n: rl.n, rem: st.rem, still: Math.round((now - (st.mv || now)) / 1000), plan: ((_kPlan && _kPlan.map) || {})[rk] || 0 });
   _setAutoStatus({ running: true, warn: '한국 배당판 전환 대기(' + (rk || '?') + ') · 새로고침 ' + rl.n + '회' });
   console.log('[다음경주·한국] 탭 ' + tabId + ' 「' + (rk || '?') + '」 ' + why + ' → 새로고침 ' + rl.n + '회');
   return true;
 }
-/* 마사회 발주시각(서버 일정표) — 5분마다 한 번만 읽는다. 못 읽으면 빈 표(그 조건만 빠진다). */
-async function _koreaPlan() {
-  const now = Date.now();
-  if (now - _kPlan.at < 300000) return _kPlan.map;
-  _kPlan.at = now;
+/* 새로고침·전환 기록 최근 150건(storage koreaWatchLog) — 다음에 멈추면 이것으로 원인을 가른다 */
+async function _koreaLog(e) {
   try {
-    const d = await (await fetch(`${SERVER}/api/multi/schedule`, { signal: AbortSignal.timeout(5000) })).json();
-    const t = new Date(now), ymd = '' + t.getFullYear() + String(t.getMonth() + 1).padStart(2, '0') + String(t.getDate()).padStart(2, '0');
-    const map = {};
+    const { koreaWatchLog } = await chrome.storage.local.get({ koreaWatchLog: [] });
+    koreaWatchLog.push(Object.assign({ t: Date.now() }, e));
+    await chrome.storage.local.set({ koreaWatchLog: koreaWatchLog.slice(-150) });
+  } catch (_) { /* 기록 실패는 감시를 막지 않는다 */ }
+}
+/* 마사회 발주시각(서버 일정표) — 5분마다 읽고, 못 읽으면 1분 뒤 다시. 오늘 한 번 읽은 표는 버리지 않는다. */
+async function _koreaPlan() {
+  const now = Date.now(), t = new Date(now);
+  const ymd = '' + t.getFullYear() + String(t.getMonth() + 1).padStart(2, '0') + String(t.getDate()).padStart(2, '0');
+  if (!_kPlan) { const v = await chrome.storage.local.get({ koreaPlan: null }); _kPlan = v.koreaPlan || { at: 0, ymd, map: {} }; }
+  if (_kPlan.ymd !== ymd) _kPlan = { at: 0, ymd, map: {} };
+  if (now < _kPlan.at) return _kPlan.map;
+  const map = {};
+  try {
+    const d = await (await fetch(`${SERVER}/api/multi/schedule`, { signal: AbortSignal.timeout(10000) })).json();
     if (String(d.ymd || '').replace(/-/g, '') === ymd) {
       for (const tr of (d.tracks || [])) {
         if (tr.category !== 'korea' && tr.sport !== 'korea') continue;
         for (const r of (tr.races || [])) { const e = r.postEpoch || r.planEpoch; if (e) map[tr.venue + ' ' + r.raceNo + '경주'] = e * 1000; }
       }
     }
-    _kPlan.map = map;
-  } catch (_) { /* 서버가 꺼져 있으면 이전 표를 쓴다 */ }
+  } catch (_) { /* 서버가 바쁘거나 꺼져 있으면 이전 표를 쓴다 */ }
+  const got = Object.keys(map).length > 0;
+  _kPlan = { at: now + (got ? 300000 : 60000), ymd, map: Object.assign({}, _kPlan.map, map) };
+  await chrome.storage.local.set({ koreaPlan: _kPlan });
   return _kPlan.map;
+}
+/* 배당이 바뀌었나. 칸이 깜빡여 비었다 돌아오는 것은 변화가 아니다(빈칸이면 앞 값을 그대로 둔다). */
+function _koreaOddsMoved(st, r) {
+  const cur = (r.odds && r.odds.length) ? r.odds : (r.sig ? String(r.sig).split('|') : []);
+  if (!cur.length) return false;
+  const old = st.cells || [];
+  if (old.length !== cur.length) { st.cells = cur; return false; }   // 첫 표본·표 모양이 바뀜 → 비교하지 않는다
+  let moved = false;
+  st.cells = cur.map((v, i) => { if (!v) return old[i]; if (old[i] && old[i] !== v) moved = true; return v; });
+  return moved;
 }
 /* 새로고침할 이유(없으면 ''). st 를 갱신한다. r = 탭 응답(null = 응답 없음) */
 function _koreaJudge(st, r, planAt, now) {
   if (!r) return now - st.ok >= 90000 ? '응답 없음' : '';
   st.ok = now;
+  if (!st.mv) st.mv = now;                             // 앞 버전이 남긴 상태
   const rem = r.rem == null ? null : r.rem;
-  // 남은시간이 바뀌었거나 배당이 바뀌었으면 살아 있는 경주. 첫 표본은 비교할 것이 없어 움직임으로 치지 않는다.
+  // 첫 표본은 비교할 것이 없어 움직임으로 치지 않는다.
   const ticking = rem != null && rem > 5000 && st.rem != null && Math.abs(rem - st.rem) >= 1000;
-  const oddsMoved = !!(r.sig && st.sig && r.sig !== st.sig);
-  st.rem = rem; if (r.sig) st.sig = r.sig;
+  const oddsMoved = _koreaOddsMoved(st, r);
+  st.rem = rem;
+  if (oddsMoved) st.mv = now;
+  const past = planAt ? now - planAt : null;           // 발주시각에서 지난 시간(모르면 null)
+  // 발주 3분 뒤: 남은시간은 다른 경주 것일 수 있다 → 배당만 본다. 발주가 늦어진 경주는 배당이 계속 움직인다(15분까지 기다린다).
+  if (past != null && past >= 180000) {
+    if (now - st.mv >= 120000) return '발주 지남·배당 멈춤';
+    return past >= 900000 ? '발주 15분 지남' : '';
+  }
   if (ticking || oddsMoved) {
     st.live = now;
     if (st.rl && now - st.rl.t > 600000) st.rl = null;   // 10분 넘게 새로고침 없이 살아 있으면 횟수를 처음부터
   }
-  if (ticking) { st.fin = 0; }
-  if (planAt && now - planAt >= 180000 && !(ticking && now - planAt < 900000)) return '발주시각 3분 지남';   // 발주 지연이면 15분까지 기다린다
-  if (ticking) return '';
+  if (ticking) {
+    st.fin = 0;
+    return past == null && now - st.mv >= 300000 ? '발주시각 모름·배당 5분 멈춤' : '';
+  }
   if (st.fin && now - st.fin >= 15000) return '마감 뒤 그대로';
-  if (planAt && planAt - now > 1200000) return '';     // 발주 20분보다 전이면 배당이 멈춰 있는 것이 보통이다
+  if (past != null && past < -1200000) return '';      // 발주 20분보다 전이면 배당이 멈춰 있는 것이 보통이다
   return now - st.live >= 180000 ? '3분간 움직임 없음' : '';
 }
 let _kwBusy = false;
@@ -1226,6 +1263,7 @@ async function _koreaWatch() {
       } catch (_) { r = null; }
       const now = Date.now(), rk = _kRk(r && r.raceKey);
       if (!w[tab.id] || (rk && w[tab.id].rk !== rk)) {
+        if (w[tab.id] && w[tab.id].rk) await _koreaLog({ rk, from: w[tab.id].rk, why: '전환' });
         if (w[tab.id] && w[tab.id].rk) console.log('[다음경주·한국] 탭 ' + tab.id + ' 전환 확인(' + w[tab.id].rk + ' → ' + rk + ')');
         const rl = w[tab.id] && w[tab.id].rl;         // 「이름만 바뀐」 새로고침 횟수는 이어간다
         w[tab.id] = Object.assign(_kNew(rk, now), { rl: rl && rl.rk === rk ? rl : null });
