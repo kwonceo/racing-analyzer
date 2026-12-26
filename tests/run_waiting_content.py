@@ -53,8 +53,30 @@ ok("빈 출전표·두 마리는 None", WC.preview("h", "a", None) is None and W
 ok("성적이 하나도 없으면 출전표도 뺀다", WC.field_table("h", "a", {"horses": [{"no": i} for i in range(1, 6)]}) is None)
 
 r = WC.results("h", RES)
-ok("빗나감도 표시 · 배당 전이면 집계 중", r["rows"][0][3] == "빗나감" and r["rows"][1][2] == "집계 중")
-ok("회원에게 안 보낸 경주는 적중으로 적지 않는다", r["rows"][1][3] == "-" and not r["mark"])
+ok("빗나감도 표시 · 배당 전이면 집계 중", r["rows"][0]["v"] == "조합 빗나감" and r["rows"][1]["pay"] == "배당 집계 중")
+ok("회원에게 안 보낸 경주는 적중으로 적지 않는다", r["rows"][1]["hit"] is None and r["rows"][1]["v"] == "" and "적중 0" in r["sub"])
+
+# 추천한 말의 착순 — 실제 파일(카톡·배당 틱)을 만들어 live_board 함수로 읽는다
+Y, POST = "2026_12_26", 1798250000.0
+for q in (LB.KAKAO_DIR, LB.ODDS_DIR):
+    os.makedirs(q)
+KK = lambda rk, dt, cs: {"raceKey": rk, "phase": "T-5", "sentEpoch": POST + dt, "kakaoOk": True, "sentQuinellas": cs}
+json.dump([KK("미즈사와 2경주", -300, [[4, 8], [1, 4]]), KK("미즈사와 3경주", 60, [[2, 4]])], open(os.path.join(LB.KAKAO_DIR, "20261226.json"), "w"))
+json.dump({"deadline_epoch": POST, "snapshots": [
+    {"src": "oddspark", "t": POST - 60, "quinella": {"1+2": 3.0, "1+4": 9.0, "2+4": 20.0}, "win": {"4": 23.4, "2": 1.8}},
+    {"src": "private", "t": POST - 5, "quinella": {"1+4": 2.0}, "win": {"4": 99.9}},
+    {"src": "oddspark", "t": POST + 90, "quinella": {"1+4": 2.0}, "win": {"4": 15.0}}]}, open(os.path.join(LB.ODDS_DIR, Y + "_미즈사와_2경주.json"), "w"))
+E = {"rk": "미즈사와 2경주", "order": [4, 2, 5], "src": "member"}
+pk = LB._pick_horses(E, POST, Y)
+ok("추천한 말만 · 착순 · 발주 전 공식 단승(사설·발주 뒤 값 제외)", pk == {"n": 3, "in": [{"no": 4, "pos": 1, "win": 23.4, "pop": 3}]})
+ok("발주 뒤에 나간 추천은 세지 않는다", LB._pick_horses({"rk": "미즈사와 3경주", "order": [2, 4, 1]}, POST, Y) is None)
+r = WC.results("h", [dict(RES[0], pk=pk), dict(RES[0], pk={"n": 4, "in": []})])
+ok("조합이 빗나가도 추천한 말의 착순을 적고 빗나감은 그대로", r["rows"][0]["hit"] is False and r["rows"][0]["v"] == "조합 빗나감"
+   and r["rows"][0]["in"] == [{"t": "4번 1착", "first": True, "high": True, "o": "단승 23.4배"}])
+ok("말 성과는 적중 수에 섞지 않는다", r["sub"].endswith("조합 적중 0 · 추천한 말이 1착 1"))
+ok("모두 밖이면 밖이라고 적는다", r["rows"][1]["line"] == "추천 4두 모두 3착 밖")
+rc = WC.results("c", [dict(RES[0], pk={"n": 3, "in": [{"no": 2, "pos": 1, "win": None, "pop": 5}]})])
+ok("경륜은 단승이 없어 인기 순위로", rc["rows"][0]["in"][0]["o"] == "인기 5위" and "단승" not in rc["foot"])
 
 P = [p for k, rec in (("h", HORSE), ("c", CYCLE)) for p in WC.pages(k, "미즈사와 5R", rec, {"1+3": 3.4}, RES, hl=True)] + WC.pages("c")
 txt = json.dumps(P, ensure_ascii=False)
@@ -68,6 +90,36 @@ json.dump({"미즈사와 5경주": dict(HORSE, t=now), "미즈사와 6경주": d
 ok("오늘 출전표만 쓴다", bool(LB._starters("미즈사와 5경주", "h")) and LB._starters("미즈사와 6경주", "h") is None)
 ok("종목이 다른 출전표는 버린다", LB._starters("오가키 1경주", "h") is None and bool(LB._starters("오가키 1경주", "c")))
 ok("경마가 경륜 칸을 쓰지 않는다(기본값)", LB.SOLO_H is False)
+os.makedirs(os.path.dirname(LB.SCHED_FILE), exist_ok=True)
+
+
+def cycle_none(**kw):
+    json.dump(dict({"ymd": time.strftime("%Y%m%d"), "tracks": []}, **kw), open(LB.SCHED_FILE, "w", encoding="utf-8"))
+    return LB.state({})["cycleNone"]
+
+
+ok("서버가 확인한 날만 경륜 없음", cycle_none(cycleNone=True) is True)
+ok("일정을 못 받은 날은 경륜 없음이 아니다", cycle_none(cycleNone=False) is False and cycle_none() is False)
+ok("어제 일정 파일로는 경륜 없음을 말하지 않는다", cycle_none(cycleNone=True, ymd="20200101") is False)
+
+# app.py 의 _keirinjp_schedule 원문을 그대로 꺼내 돌린다(app.py 전체를 불러오면 서버 작업이 함께 뜬다)
+_src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py"), encoding="utf-8").read()
+_fn = re.search(r"^def _keirinjp_schedule\(.*?(?=^\S)", _src, re.S | re.M).group(0)
+
+
+def no_race(reply):
+    def fake(_q):
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    g = {"_keirinjp_json": fake, "_KEIRINJP_NO_RACE": {"20261226": True}, "_KEIRINJP_SCHED_CACHE": {}}
+    exec(_fn, g)
+    g["_keirinjp_schedule"]("20261226")
+    return bool(g["_KEIRINJP_NO_RACE"].get("20261226"))
+
+
+ok("정상 응답의 빈 목록 = 개최 없음", no_race({"RaceList": []}) is True)
+ok("점검·차단·다른 날짜 목록 = 모름", not any(map(no_race, [ValueError("점검"), {}, None, {"RaceList": None}, {"RaceList": [{"kaisaiDate": "20261225"}]}])))
 
 print("\n%s · 실패 %d" % ("통과" if not BAD else "🔴 실패", len(BAD)))
 sys.exit(1 if BAD else 0)
