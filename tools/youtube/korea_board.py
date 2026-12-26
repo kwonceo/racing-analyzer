@@ -99,9 +99,32 @@ def _pair(c):
         return None
 
 
-KRA_CACHE = os.path.join(BASE, "youtube_out", "kra_cache.json")
+# 🔴 [2026-12-26] 파일 이름을 바꿨다 — 옛 kra_cache.json 은 복승 칸에 삼복승 배당이 덮어써진 값이라 읽지 않는다
+KRA_CACHE = os.path.join(BASE, "youtube_out", "kra_quinella_cache.json")
+KRA_POOL = ("복승식", "복승")     # 이름이 똑같을 때만 — 「복승」 포함으로 찾으면 삼복승식·복연승식까지 걸린다
+KRA_SUM = (1.2, 1.6)            # 복승 전 조합 1/배당 합(공제율 27% = 1.37 · 12/26 17경주 모두 1.37~1.38). 벗어나면 다른 승식이 섞인 값
 _KRA_BUSY = set()              # 지금 받는 중인 경주
 _KRA_GATE = threading.Lock()   # 마사회에는 한 번에 한 경주씩만 묻는다
+
+
+def _kra_quinella(items):
+    """마사회 응답(여러 승식이 한 목록)에서 복승식만 → {(a, b): 배당}. 합이 복승답지 않으면 None(틀린 배당을 「마사회 발표」로 내지 않는다)."""
+    q = {}
+    for it in items or []:
+        if str(it.get("pool") or "").strip() not in KRA_POOL:
+            continue
+        p = _pair([it.get("chulNo"), it.get("chulNo2")])
+        try:
+            if p and float(it.get("odds") or 0) > 0:
+                q[p] = float(it["odds"])
+        except (TypeError, ValueError):
+            pass
+    if not q:
+        return None
+    if not KRA_SUM[0] <= sum(1 / o for o in q.values()) <= KRA_SUM[1]:
+        STAT["kra_bad"] = STAT.get("kra_bad", 0) + 1
+        return None
+    return q
 
 
 def _kra_load():
@@ -160,15 +183,7 @@ def _kra_fetch(ymd, venue, rno):
         items = ((((d.get("response") or {}).get("body") or {}).get("items") or {}).get("item")) or []
         if isinstance(items, dict):
             items = [items]
-        q = {}
-        for it in items:
-            if "복승" in str(it.get("pool") or "") and "복연" not in str(it.get("pool") or ""):
-                p = _pair([it.get("chulNo"), it.get("chulNo2")])
-                try:
-                    if p and float(it.get("odds") or 0) > 0:
-                        q[p] = float(it["odds"])
-                except (TypeError, ValueError):
-                    pass
+        q = _kra_quinella(items)
         if q:
             _KRA[ck] = {"q": q, "t": time.time()}
             STAT["kra_ok"] += 1
