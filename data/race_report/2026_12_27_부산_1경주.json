@@ -1,0 +1,194 @@
+{
+ "race": "부산 1경주",
+ "raceKey": "부산 1경주",
+ "date": "2026-12-27",
+ "result": {
+  "1st": 8,
+  "2nd": 1,
+  "3rd": 6,
+  "4th": null
+ },
+ "hit": true,
+ "hit_type": null,
+ "odds": "저배당",
+ "win_odds": 2.0,
+ "why_recommended": {
+  "signal_8": {
+   "horse": 8,
+   "placed": true,
+   "recommended": true,
+   "place_rank": 1,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": null,
+   "reason": "일반"
+  },
+  "signal_1": {
+   "horse": 1,
+   "placed": true,
+   "recommended": true,
+   "place_rank": 2,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": null,
+   "reason": "일반"
+  },
+  "signal_6": {
+   "horse": 6,
+   "placed": true,
+   "recommended": false,
+   "place_rank": 3,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": null,
+   "reason": "일반"
+  },
+  "signal_7": {
+   "horse": 7,
+   "placed": false,
+   "recommended": true,
+   "place_rank": null,
+   "excess_drop": null,
+   "avg_drop": null,
+   "grade": null,
+   "rep_combo": null,
+   "drop_timeline": [],
+   "exacta_reversal": false,
+   "reversal_ratio": null,
+   "record_score": null,
+   "confidence": null,
+   "reason": "일반"
+  }
+ },
+ "recommended_horses": [
+  8,
+  1,
+  7
+ ],
+ "recommendation_process": [
+  "1. 전적 분석: 8번 전적 정보 제한",
+  "2. 배당 수집 시작 10:55:31",
+  "5. 종합 신뢰도 0점(하) 판정"
+ ],
+ "confidence_breakdown": {
+  "horse": 8,
+  "excess_drop_score": 0,
+  "exacta_reversal_score": 0,
+  "quinella_mismatch_score": 0,
+  "record_score": null,
+  "total": 0,
+  "grade": "하"
+ },
+ "win_tags": [],
+ "combo_tags": false,
+ "hit_basis": {
+  "formScore": null,
+  "dropAmt": null,
+  "dropScore": 0,
+  "inverse": false,
+  "inverseHorses": [],
+  "inverseHit": [],
+  "confidence": 0,
+  "reason": "전적유력마 1번 적중"
+ },
+ "signal_change_history": {
+  "changes": [],
+  "confirmed": [],
+  "candidates": [
+   1,
+   5,
+   7,
+   9
+  ],
+  "events": {
+   "9": {
+    "first": {
+     "time": "11:10:15",
+     "minutes_before": 15
+    },
+    "count": 2,
+    "last": {
+     "time": "11:19:43",
+     "minutes_before": 5
+    },
+    "vanished": {
+     "time": "11:10:42",
+     "minutes_before": 14
+    }
+   },
+   "5": {
+    "first": {
+     "time": "11:12:42",
+     "minutes_before": 12
+    },
+    "count": 1,
+    "last": {
+     "time": "11:12:42",
+     "minutes_before": 12
+    },
+    "vanished": {
+     "time": "11:13:37",
+     "minutes_before": 12
+    }
+   },
+   "7": {
+    "first": {
+     "time": "11:21:44",
+     "minutes_before": 3
+    },
+    "count": 2,
+    "last": {
+     "time": "11:22:44",
+     "minutes_before": 2
+    },
+    "vanished": {
+     "time": "11:22:37",
+     "minutes_before": 3
+    }
+   },
+   "1": {
+    "first": {
+     "time": "11:23:42",
+     "minutes_before": 1
+    },
+    "count": 2,
+    "last": {
+     "time": "11:25:14",
+     "minutes_before": 20
+    },
+    "vanished": {
+     "time": "11:24:37",
+     "minutes_before": 1
+    }
+   }
+  },
+  "finalSignal": 1,
+  "finalConfirmed": false,
+  "excluded": {
+   "after_close": 0,
+   "next_race": 0
+  },
+  "validCount": 85
+ },
+ "pnl": 1000,
+ "stake": 1000,
+ "generated_at": "2026-12-27 11:36:01"
+}
