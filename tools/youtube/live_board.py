@@ -1261,6 +1261,23 @@ def _side(out, kind, cards, ymd, now):
     return head, [dict(P, rows=big, short=small, sub="")] + ([rv] if rv else [])
 
 
+CHAT_FILE = os.path.join(BASE, "youtube_out", "live_chat", "screen.json")
+
+
+def _chat_talk(out):
+    """라이브 채팅 「한 마리 고르기」 참여 현황·결과를 배당표 아래 줄에 섞는다(tools/youtube/live_chat.py 가 채팅에 올리는 동안만 파일이 새로 쓰인다)."""
+    d = _read_json(CHAT_FILE)
+    if not isinstance(d, dict) or out["now"] - (d.get("t") or 0) > 60:
+        return
+    v = out.get(d.get("kind"))
+    if not v or v.get("cancel") or v["post"] - out["now"] > ACTIVE_BEFORE:
+        return
+    L = [{"k": i["k"], "t": i["t"]} for i in d.get("items") or [] if i.get("rk") in (None, v["rk"]) and out["now"] < i.get("until", 0)]
+    if L:
+        v["talk"] = L + (v.get("talk") or [])
+        STAT["chat_talk"] = STAT.get("chat_talk", 0) + 1
+
+
 def state(qs):
     ymd = (qs.get("date") or [_today()])[0]
     if not re.fullmatch(r"\d{4}_\d{2}_\d{2}", ymd or ""):
@@ -1326,6 +1343,7 @@ def state(qs):
             out[other + "W"] = []
             STAT["side_fail"] = STAT.get("side_fail", 0) + 1
             print("[방송화면] 예상평 칸 실패:", str(e)[:120])
+    _chat_talk(out)
     try:
         out["tt"] = _timetable(cards, ymd, out["now"])
     except Exception as e:
