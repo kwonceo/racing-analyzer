@@ -50,7 +50,7 @@ HOLD_AFTER_POST = 300        # 발주 뒤 결과까지 이 시간(초) 동안 �
 ACTIVE_BEFORE = 600          # 발주 이 시간(초) 전부터 배당표를 켠다(그 전은 대기 장면)
 
 SRC_ALLOW = {"oddspark", "netkeiba", "keirinjp", "keirin.jp", "keiba.go.jp", "keiba"}
-BANNED = ["사세요", "사라", "확실", "보장", "무조건", "필승", "대박", "private", "asyukk",
+BANNED = ["사세요", "사라", "확실", "보장", "무조건", "필승", "대박", "오늘의 픽", "수익", "회수율", "private", "asyukk",
           "place_type", "http", "www.", ".com", ".kr", "사설"]
 MONEY_BASE_SEC = 180         # 돈 몰림 공식 재확인: 알림 시점 공식 틱 ↔ 그 3분 전 공식 틱
 MONEY_OFFICIAL_DROP = 15.0   # 공식 틱으로 이만큼(%) 이상 내린 조합만 띠에 싣는다(카톡 문턱 25 보다 느슨 · 확인용)
@@ -68,7 +68,7 @@ _PROV_SEEN = set()           # (ymd, rk, combo) — 계수기는 조합당 한 �
 FLASH_SEC = int(os.environ.get("LIVE_BOARD_FLASH_SEC", "75"))               # 결과 확정 뒤 이 시간(초) 동안 「적중」 카드를 띄운다(확정 시각 = race_results 파일 시각)
 # [2026-12-07 대표 「제안대로」] 고배당은 크게 · 본전권은 작게 · 카드 시간은 「처음 화면에 뜬 때」부터 센다.
 BIG_PAY = float(os.environ.get("LIVE_BOARD_BIG_PAY", "10"))          # 이 배당 이상 적중 = 「고배당 적중」 카드
-SMALL_PAY = float(os.environ.get("LIVE_BOARD_SMALL_PAY", "2"))       # 이 배당 미만 적중 = 카드 없이 띠에 「본전권」
+SMALL_PAY = float(os.environ.get("LIVE_BOARD_SMALL_PAY", "2"))       # 이 배당 미만 적중 = 카드 없이 띠에 「본전 미만」
 BIG_FLASH_SEC = int(os.environ.get("LIVE_BOARD_BIG_FLASH_SEC", "120"))
 FLASH_PENDING_SEC = int(os.environ.get("LIVE_BOARD_FLASH_PENDING_SEC", "2400"))   # 확정 뒤 이 시간 안이면 화면이 비는 때를 기다려 띄운다
 HIGHLIGHT_DAYS = int(os.environ.get("LIVE_BOARD_HIGHLIGHT_DAYS", "30"))
@@ -410,12 +410,12 @@ def _provenance(ev, ymd, post):
             _PROV_SEEN.add((ymd, ev["rk"], combo))
             STAT["prov_found" if first else "prov_missing"] += 1
         if not first:
-            lines.append("%s · 회원 카톡 발송 기록 없음(분석기 판정 명단)" % lab)
+            lines.append("%s · 발주 전 기록 시각 없음(분석기 주목)" % lab)
             continue
-        kind = "5분 전 정식 발송" if first["phase"].startswith("T-") else "변경 알림으로 추가"
+        kind = "첫 기록" if first["phase"].startswith("T-") else "변경 기록"
         gap = (post - first["t"]) if post else None
         when = ("발주 %s 전" % _mmss_kr(gap)) if gap is not None and gap > 0 else "발주 뒤"
-        lines.append("%s · 회원 카톡 %s %s · %s" % (lab, first["hm"], kind, when))
+        lines.append("%s · %s %s · %s" % (lab, first["hm"], kind, when))
     return lines
 
 
@@ -1366,7 +1366,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .top .clk{margin-left:auto;font-size:24px;color:#c9d3e0}.top .wk{margin-left:auto;font-size:19px;color:#93a1b5}.top .wk b{color:#e8eef6}.top .wk+.clk{margin-left:28px}
 .fpz{font-size:16px;color:#93a1b5;margin-top:6px}.fpz b{color:#c9d3e0;font-family:Consolas,monospace}
 .foot .tt{flex:1;min-width:0;display:flex;gap:28px;overflow:hidden;white-space:nowrap}.foot .tt>span{max-width:600px;overflow:hidden;text-overflow:ellipsis;color:#c9d3e0}
-.foot .tt b{color:#ffd23f;margin-right:8px}.foot .tt i{font-style:normal;color:#7fd1a0}.foot .tt em{font-style:normal;color:#93a1b5}.foot .dis{flex:none;font-size:15px}
+.foot .tt b{color:#ffd23f;margin-right:8px}.foot .tt i{font-style:normal;color:#7fd1a0}.foot .tt em{font-style:normal;color:#93a1b5}.foot .dis{flex:none;font-size:20px;font-weight:700;color:#e8eef6}
 .main{height:944px;display:flex;gap:32px;padding:32px 32px 32px 32px}
 .foot{height:64px;display:flex;align-items:center;gap:16px;padding:0 32px;font-size:17px;color:#93a1b5;margin-top:-32px}
 .foot .nx{margin-left:auto}
@@ -1491,7 +1491,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 </style></head><body>
 <div class="top"><span class="ch" id="ch"></span><span class="ti" id="ti">실시간 배당 흐름</span><span class="live">LIVE</span><span class="wk" id="wk"></span><span class="clk" id="clock"></span></div>
 <div id="stage"></div><div id="off">배당 연결을 다시 잡는 중입니다 · 화면의 배당은 잠시 전 값입니다</div>
-<div class="foot"><span class="tt" id="tt"></span><span class="dis">결과를 보장하지 않습니다 · 베팅 권유 아님 · 공식 배당 기준</span><span class="nx" id="nx" style="display:none"></span></div>
+<div class="foot"><span class="tt" id="tt"></span><span class="dis">정보·데이터 관찰용 | 베팅 권유 아님 | 19세 미만 시청 금지</span><span class="nx" id="nx" style="display:none"></span></div>
 <script>
 {
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1555,7 +1555,7 @@ function matrix(v,mode,pv){
     h+=`<div class="${c}">${fmt(x)}</div>`;
   }
   return `<div class="grid" style="grid-template-columns:repeat(${n},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
-  <div class="lg${mode==="result"?" x":""}">${rec.length?'<span><i style="background:#17773f"></i>추천</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력</span>':""}${late?'<span><i style="background:#e8590c"></i>배당 급락(2분)</span>':'<span><i style="background:#6b4a12"></i>배당 급락(5분)</span>'}<span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답</span>':""}</div>${_tk?tickets(v,mode,hit):""}`;
+  <div class="lg${mode==="result"?" x":""}">${rec.length?'<span><i style="background:#17773f"></i>주목</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력</span>':""}${late?'<span><i style="background:#e8590c"></i>배당 급락(2분)</span>':'<span><i style="background:#6b4a12"></i>배당 급락(5분)</span>'}<span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답</span>':""}</div>${_tk?tickets(v,mode,hit):""}`;
 }
 // 추천 마권 줄 — 격자표 바로 아래 · 복승은 지금 배당 · 삼복승은 조합만(실시간 삼복승 배당 없음)
 function tickets(v,mode,hit){const P=v.picks||{};
@@ -1565,7 +1565,7 @@ function tickets(v,mode,hit){const P=v.picks||{};
   const t=(P.trio||[]).map(c=>{const k=c.join("-"),h=mode==="result"&&k===t3;return `<span class="tq tt${h?" th":""}"><b>${esc(k)}</b></span>`}).join("");
   // 카톡 발송 시각 — 「경주 전에 냈다」의 증거라 줄이되 남긴다(대표 2026-12-07)
   const t5=(v.sent||[]).filter(e=>e.phase.startsWith("T-")).slice(-1)[0],cg=(v.sent||[]).filter(e=>!e.phase.startsWith("T-")).slice(-1)[0];
-  const lab=P.src==="member"?"회원 추천"+(t5?" "+esc(t5.hm.slice(0,5)):"")+(cg?` <i>변경 ${esc(cg.hm.slice(0,5))}</i>`:""):"분석기 추천";
+  const lab=P.src==="member"?"발주 전 주목"+(t5?" "+esc(t5.hm.slice(0,5)):"")+(cg?` <i>변경 ${esc(cg.hm.slice(0,5))}</i>`:""):"분석기 주목";
   return `<div class="tk"><span class="tl">${lab}</span><span class="tg">복승</span>${q}${t?'<span class="tg">삼복승</span>'+t:""}</div>`}
 function side(v,mode){
   const n=v.n||0,win=Object.keys(v.win||{}).length>=2;let rows=[],title;
@@ -1591,11 +1591,11 @@ function bottom(v,mode){
     if(mb&&mb.hasPicks){pr=`<div class="pr"><span>${who(mb)} ${esc(mb.q.length)}조합${mb.t.length?" · 삼복승 "+esc(mb.t.length):""}</span>`+
       (mb.hit?`<b class="ok">적중 · ${mb.qHit?"복승 "+esc(mb.qHit)+(mb.qPay?" "+esc(mb.qPay)+"배":""):""}${mb.tHit?(mb.qHit?" · ":"")+"삼복승 "+esc(mb.tHit)+(mb.tPay?" "+esc(mb.tPay)+"배":""):""}</b>`:`<b class="no">이번엔 빗나감</b>`)+`</div>`}
     else if(v.picks&&(v.picks.axis||v.picks.pair)){const parts=[];
-      if(v.picks.axis){const at=o.indexOf(v.picks.axis);parts.push(`축 ${esc(v.picks.axis)}번 `+(at>=0?`${at+1}착`:"착외"))}
+      if(v.picks.axis){const at=o.indexOf(v.picks.axis);parts.push(`중심 ${esc(v.picks.axis)}번 `+(at>=0?`${at+1}착`:"착외"))}
       // 위 줄에 보여 준 추천 전부로 판정한다(첫 조합만 보면 다른 추천이 맞아도 「빗나감」이 됐다 · 미즈사와 1R 5-9)
       const rc=(v.picks.rec||[]).length?v.picks.rec:(v.picks.pair?[v.picks.pair]:[]);
       if(rc.length&&o.length>=2){const ok=rc.some(c=>c.indexOf(o[0])>=0&&c.indexOf(o[1])>=0);parts.push(ok?`복승 ${esc([o[0],o[1]].sort((a,b)=>a-b).join("-"))} 적중`:"복승 빗나감")}
-      pr=`<div class="pr"><span>분석기 추천</span><b>${parts.join(" · ")}</b></div>`}
+      pr=`<div class="pr"><span>분석기 주목</span><b>${parts.join(" · ")}</b></div>`}
     return `<div class="bt res"><span class="k">결과</span><span class="o">${esc(o.join(" - "))}</span>${v.result.quinella?`<span class="q">복승 ${esc(v.result.quinella)}배</span>`:""}${pr}</div>`}
   const L=v.talk||[],t=L.length?L[talkNo(v,nowS())]:null;
   const tb=t?`<div class="talk"><b>${esc(t.k)}</b><span>${esc(t.t||"")}${t.b?`${t.t?" · ":""}<i>${esc(t.b)}</i>`:""}</span></div>`:"";
@@ -1608,26 +1608,26 @@ function factsBox(v){const f=v.picks&&v.picks.facts;if(!f)return "";
   const a=`<span>유력 <b>${f.key.map(esc).join("·")}</b></span>`+(f.dark.length?`<span>복병 <b class="d">${f.dark.map(d=>esc(d.h)).join("·")}</b></span>`:"");
   const b=[f.sig!=null?`신호 ${esc(f.sig)}개`:"",f.conf!=null?`확신도 ${esc(f.conf)}점`:"",f.noForm?"지난 성적 없음":""].filter(x=>x).join(" · ");
   return `<div class="fct"><div>${a}</div><i>${b}</i></div>`}
-function who(e){return e.src==="member"?"회원 추천":"분석기 추천"}   // 카톡이 안 나간 경주는 「회원 추천」이라 부르지 않는다
+function who(e){return e.src==="member"?"발주 전 주목":"분석기 주목"}   // 「발주 전 주목」 = 카톡이 실제로 나간 경주만
 function hitLine(e){const p=[];
   if(e.qHit)p.push(`<span>복승</span><b>${esc(e.qHit)}</b>${e.qPay?`<i>${esc(e.qPay)}배</i>`:""}`);
   if(e.tHit)p.push(`<span>삼복승</span><b>${esc(e.tHit)}</b>${e.tPay?`<i>${esc(e.tPay)}배</i>`:""}`);
   return p.join('<span style="width:24px"></span>')}
-// 적중의 속 — 수익 적중(산 돈 이상 돌아옴) / 본전권(맞았지만 산 돈보다 적음) / 배당 집계 중
-function hs(T){return T.hit?` <span>(수익 ${esc(T.profit)} · 본전권 ${esc(T.even)}${T.pend?" · 배당 집계 중 "+esc(T.pend):""})</span>`:""}
+// 적중의 속 — 본전 이상(산 돈 이상 돌아옴) / 본전 미만(맞았지만 산 돈보다 적음) / 배당 집계 중
+function hs(T){return T.hit?` <span>(본전 이상 ${esc(T.profit)} · 본전 미만 ${esc(T.even)}${T.pend?" · 배당 집계 중 "+esc(T.pend):""})</span>`:""}
 function flashCard(e,name,R){const o=e.order.filter(x=>x!=null).join(" - ");
   const all=e.q.map(esc).join(" · ")+(e.t.length?"  /  삼복승 "+e.t.map(esc).join(" · "):"");
   const big=e.tier==="big";
   const hp=!!((e.prov&&e.prov.length)||e.proofImg);
   return `<div class="fl${big?" big":""}${hp?" hasp":""}"><span class="a">결과 확정 · ${esc(name)}</span><span class="rn">${esc(e.venue)} ${esc(e.no)}R${e.postTime?` <span class="pt">· ${esc(e.postTime)} 발주</span>`:""}</span><span class="od">${esc(o)}</span>
-  <span class="st">${big?"고배당 적중":who(e)+" 적중"}${e.profit===true?" · 수익":(e.profit===false?" · 본전권":"")}</span><div class="cb">${hitLine(e)}</div>
+  <span class="st">${big?"고배당 적중":who(e)+" 적중"}${e.profit===true?" · 본전 이상":(e.profit===false?" · 본전 미만":"")}</span><div class="cb">${hitLine(e)}</div>
   ${(e.prov&&e.prov.length)?`<div class="pv">${e.prov.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
-  ${e.fp?`<div class="fpz">${esc(e.fp.hm)} 발송 카톡 지문 <b>${esc(e.fp.h)}…</b> · 발송 즉시 공개 증거 장부(GitHub)에 기록 — 결과 뒤 원문 공개</div>`:""}
-  <div class="pfw">${e.proofImg?`<figure><img src="${esc(e.proofImg)}" alt=""><figcaption>${esc(e.proofAt)} 발주 직전 이 방송 화면</figcaption></figure>`:""}<span class="ls">${e.src==="member"?"회원이 받은 명단(카톡)":"회원 추천 판정 명단"}<br>복승 ${all}</span></div>
-  <span class="tl">오늘 ${esc(name)} 회원 추천 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${hs(R.tally)}${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
+  ${e.fp?`<div class="fpz">${esc(e.fp.hm)} 기록 지문 <b>${esc(e.fp.h)}…</b> · 기록 즉시 공개 증거 장부(GitHub)에 기록 — 결과 뒤 원문 공개</div>`:""}
+  <div class="pfw">${e.proofImg?`<figure><img src="${esc(e.proofImg)}" alt=""><figcaption>${esc(e.proofAt)} 발주 직전 이 방송 화면</figcaption></figure>`:""}<span class="ls">${e.src==="member"?"발주 전에 기록한 조합":"분석기가 주목한 조합"}<br>복승 ${all}</span></div>
+  <span class="tl">오늘 ${esc(name)} 발주 전 주목 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주${hs(R.tally)}${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
 function prevLine(e,R){const o=e.order.filter(x=>x!=null).join("-");
-  const h=e.hit?`<span class="${e.profit===false?"sm":"ok"}">${e.profit===true?"수익 적중":(e.profit===false?"적중 (본전권)":who(e)+" 적중")} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:(e.wHit?`<span class="wd">포착 · 추천 두 말 ${esc(e.wHit)} ${esc(e.wPos)}</span>`:`<span class="no">${who(e)} 빗나감</span>`);
-  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주 (수익 ${esc(R.tally.profit)})${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
+  const h=e.hit?`<span class="${e.profit===false?"sm":"ok"}">${e.profit===true?"적중 (본전 이상)":(e.profit===false?"적중 (본전 미만)":who(e)+" 적중")} ${e.qHit?"복승 "+esc(e.qHit)+(e.qPay?" "+esc(e.qPay)+"배":""):""}${e.tHit?(e.qHit?" · ":"")+"삼복승 "+esc(e.tHit)+(e.tPay?" "+esc(e.tPay)+"배":""):""}</span>`:(e.wHit?`<span class="wd">포착 · 주목한 둘 ${esc(e.wHit)} ${esc(e.wPos)}</span>`:`<span class="no">${who(e)} 빗나감</span>`);
+  return `<div class="prv"><span class="k">직전 결과</span><span class="o">${esc(e.venue)} ${esc(e.no)}R  ${esc(o)}</span>${h}<span class="tl">오늘 적중 <b>${esc(R.tally.hit)}</b> / ${esc(R.tally.n)}경주 (본전 이상 ${esc(R.tally.profit)})${R.tally.wide?` · 포착 ${esc(R.tally.wide)}`:""}</span></div>`}
 function kindOf(slot){return S.solo?"h":slot}      // 경륜 일정이 없는 날은 왼쪽 칸도 지방경마
 function flashOn(v,kind,now){const R=S[kind+"R"];if(!R||!R.flash)return null;
   const m=modeOf(v,now);
@@ -1638,20 +1638,20 @@ function hlBoard(rows,kd){const H=S.hl;if(!H||!H.top||!H.top.length)return "";
   const t=H.tally||{};const tc=t.c||[0,0],th=t.h||[0,0];
   const li=(kd?(H.topK||{})[kd]||[]:H.top).slice(0,rows).map(x=>`<div class="hr"><span class="d">${esc(x.date)}</span><span class="tag ${x.kind}">${x.kind==="c"?"경륜":"지방"}</span><span class="r">${esc(x.venue)} ${esc(x.no)}R</span><span class="w">${esc(x.what)}</span><span class="hp">${esc(fmt(x.pay))}배</span></div>`).join("");
   if(kd){const n=kd==="c"?"경륜":"지방경마",z=kd==="c"?tc:th;
-    return `<div class="hl" style="padding:0"><span class="hs" style="margin:0">카톡으로 실제 보낸 경주만 · 공식 확정 배당</span>${li}<span class="hf">같은 기간 ${n} 회원 추천 적중 <b>${esc(z[0])}</b> / ${esc(z[1])}경주 (수익 ${esc(z[2])}) · 빗나간 경주도 함께 셈</span></div>`}
-  return `<div class="hl"><h3>최근 ${esc(H.days)}일 회원 추천 <em>고배당 적중</em></h3><span class="hs">${esc(H.big)}배 이상 ${esc(H.n)}건 (경륜 ${esc(H.nC)} · 지방경마 ${esc(H.nH)}) · 카톡으로 실제 보낸 경주만 · 공식 확정 배당</span>${li}
-  <span class="hf">같은 기간 회원 추천 적중 · 경륜 <b>${esc(tc[0])}</b> / ${esc(tc[1])}경주 (수익 ${esc(tc[2])}) · 지방경마 <b>${esc(th[0])}</b> / ${esc(th[1])}경주 (수익 ${esc(th[2])}) — 빗나간 경주도 함께 · 수익 = 산 돈 이상 돌아온 적중</span></div>`}
+    return `<div class="hl" style="padding:0"><span class="hs" style="margin:0">발주 전에 기록한 경주만 · 공식 확정 배당</span>${li}<span class="hf">같은 기간 ${n} 발주 전 주목 적중 <b>${esc(z[0])}</b> / ${esc(z[1])}경주 (본전 이상 ${esc(z[2])}) · 빗나간 경주도 함께 셈</span></div>`}
+  return `<div class="hl"><h3>최근 ${esc(H.days)}일 발주 전 주목 <em>고배당 적중</em></h3><span class="hs">${esc(H.big)}배 이상 ${esc(H.n)}건 (경륜 ${esc(H.nC)} · 지방경마 ${esc(H.nH)}) · 발주 전에 기록한 경주만 · 공식 확정 배당</span>${li}
+  <span class="hf">같은 기간 발주 전 주목 적중 · 경륜 <b>${esc(tc[0])}</b> / ${esc(tc[1])}경주 (본전 이상 ${esc(tc[2])}) · 지방경마 <b>${esc(th[0])}</b> / ${esc(th[1])}경주 (본전 이상 ${esc(th[2])}) — 빗나간 경주도 함께 셈</span></div>`}
 // 대기 칸 읽을거리 — 서버가 만든 쪽을 pageSec 마다 넘긴다. 두 칸이 한꺼번에 바뀌지 않게 오른쪽은 반 박자 늦춘다
 const PAGE=new URLSearchParams(location.search).get("page");   // 미리보기 전용: 쪽 번호 고정
 function pageNo(slot,now){const n=(S[slot+"W"]||[]).length;if(!n)return -1;if(PAGE!==null)return Math.min(n-1,+PAGE||0);
   const s=S.pageSec||20;return Math.floor((now+(slot==="h"?s/2:0))/s)%n}
-function ypRow(r){return `<div class="yr${r.tag==="유력"?" kh":(r.tag==="복병"?" dk":(r.tag==="추천"?" rc2":""))}"><span class="bd">${esc(r.no)}</span><span class="ys">${r.tag?`<b>${esc(r.tag)}</b>`:""}${esc(r.style||"")}</span>
+function ypRow(r){return `<div class="yr${r.tag==="유력"?" kh":(r.tag==="복병"?" dk":(r.tag==="주목"?" rc2":""))}"><span class="bd">${esc(r.no)}</span><span class="ys">${r.tag?`<b>${esc(r.tag)}</b>`:""}${esc(r.style||"")}</span>
   <span class="yt">${esc(r.good||r.bad)}${r.good&&r.bad?`<i class="w">${esc(r.bad)}</i>`:(r.more?`<i>${esc(r.more)}</i>`:"")}</span><span class="yo">${r.win?`<b>${esc(fmt(r.win))}배</b>`:""}${r.pop?`인기 ${esc(r.pop)}위`:""}</span></div>`}
 function waitBox(slot,kind,now){const L=S[slot+"W"]||[],i=pageNo(slot,now);if(i<0)return "";const p=L[i];let b="",t=p.title,sub=p.sub,f=p.foot;
   if(p.type==="hl"){t="최근 "+S.hl.days+"일 고배당 적중";sub=S.hl.big+"배 이상 "+(kind==="c"?S.hl.nC:S.hl.nH)+"건";b=hlBoard(9,kind)}
   else if(p.type==="text")b=`<div class="wx">${p.rows.map(r=>`<div><b>${esc(r[0])}</b><span>${esc(r[1])}</span></div>`).join("")}</div>`;
   else if(p.type==="yp")b=`<div class="yp">${p.lead?`<div class="ld">${esc(p.lead)}</div>`:""}${p.rows.slice(0,S.only&&slot!==S.only?6:(p.lines.length?4:5)).map(ypRow).join("")}${(p.short||[]).length?`<div class="ysh">${p.short.map(r=>`<div><span class="bd${r.tag?" t":""}">${esc(r.no)}</span><span class="t">${esc(r.good.split(" · ")[0])}</span>${r.win?`<i>${esc(fmt(r.win))}배</i>`:""}</div>`).join("")}</div>`:""}${p.lines.map(x=>`<div class="yl"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div>`;
-  else if(p.type==="rv")b=`<div class="rv">${p.lead?`<div class="ld">${esc(p.lead)}</div>`:""}${p.rows.map(r=>`<div class="rr"><div class="rp"><b>${esc(r.pos)}착</b><span class="bd">${esc(r.no)}</span></div><div><div class="rh">${r.in===null?"":`<em class="${r.in?"y":"n"}">${r.in?"추천에 넣었던 말":"추천에 없던 말"}</em>`}<span>${esc(r.odds)}</span></div><div class="rs${r.miss?" m":""}">${r.miss?"":"<i>발주 전 설명</i>"}${esc(r.said)}</div></div></div>`).join("")}</div>`;
+  else if(p.type==="rv")b=`<div class="rv">${p.lead?`<div class="ld">${esc(p.lead)}</div>`:""}${p.rows.map(r=>`<div class="rr"><div class="rp"><b>${esc(r.pos)}착</b><span class="bd">${esc(r.no)}</span></div><div><div class="rh">${r.in===null?"":`<em class="${r.in?"y":"n"}">${r.in?"주목했던 말":"주목하지 않은 말"}</em>`}<span>${esc(r.odds)}</span></div><div class="rs${r.miss?" m":""}">${r.miss?"":"<i>발주 전 설명</i>"}${esc(r.said)}</div></div></div>`).join("")}</div>`;
   else if(p.type==="res")b=`<div class="wr">${p.rows.map(r=>`<div class="r"><div><b>${esc(r.race)}</b><span class="o">${esc(r.order)}</span><span class="q">${esc(r.pay)}</span><span class="v${r.hit?" ok":""}">${esc(r.v)}</span></div><div class="s">${esc(r.line)}${r.in.map(x=>`<i class="${x.first?"f":""}">${esc(x.t)}${x.o?` <u class="${x.high?"h":""}">${esc(x.o)}</u>`:""}</i>`).join("")}</div></div>`).join("")}</div>`;
   else if(p.type==="table"){const mk=(p.mark||[]).map(m=>m.join(","));
     b=`<table class="wt${p.rows.length>14?" tight":""}" style="font-size:${p.rows.length>12?20:25}px"><tr>${p.cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>${p.rows.map((r,y)=>`<tr>${r.map((c,x)=>`<td class="${mk.indexOf(y+","+x)>=0?"k":(c==="-"||c==="집계 중"||c==="빗나감"?"mut":"")}">${p.no&&!x?`<span class="bd">${esc(c)}</span>`:esc(c)}</td>`).join("")}</tr>`).join("")}</table>`}
@@ -1670,7 +1670,7 @@ function panel(v,slot,now){
     return `<div class="p"><div class="ph"><span class="tag ${k}">${KN[k]}</span><div class="vn"><b>${esc(f.venue)} ${esc(f.no)}R</b><span>발주 ${esc(f.postTime)}${f.n?" · "+esc(f.n)+(k==="c"?"차":"두"):""}${f.cond?" · "+esc(f.cond):""}</span></div></div>${b}</div>`}
   if(mode==="none"&&!fl&&wb){const had=(S.venues||[]).some(x=>x.kind===kind);
     return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><span style="font-size:20px">${had?"오늘 경주가 모두 끝났습니다":kind==="c"&&!S.cycleNone?"경륜 일정을 확인하고 있습니다":"오늘은 "+name+" 일정이 없습니다"}</span></div></div>${wb}${R&&R.last?prevLine(R.last,R):""}</div>`}
-  if(mode==="none"&&!fl){const hb=hlBoard(9);return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><span style="font-size:20px">${S.solo&&slot==="c"?"다음 경주를 기다리는 동안":"오늘 남은 경주가 없습니다"}</span></div></div>${hb||'<div class="wait"><span>오늘 남은 경주가 없습니다</span></div>'}${R&&R.last?prevLine(R.last,R):""}</div>`}
+  if(mode==="none"&&!fl){const hb=hlBoard(9);return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><span style="font-size:20px">${S.solo&&slot==="c"?"다음 경주를 기다리고 있습니다":"오늘 남은 경주가 없습니다"}</span></div></div>${hb||'<div class="wait"><span>오늘 남은 경주가 없습니다</span></div>'}${R&&R.last?prevLine(R.last,R):""}</div>`}
   if(mode==="none")return `<div class="p"><div class="ph"><span class="tag ${kind}">${name}</span></div>${flashCard(fl,name,R)}</div>`;
   const field=v.n?(v.n+(kind==="c"?"차":"두")):"";
   const head=`<div class="ph"><span class="tag ${kind}">${name}</span><div class="vn"><b>${esc(v.venue)} ${esc(v.no||"")}R</b><span>발주 ${esc(v.postTime||"")}${field?" · "+field:""}${v.cond?" · "+esc(v.cond):""}${lagTag(v,mode,now)}</span></div><div class="cdw"><span class="cdl"></span><span class="cd" data-post="${esc(v.post)}" data-mode="${mode}"></span></div></div>`;
@@ -1684,7 +1684,7 @@ function opening(now){
   const ps=[S.c,S.h].filter(v=>v&&v.post&&v.post>now).sort((a,b)=>a.post-b.post);const nx=ps[0];
   const vs=S.venues||[];const col=k=>vs.filter(v=>v.kind===k).map(v=>`<div class="vr${v.end<now?" done":""}"><b>${esc(v.name)}</b><span>${esc(v.first)}~${esc(v.last)} · ${esc(v.n)}R</span></div>`).join("")||`<div class="vr"><span>${k==="c"?"아직 들어온 일정이 없습니다 · 들어오면 자동으로 나옵니다":"개최 없음"}</span></div>`;
   const d=new Date(now*1000),yp=(S.cW||[]).concat(S.hW||[]).find(p=>p.type==="yp");   // 다음 지방경마 경주의 예상평 세 마리
-  return `<div class="op"><div class="opm"><div class="opl">${nx?`<span class="a">다음 경주까지</span><span class="b" id="opcd" data-post="${esc(nx.post)}"></span>`:""}<span class="c">${nx?(S.only?"":KN[nx.kind]+" ")+esc(nx.venue)+" "+esc(nx.no)+"R · "+esc(nx.postTime)+" 발주"+(yp&&yp.lead?`<br><i style="font-style:normal;font-size:24px;font-weight:500;color:#ffd23f">${esc(yp.lead)}</i>`:""):(KIND==="c"&&!vs.length?(S.cycleNone?"오늘은 경륜 일정이 없습니다":"경륜 일정을 확인하고 있습니다"):"오늘 남은 경주가 없습니다")}</span></div>
+  return `<div class="op"><div class="opm"><div class="opl">${nx?`<span class="a">다음 경주를 기다리고 있습니다</span><span class="b" id="opcd" data-post="${esc(nx.post)}"></span>`:""}<span class="c">${nx?(S.only?"":KN[nx.kind]+" ")+esc(nx.venue)+" "+esc(nx.no)+"경주 · 발주 "+esc(nx.postTime)+(yp&&yp.lead?`<br><i style="font-style:normal;font-size:24px;font-weight:500;color:#ffd23f">${esc(yp.lead)}</i>`:""):(KIND==="c"&&!vs.length?(S.cycleNone?"오늘은 경륜 일정이 없습니다":"경륜 일정을 확인하고 있습니다"):"오늘 남은 경주가 없습니다")}</span></div>
   ${(!nx&&S.hl&&S.hl.top&&S.hl.top.length)?`<div class="opr" style="padding:0">${S.only?`<div class="wp"><div class="wh"><h3>최근 ${esc(S.hl.days)}일 고배당 적중</h3></div>${hlBoard(10,S.only)}</div>`:hlBoard(10)}</div>`:`<div class="opr"><h2>오늘 방송 일정 · ${d.getMonth()+1}월 ${d.getDate()}일</h2><div class="cols"${S.only?` style="grid-template-columns:1fr"`:""}>${(S.only?[S.only]:["c","h"]).map(k=>`<div class="col"><span class="tag ${k}">${KN[k]}</span>${col(k)}</div>`).join("")}</div></div>`}</div>
   ${yp?`<div class="how">${yp.rows.slice(0,3).map(r=>`<div><b>${esc(r.no)}번${r.style?" · "+esc(r.style):""}</b><span>${esc([r.good,r.bad].filter(x=>x).join(" · "))}</span></div>`).join("")}</div>`:""}</div>`;
 }
@@ -1707,10 +1707,10 @@ function render(){
   const nx=[];if(S.c&&S.c.next)nx.push((S.only?"":S.solo?"지방경마 ":"경륜 ")+S.c.next);if(S.h&&S.h.next)nx.push((S.only?"":"지방경마 ")+S.h.next);
     document.getElementById("nx").textContent=idle?"":(nx.length?"다음: "+nx.join(" · "):"");}
   // 시간표 띠(대표 2026-12-09) — 다음 경주 · 판 읽기 · 축은 회원 카톡이 나간 뒤에만
-  const tt=(S.tt||[]).map(t=>`<span><b>${esc(t.hm)}</b>${S.only?"":KN[t.kind]+" "}${esc(t.name)}${t.sent&&t.axis?` · <i>축 ${esc(t.axis)}</i>`:""}${t.pan?" · "+esc(t.pan):""}</span>`).join("");
+  const tt=(S.tt||[]).map(t=>`<span><b>${esc(t.hm)}</b>${S.only?"":KN[t.kind]+" "}${esc(t.name)}${t.sent&&t.axis?` · <i>중심 ${esc(t.axis)}</i>`:""}${t.pan?" · "+esc(t.pan):""}</span>`).join("");
   document.getElementById("tt").innerHTML=idle?"":(tt||(document.getElementById("nx").textContent?`<span>${esc(document.getElementById("nx").textContent)}</span>`:""));
   const W=S.hl&&S.hl.week;
-  document.getElementById("wk").innerHTML=W?"최근 7일 회원 추천 적중 · "+(S.only?[S.only]:["c","h"]).map(k=>`${S.only?"":KN[k]+" "}<b>${esc(W[k][0])}/${esc(W[k][1])}</b> (수익 ${esc(W[k][2])})`).join(" · "):"";
+  document.getElementById("wk").innerHTML=W?"최근 7일 발주 전 주목 적중 · "+(S.only?[S.only]:["c","h"]).map(k=>`${S.only?"":KN[k]+" "}<b>${esc(W[k][0])}/${esc(W[k][1])}</b> (본전 이상 ${esc(W[k][2])})`).join(" · "):"";
   tick();
 }
 function tick(){

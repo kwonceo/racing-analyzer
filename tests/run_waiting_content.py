@@ -68,11 +68,11 @@ for size in (5, 6, 7, 10, 12, 16):
     ok("%d두 — 모든 말에 한 줄 이상" % size, sorted(r["no"] for r in a + b) == list(range(1, size + 1)) and all(r["good"] for r in a + b))
 big["horses"][15] = {"no": 16}
 ok("기록이 없는 말은 없다고 적는다", {r["no"]: r["good"] for r in WC.comment("a", big)["rows"]}[16] == "지난 성적 자료 없음")
-ok("추천 조합에 든 말도 앞에 적는다", [(r["no"], r["tag"]) for r in WC.comment("a", HORSE, facts={"key": [4], "rec": [4, 5], "dark": []})["rows"][:2]] == [(4, "유력"), (5, "추천")])
+ok("주목 조합에 든 말도 앞에 적는다", [(r["no"], r["tag"]) for r in WC.comment("a", HORSE, facts={"key": [4], "rec": [4, 5], "dark": []})["rows"][:2]] == [(4, "유력"), (5, "주목")])
 
 # 복기 — 추천에 없던 말·설명에서 빠진 말을 그대로 적는다
 v = WC.recap("미즈사와 5R", [9, 6, 8], {6: "가", 8: "나"}, {2, 4, 6, 8}, {"9": 9.5}, {"9": 15.3}, {9: 4})
-ok("복기 — 추천에 없던 말·빠진 설명", v["lead"] == "9번은 추천에 없던 말" and [r["in"] for r in v["rows"]] == [False, True, True]
+ok("복기 — 추천에 없던 말·빠진 설명", v["lead"] == "9번은 주목하지 않은 말" and [r["in"] for r in v["rows"]] == [False, True, True]
    and v["rows"][0]["miss"] and v["rows"][0]["said"] == "발주 전 설명에서 빠졌습니다" and v["rows"][0]["odds"] == "단승 5분 전 15.3배 → 마감 9.5배 · 인기 4위")
 v = WC.recap("a", [9, 6, 8], None, None)
 ok("복기 — 기록이 없으면 없다고", v["lead"] is None and v["rows"][0]["in"] is None and "기록이 없습니다" in v["rows"][0]["said"])
@@ -107,8 +107,8 @@ ok("발주 뒤에 나간 추천은 세지 않는다", LB._pick_horses({"rk": "�
 r = WC.results("h", [dict(RES[0], pk=pk), dict(RES[0], pk={"n": 4, "in": []})])
 ok("조합이 빗나가도 추천한 말의 착순을 적고 빗나감은 그대로", r["rows"][0]["hit"] is False and r["rows"][0]["v"] == "조합 빗나감"
    and r["rows"][0]["in"] == [{"t": "4번 1착", "first": True, "high": True, "o": "단승 23.4배"}])
-ok("말 성과는 적중 수에 섞지 않는다", r["sub"].endswith("조합 적중 0 · 추천한 말이 1착 1"))
-ok("모두 밖이면 밖이라고 적는다", r["rows"][1]["line"] == "추천 4두 모두 3착 밖")
+ok("말 성과는 적중 수에 섞지 않는다", r["sub"].endswith("조합 적중 0 · 주목한 말이 1착 1"))
+ok("모두 밖이면 밖이라고 적는다", r["rows"][1]["line"] == "주목 4두 모두 3착 밖")
 rc = WC.results("c", [dict(RES[0], pk={"n": 3, "in": [{"no": 2, "pos": 1, "win": None, "pop": 5}]})])
 ok("경륜은 단승이 없어 인기 순위로", rc["rows"][0]["in"][0]["o"] == "인기 5위" and "단승" not in rc["foot"])
 

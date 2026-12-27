@@ -248,7 +248,7 @@ def comment(name, rec, q=None, win=None, win5=None, sup=None, facts=None, tr=Non
             b = [t for t in b if not t.startswith("직전")]
         elif not b and len(" · ".join(t for _w, t in g[:2])) <= 26:
             more = " · ".join(t for _w, t in g[2:4])
-        rows.append({"no": n, "tag": "유력" if n in key else ("추천" if n in buy else ("복병" if n in dark else "")), "style": _style(H[n], "h"),
+        rows.append({"no": n, "tag": "유력" if n in key else ("주목" if n in buy else ("복병" if n in dark else "")), "style": _style(H[n], "h"),
                      "good": " · ".join(t for _w, t in g[:2]), "more": more,
                      "bad": " · ".join(b[:2]), "pop": pop.get(n), "win": _num((win or {}).get(str(n)))})
     L = [["배당", _odds_line(q, win, win5)], ["경기장", _venue_line("h", tr, canon)]]
@@ -278,7 +278,7 @@ def recap(name, order, said, buy, win=None, win5=None, pop=None):
     lead = None
     if buy is not None:
         out = [n for n in nos if n not in buy]
-        lead = "3착 안 세 마리 모두 추천에 넣었던 말" if not out else "%s은 추천에 없던 말" % _nos(out)
+        lead = "3착 안 세 마리 모두 주목했던 말" if not out else "%s은 주목하지 않은 말" % _nos(out)
     return {"type": "rv", "title": "복기", "sub": "%s 결과 %s" % (name, " - ".join(str(n) for n in nos)), "lead": lead, "rows": rows}
 
 
@@ -360,20 +360,20 @@ def results(kind, evs):
             r["v"] = ("·".join(n for n, k in (("복승", "qHit"), ("삼복승", "tHit")) if e.get(k)) + " 적중").strip() if r["hit"] else "조합 빗나감"
             pk = e.get("pk") or {}
             if pk.get("n"):
-                r["line"] = "추천 %d%s 중 %d%s 3착 안" % (pk["n"], unit, len(pk["in"]), unit) if pk["in"] else "추천 %d%s 모두 3착 밖" % (pk["n"], unit)
+                r["line"] = "주목 %d%s 중 %d%s 3착 안" % (pk["n"], unit, len(pk["in"]), unit) if pk["in"] else "주목 %d%s 모두 3착 밖" % (pk["n"], unit)
                 for x in pk["in"]:
                     w, o = _num(x.get("win")), _ints([x.get("pop")])
                     r["in"].append({"t": "%d번 %d착" % (x["no"], x["pos"]), "first": x["pos"] == 1, "high": bool(w and w >= 10),
                                     "o": "단승 %.1f배" % w if w else ("인기 %d위" % o[0] if o else "")})
         else:
-            r["line"] = "회원 추천을 보내지 않은 경주"
+            r["line"] = "발주 전 기록이 없는 경주"
         rows.append(r)
     sent = [r for r in rows if r["hit"] is not None]
     sub = "최근 %d경주" % len(rows)
     if sent:
-        sub += " · 조합 적중 %d · 추천한 %s 1착 %d" % (sum(1 for r in sent if r["hit"]), "선수가" if kind == "c" else "말이", sum(1 for r in sent if any(x["first"] for x in r["in"])))
+        sub += " · 조합 적중 %d · 주목한 %s 1착 %d" % (sum(1 for r in sent if r["hit"]), "선수가" if kind == "c" else "말이", sum(1 for r in sent if any(x["first"] for x in r["in"])))
     odds = [x["o"] for r in rows for x in r["in"]]
-    foot = "공식 결과 · 발주 전 카톡으로 보낸 추천만"
+    foot = "공식 결과 · 발주 전에 기록한 조합만"
     if any(o.startswith("단승") for o in odds):
         foot += " · 단승은 발주 직전 공식 배당"
     if any(o.startswith("인기") for o in odds):
