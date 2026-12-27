@@ -61,6 +61,23 @@ ok("배당에서 빠진 말(취소)은 뺀다", 5 not in [r["no"] for r in WC.co
 c = WC.preview("오가키 1R", CYCLE)
 ok("경륜 예상문", names(c) == ["전개", "라인", "득점", "연대율"] and "1-5 / 3-2" in c["rows"][1][1])
 
+# 출전한 말은 빠짐없이(2026-12-27 대표 「9번에 대한 설명이 빠졌다」)
+for size in (5, 6, 7, 10, 12, 16):
+    big = {"distance": 1600, "horses": [dict(HORSE["horses"][i % 5], no=i + 1) if i < 5 else {"no": i + 1, "recentPlacings": [4, 5]} for i in range(size)]}
+    a, b = WC.split_rows(WC.comment("a", big)["rows"])
+    ok("%d두 — 모든 말에 한 줄 이상" % size, sorted(r["no"] for r in a + b) == list(range(1, size + 1)) and all(r["good"] for r in a + b))
+big["horses"][15] = {"no": 16}
+ok("기록이 없는 말은 없다고 적는다", {r["no"]: r["good"] for r in WC.comment("a", big)["rows"]}[16] == "지난 성적 자료 없음")
+ok("추천 조합에 든 말도 앞에 적는다", [(r["no"], r["tag"]) for r in WC.comment("a", HORSE, facts={"key": [4], "rec": [4, 5], "dark": []})["rows"][:2]] == [(4, "유력"), (5, "추천")])
+
+# 복기 — 추천에 없던 말·설명에서 빠진 말을 그대로 적는다
+v = WC.recap("미즈사와 5R", [9, 6, 8], {6: "가", 8: "나"}, {2, 4, 6, 8}, {"9": 9.5}, {"9": 15.3}, {9: 4})
+ok("복기 — 추천에 없던 말·빠진 설명", v["lead"] == "9번은 추천에 없던 말" and [r["in"] for r in v["rows"]] == [False, True, True]
+   and v["rows"][0]["miss"] and v["rows"][0]["said"] == "발주 전 설명에서 빠졌습니다" and v["rows"][0]["odds"] == "단승 5분 전 15.3배 → 마감 9.5배 · 인기 4위")
+v = WC.recap("a", [9, 6, 8], None, None)
+ok("복기 — 기록이 없으면 없다고", v["lead"] is None and v["rows"][0]["in"] is None and "기록이 없습니다" in v["rows"][0]["said"])
+ok("복기 — 3착까지 없으면 만들지 않는다", WC.recap("a", [9, 6, None], {}, set()) is None)
+
 x = copy.deepcopy(HORSE)
 for y in x["horses"]:
     y.pop("styleType"), y.pop("last3fList")
@@ -122,6 +139,23 @@ ok("추천이 이미 있어도 10분 전까지는 숨긴다", tags(V) == [] and 
 ok("종목을 안 정하면 둘 다(캡처·감시용)", bool(sb["c"] and sb["h"]))
 ok("옆 칸은 그 경주의 예상평", sh["side"]["no"] == 5 and sh["cW"][0]["type"] == "yp" and sc["side"]["no"] == 1 and sc["hW"][0]["title"] == "예상평")
 ok("발주 10분 전까지는 유력·복병 표시를 넣지 않는다", not any(r["tag"] for p in sh["cW"] for r in p["rows"]))
+
+# 발주 전에 띄운 글만 남긴다 · 발주 뒤 고쳐 쓰기 금지 · 실제 _recap 으로 본다
+TD, RK = LB._today(), "미즈사와 5경주"
+row = lambda n, g, b="": {"no": n, "good": g, "bad": b}
+ok("옆 칸에 띄운 글을 파일로 남긴다", RK in json.load(open(os.path.join(LB.SAID_DIR, TD + ".json"), encoding="utf-8")))
+LB._said_save({"rk": RK, "post": now + 60}, [row(6, "가", "다")], [row(8, "나 · 라")], TD, now)
+LB._said_save({"rk": RK, "post": now + 60}, [row(9, "결과를 보고 쓴 글")], [], TD, now + 61)
+LB._SAID["day"] = None                                    # 다시 켠 것처럼 파일에서 읽는다
+ok("발주 뒤에는 고치지 않는다 · 짧은 줄은 나온 만큼만", LB._said(TD)[RK]["rows"] == {"6": "가 · 다", "8": "나"})
+os.makedirs(LB.RES_DIR, exist_ok=True)
+json.dump({"result": {"1st": 9, "2nd": 6, "3rd": 8}, "payouts": {}}, open(os.path.join(LB.RES_DIR, "%s_%s.json" % (TD, RK.replace(" ", "_"))), "w"))
+K5 = lambda dt, cs: {"raceKey": RK, "phase": "T-5", "sentEpoch": now - 600 + dt, "kakaoOk": True, "sentQuinellas": cs}
+json.dump([K5(-300, [[6, 8]]), K5(60, [[6, 9]])], open(os.path.join(LB.KAKAO_DIR, TD.replace("_", "") + ".json"), "w"))
+C = [{"kind": "h", "raceKey": RK, "postEpoch": now - 600}]
+rv = LB._recap(C, "h", TD, time.time())
+ok("복기 — 발주 뒤 추천은 추천으로 치지 않는다", [r["in"] for r in rv["rows"]] == [False, True, True] and rv["rows"][0]["miss"] and rv["rows"][2]["said"] == "나")
+ok("복기는 30분 뒤 사라진다", LB._recap(C, "h", TD, time.time() + LB.RECAP_SEC + 5) is None)
 
 
 def cycle_none(**kw):

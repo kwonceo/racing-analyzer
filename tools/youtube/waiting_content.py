@@ -92,7 +92,13 @@ def _front_line(H, kind):
 
 
 COND = {"良": "양호", "稍重": "조금 젖음", "重": "젖음", "不良": "많이 젖음"}
-LEFT_ROWS = 6        # 왼쪽 큰 예상평 한 쪽에 싣는 말 수(waitBox 의 6 과 같다)
+
+
+def split_rows(rows):
+    """왼쪽 큰 예상평 — (자세히 적는 말, 한 줄로 적는 말). 출전한 말은 빠짐없이 한 화면에 나온다.
+    2026-12-27 대표 「6 9번 들어왔는데 9번에 대한 설명이 빠졌다」(미즈사와 5R 9-6-8)."""
+    n = len(rows) if len(rows) <= 6 else (5 if len(rows) <= 11 else 4)
+    return rows[:n], rows[n:]
 
 
 def cond(rec):
@@ -208,7 +214,7 @@ def _venue_line(kind, tr, canon):
 
 
 def comment(name, rec, q=None, win=None, win5=None, sup=None, facts=None, tr=None, canon=None, today=None):
-    """지방경마 예상평 한 쪽. 말마다 쓸 말이 3두가 안 되면 None."""
+    """지방경마 예상평 한 쪽 — 출전한 말 전부. 적을 기록이 있는 말이 3두가 안 되면 None."""
     H = _runners(rec)
     live = {int(x) for k in (q or {}) for x in str(k).split("+")}
     if len(live) >= 3:
@@ -224,31 +230,56 @@ def comment(name, rec, q=None, win=None, win5=None, sup=None, facts=None, tr=Non
     pop = _pop_rank(win, sup)
     key = [n for n in (facts or {}).get("key") or [] if n in H]
     dark = [e["h"] for e in (facts or {}).get("dark") or [] if e.get("h") in H]
-    # 배당표가 켜진 뒤 = 화면의 유력 → 복병 → 인기 순 · 그 전 = 출전표 근거가 많은 순(추천과 무관)
+    buy = [n for n in (facts or {}).get("rec") or [] if n in H]
+    # 배당표가 켜진 뒤 = 화면의 유력 → 추천 조합에 든 말 → 복병 → 인기 순 · 그 전 = 출전표 근거가 많은 순(추천과 무관)
     if key:
-        order = key + dark + sorted((n for n in H if n not in key + dark), key=lambda n: pop.get(n, 99))
+        order = key + buy + dark + sorted((n for n in H if n not in key + buy + dark), key=lambda n: pop.get(n, 99))
     else:
         order = sorted(H, key=lambda n: (-sum(w for w, _t in N[n][0]), n))
+    if sum(1 for g, b in N.values() if g or b) < 3:
+        return None
     rows = []
     for n in dict.fromkeys(order):
         g, b = N[n]
-        if not g and not b:
-            continue
         more = ""
         if not g:                                  # 내세울 기록이 없으면 최근 착순을 그대로 적는다
             p = _placings(H[n])
-            g = [(0, "최근 %s착" % "-".join(str(x) for x in p))] if p else []
+            g = [(0, "최근 %s착" % "-".join(str(x) for x in p) if p else "지난 성적 자료 없음")]
             b = [t for t in b if not t.startswith("직전")]
         elif not b and len(" · ".join(t for _w, t in g[:2])) <= 26:
             more = " · ".join(t for _w, t in g[2:4])
-        rows.append({"no": n, "tag": "유력" if n in key else ("복병" if n in dark else ""), "style": _style(H[n], "h"),
+        rows.append({"no": n, "tag": "유력" if n in key else ("추천" if n in buy else ("복병" if n in dark else "")), "style": _style(H[n], "h"),
                      "good": " · ".join(t for _w, t in g[:2]), "more": more,
                      "bad": " · ".join(b[:2]), "pop": pop.get(n), "win": _num((win or {}).get(str(n)))})
-    if len(rows) < 3:
-        return None
     L = [["배당", _odds_line(q, win, win5)], ["경기장", _venue_line("h", tr, canon)]]
     return {"type": "yp", "title": "예상평", "sub": " · ".join(x for x in (name, cond(rec)) if x), "lead": lead,
             "rows": rows, "lines": [x for x in L if x[1]]}
+
+
+def recap(name, order, said, buy, win=None, win5=None, pop=None):
+    """끝난 경주 복기 한 쪽 — 1~3착 말을 발주 전에 어떻게 적었나.
+    said = 발주 전 화면에 실제로 띄운 글 {번호: 문장}(기록이 없으면 None) · buy = 발주 전에 보낸 추천에 든 말(없으면 None).
+    🔴 결과를 보고 새로 쓴 설명은 넣지 않는다. 추천에 없던 말·설명에서 빠졌던 말은 그대로 적는다."""
+    nos = _ints(order)[:3]
+    if len(nos) < 3:
+        return None
+    rows = []
+    for i, n in enumerate(nos):
+        t = (said or {}).get(n)
+        w, o = _num((win or {}).get(str(n))), _num((win5 or {}).get(str(n)))
+        odds = ""
+        if w:
+            odds = "단승 5분 전 %.1f배 → 마감 %.1f배" % (o, w) if o and abs(o - w) / o >= 0.15 else "마감 단승 %.1f배" % w
+        if (pop or {}).get(n):
+            odds += (" · " if odds else "") + "인기 %d위" % pop[n]
+        rows.append({"pos": i + 1, "no": n, "in": None if buy is None else n in buy, "odds": odds,
+                     "miss": said is not None and not t,
+                     "said": t or ("발주 전 설명에서 빠졌습니다" if said is not None else "발주 전 설명 기록이 없습니다")})
+    lead = None
+    if buy is not None:
+        out = [n for n in nos if n not in buy]
+        lead = "3착 안 세 마리 모두 추천에 넣었던 말" if not out else "%s은 추천에 없던 말" % _nos(out)
+    return {"type": "rv", "title": "복기", "sub": "%s 결과 %s" % (name, " - ".join(str(n) for n in nos)), "lead": lead, "rows": rows}
 
 
 def preview(name, rec, q=None, tr=None, canon=None):

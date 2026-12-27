@@ -1132,8 +1132,10 @@ def _wait_pages(kind, v, cards, ymd, now):
 def _comment(v, now):
     """경주 하나의 예상평 — 유력·복병 번호는 배당표가 켜지는 발주 10분 전부터만 넘긴다(그 전에는 추천이 새지 않게)."""
     open_ = v["post"] - now <= ACTIVE_BEFORE
+    P = v.get("picks") or {}
+    fx = dict(P["facts"], rec=[x for c in P.get("rec") or [] for x in c]) if open_ and P.get("facts") else None
     return WC.comment("%s %sR" % (v["venue"], v["no"]), _starters(v["rk"], "h"), v.get("q"), v.get("win"), v.get("win5"), v.get("support"),
-                      facts=(v.get("picks") or {}).get("facts") if open_ else None, tr=_trends(), canon=_canon(v["rk"].split(" ")[0], "h"))
+                      facts=fx, tr=_trends(), canon=_canon(v["rk"].split(" ")[0], "h"))
 
 
 def _talk(v, now):
@@ -1150,6 +1152,63 @@ def _talk(v, now):
     ] + [{"k": k, "t": t} for k, t in P["lines"]]
 
 
+RECAP_SEC = int(os.environ.get("LIVE_BOARD_RECAP_SEC", "1800"))   # 결과가 확정된 뒤 이 시간(초) 동안 복기 쪽을 번갈아 보인다
+SAID_DIR = os.path.join(BASE, "youtube_out", "comments")
+_SAID = {"day": None, "d": {}}
+
+
+def _said(ymd):
+    """그날 발주 전 화면에 실제로 띄운 예상평 {경주: {"at", "rows": {번호: 문장}}} — 다시 켜도 남게 파일에 둔다."""
+    if _SAID["day"] != ymd:
+        _SAID["day"], _SAID["d"] = ymd, _read_json(os.path.join(SAID_DIR, ymd + ".json")) or {}
+    return _SAID["d"]
+
+
+def _said_save(v, big, small, ymd, now):
+    """발주 전에만 적는다 — 발주 뒤에는 고치지 않는다(결과를 보고 쓴 것이 되지 않게)."""
+    if now >= v["post"] or ymd != _today():
+        return
+    D = _said(ymd)
+    rows = {str(r["no"]): " · ".join(x for x in (r["good"], r["bad"]) if x) for r in big}
+    rows.update({str(r["no"]): r["good"].split(" · ")[0] for r in small})      # 짧은 줄은 화면에 나온 만큼만
+    if (D.get(v["rk"]) or {}).get("rows") == rows:
+        return
+    D[v["rk"]] = {"at": round(now), "rows": rows}
+    try:
+        os.makedirs(SAID_DIR, exist_ok=True)
+        f = os.path.join(SAID_DIR, ymd + ".json")
+        tmp = "%s.%d.%d.tmp" % (f, os.getpid(), threading.get_ident())
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(D, fh, ensure_ascii=False)
+        os.replace(tmp, f)
+        STAT["said_saved"] = STAT.get("said_saved", 0) + 1
+    except OSError as e:
+        STAT["said_fail"] = STAT.get("said_fail", 0) + 1
+        print("[방송화면] 예상평 기록 실패:", str(e)[:120])
+
+
+def _recap(cards, kind, ymd, now):
+    """가장 최근에 결과가 확정된 경주의 복기 쪽(확정 뒤 RECAP_SEC 동안) · 없으면 None."""
+    evs = [(e["confirmedAt"], e, c["postEpoch"]) for c in cards if c["kind"] == kind and c["postEpoch"] <= now
+           for e in [_member_eval(c["raceKey"], ymd, kind)] if e and all(e["order"]) and 0 <= now - e["confirmedAt"] < RECAP_SEC]
+    if not evs:
+        return None
+    _t, e, post = max(evs, key=lambda x: x[0])
+    d = _read_json(os.path.join(ODDS_DIR, "%s_%s.json" % (ymd, e["rk"].replace(" ", "_")))) or {}
+    post = d.get("deadline_epoch") or post
+    T = [s for s in d.get("snapshots") or [] if s.get("src") in SRC_ALLOW and s.get("win") and (s.get("t") or 0) <= post + 30]
+    win = T[-1]["win"] if T else {}
+    win5 = next((s["win"] for s in reversed(T) if s["t"] <= post - 300), {})
+    ms = _member_set(e["rk"], ymd, until=post)             # 발주 뒤에 바뀐 명단으로 「추천했다」고 하지 않는다
+    buy = {x for c in ms["q"] + ms["t"] for x in c} if ms else None
+    r = _said(ymd).get(e["rk"])
+    P = WC.recap("%s %sR" % (e["venue"], e["no"]), e["order"], {int(k): t for k, t in r["rows"].items()} if r else None, buy, win, win5, WC._pop_rank(win, None))
+    if P:
+        STAT["recap"] = STAT.get("recap", 0) + 1
+        P["venue"], P["no"] = e["venue"], e["no"]
+    return P
+
+
 def _side(out, kind, cards, ymd, now):
     """배당표 옆 큰 칸 — 그 종목 경주의 예상평. 옆 경주가 발주 전이면 그 경주, 발주 뒤면 다음 경주.
     → (머리말, 쪽 목록). 예상평을 쓸 자료가 없으면 오늘 결과·고배당 적중, 그것도 없으면 (None, [])."""
@@ -1162,9 +1221,11 @@ def _side(out, kind, cards, ymd, now):
     if v:
         rec = _starters(v["rk"], kind)
         P = _comment(v, now) if kind == "h" else WC.preview("", rec, v.get("q"), _trends(), _canon(v["rk"].split(" ")[0], "c"))
+    # 마감 2분 동안은 예상평만 — 그 밖에는 방금 끝난 경주의 복기를 번갈아 보인다
+    rv = _recap(cards, kind, ymd, now) if kind == "h" and not (P and 0 < v["post"] - now <= LATE_SEC) else None
     if not P:
         STAT["side_nocomment"] = STAT.get("side_nocomment", 0) + 1
-        pages = [p for p in _wait_pages(kind, None, cards, ymd, now)]
+        pages = ([rv] if rv else []) + _wait_pages(kind, None, cards, ymd, now)
         own = [p for p in out[kind + "W"] if p.get("type") != "res"]
         if own and any(p.get("type") == "res" for p in pages):
             out[kind + "W"] = own
@@ -1184,11 +1245,9 @@ def _side(out, kind, cards, ymd, now):
     head = {"venue": v["venue"], "no": v["no"], "postTime": v["postTime"], "cond": WC.cond(rec), "n": v["n"]}
     if kind == "c":
         return head, [dict(P, sub="")]
-    n = WC.LEFT_ROWS
-    cut = [P["rows"][i:i + n] for i in range(0, len(P["rows"]), n)]
-    if len(cut) > 1 and len(cut[-1]) < 3:          # 마지막 쪽에 한두 마리만 남으면 뺀다(인기·근거가 가장 적은 말)
-        cut.pop()
-    return head, [dict(P, rows=r, sub="") for r in cut]
+    big, small = WC.split_rows(P["rows"])
+    _said_save(v, big, small, ymd, now)
+    return head, [dict(P, rows=big, short=small, sub="")] + ([rv] if rv else [])
 
 
 def state(qs):
@@ -1396,6 +1455,13 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .yp .yt{font-size:25px;font-weight:700;line-height:1.3;word-break:keep-all}.yp .yt i{display:block;font-style:normal;font-size:20px;font-weight:500;color:#c9d3e0}.yp .yt i.w{color:#ffab6b}
 .yp .yo{text-align:right;font-size:18px;color:#93a1b5}.yp .yo b{display:block;font-size:25px;color:#fff}
 .yp .yl{display:grid;grid-template-columns:72px 1fr;gap:12px;font-size:21px;color:#c9d3e0;padding-top:8px;border-top:1px solid #233047}.yp .yl b{color:#93a1b5;font-weight:500}
+.yp .ysh{flex:none;display:grid;grid-template-columns:1fr 1fr;column-gap:24px;border-top:1px solid #233047;padding-top:8px}.yp .ysh>div{display:flex;align-items:center;gap:10px;height:40px;min-width:0}
+.yp .ysh .bd{width:36px;height:30px;font-size:19px;flex:none}.yp .ysh .bd.t{background:#2f6fe0;color:#fff}.yp .ysh .t{flex:1;min-width:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dbe4ef}.yp .ysh i{font-style:normal;font-size:18px;color:#93a1b5}
+.yp .rc2 .bd{background:#17773f;color:#fff}.yp .rc2 .ys b{color:#7fd1a0}
+.rv{flex:1;min-height:0;display:flex;flex-direction:column}.rv .ld{font-size:28px;font-weight:700;color:#ffd23f;padding-bottom:16px}
+.rv .rr{flex:1;max-height:200px;display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:center;border-top:1px solid #233047}.rv .rp{display:flex;align-items:center;gap:14px}.rv .rp b{font-size:30px;font-weight:900}.rv .bd{width:56px;height:50px;font-size:30px;background:#ffd23f;color:#111}
+.rv .rh{display:flex;align-items:center;gap:14px;font-size:21px;color:#93a1b5;margin-bottom:10px}.rv em{font-style:normal;font-size:19px;font-weight:700;border-radius:6px;padding:3px 12px}.rv em.y{background:#17773f;color:#fff}.rv em.n{background:#7a3b1a;color:#ffd7b5}
+.rv .rs{font-size:25px;font-weight:700;line-height:1.35;word-break:keep-all}.rv .rs i{display:block;font-style:normal;font-size:18px;font-weight:500;color:#93a1b5}.rv .rs.m{color:#ffab6b}
 .talk{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.talk b{font-size:18px;color:#ffd23f}.talk span{font-size:22px;font-weight:700;line-height:1.3;word-break:keep-all;max-height:58px;overflow:hidden}.talk span i{font-style:normal;font-weight:500;color:#ffab6b}
 .op{height:944px;display:flex;flex-direction:column;margin-top:0}
 .opm{flex:1;display:flex;gap:48px;padding:48px 64px 24px;min-height:0}
@@ -1565,12 +1631,13 @@ function hlBoard(rows,kd){const H=S.hl;if(!H||!H.top||!H.top.length)return "";
 const PAGE=new URLSearchParams(location.search).get("page");   // 미리보기 전용: 쪽 번호 고정
 function pageNo(slot,now){const n=(S[slot+"W"]||[]).length;if(!n)return -1;if(PAGE!==null)return Math.min(n-1,+PAGE||0);
   const s=S.pageSec||20;return Math.floor((now+(slot==="h"?s/2:0))/s)%n}
-function ypRow(r){return `<div class="yr${r.tag==="유력"?" kh":(r.tag==="복병"?" dk":"")}"><span class="bd">${esc(r.no)}</span><span class="ys">${r.tag?`<b>${esc(r.tag)}</b>`:""}${esc(r.style||"")}</span>
+function ypRow(r){return `<div class="yr${r.tag==="유력"?" kh":(r.tag==="복병"?" dk":(r.tag==="추천"?" rc2":""))}"><span class="bd">${esc(r.no)}</span><span class="ys">${r.tag?`<b>${esc(r.tag)}</b>`:""}${esc(r.style||"")}</span>
   <span class="yt">${esc(r.good||r.bad)}${r.good&&r.bad?`<i class="w">${esc(r.bad)}</i>`:(r.more?`<i>${esc(r.more)}</i>`:"")}</span><span class="yo">${r.win?`<b>${esc(fmt(r.win))}배</b>`:""}${r.pop?`인기 ${esc(r.pop)}위`:""}</span></div>`}
 function waitBox(slot,kind,now){const L=S[slot+"W"]||[],i=pageNo(slot,now);if(i<0)return "";const p=L[i];let b="",t=p.title,sub=p.sub,f=p.foot;
   if(p.type==="hl"){t="최근 "+S.hl.days+"일 고배당 적중";sub=S.hl.big+"배 이상 "+(kind==="c"?S.hl.nC:S.hl.nH)+"건";b=hlBoard(9,kind)}
   else if(p.type==="text")b=`<div class="wx">${p.rows.map(r=>`<div><b>${esc(r[0])}</b><span>${esc(r[1])}</span></div>`).join("")}</div>`;
-  else if(p.type==="yp")b=`<div class="yp">${p.lead?`<div class="ld">${esc(p.lead)}</div>`:""}${p.rows.slice(0,S.only&&slot!==S.only?6:(p.lines.length?4:5)).map(ypRow).join("")}${p.lines.map(x=>`<div class="yl"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div>`;
+  else if(p.type==="yp")b=`<div class="yp">${p.lead?`<div class="ld">${esc(p.lead)}</div>`:""}${p.rows.slice(0,S.only&&slot!==S.only?6:(p.lines.length?4:5)).map(ypRow).join("")}${(p.short||[]).length?`<div class="ysh">${p.short.map(r=>`<div><span class="bd${r.tag?" t":""}">${esc(r.no)}</span><span class="t">${esc(r.good.split(" · ")[0])}</span>${r.win?`<i>${esc(fmt(r.win))}배</i>`:""}</div>`).join("")}</div>`:""}${p.lines.map(x=>`<div class="yl"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div>`;
+  else if(p.type==="rv")b=`<div class="rv">${p.lead?`<div class="ld">${esc(p.lead)}</div>`:""}${p.rows.map(r=>`<div class="rr"><div class="rp"><b>${esc(r.pos)}착</b><span class="bd">${esc(r.no)}</span></div><div><div class="rh">${r.in===null?"":`<em class="${r.in?"y":"n"}">${r.in?"추천에 넣었던 말":"추천에 없던 말"}</em>`}<span>${esc(r.odds)}</span></div><div class="rs${r.miss?" m":""}">${r.miss?"":"<i>발주 전 설명</i>"}${esc(r.said)}</div></div></div>`).join("")}</div>`;
   else if(p.type==="res")b=`<div class="wr">${p.rows.map(r=>`<div class="r"><div><b>${esc(r.race)}</b><span class="o">${esc(r.order)}</span><span class="q">${esc(r.pay)}</span><span class="v${r.hit?" ok":""}">${esc(r.v)}</span></div><div class="s">${esc(r.line)}${r.in.map(x=>`<i class="${x.first?"f":""}">${esc(x.t)}${x.o?` <u class="${x.high?"h":""}">${esc(x.o)}</u>`:""}</i>`).join("")}</div></div>`).join("")}</div>`;
   else if(p.type==="table"){const mk=(p.mark||[]).map(m=>m.join(","));
     b=`<table class="wt" style="font-size:${p.rows.length>12?20:25}px"><tr>${p.cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>${p.rows.map((r,y)=>`<tr>${r.map((c,x)=>`<td class="${mk.indexOf(y+","+x)>=0?"k":(c==="-"||c==="집계 중"||c==="빗나감"?"mut":"")}">${p.no&&!x?`<span class="bd">${esc(c)}</span>`:esc(c)}</td>`).join("")}</tr>`).join("")}</table>`}
@@ -1583,6 +1650,8 @@ function panel(v,slot,now){
   const name=kind==="c"?"경륜":"지방경마";const mode=modeOf(v,now);const R=S[slot+"R"];const fl=flashOn(v,slot,now);
   const wb=(mode==="none"||mode==="wait")&&!fl?waitBox(slot,kind,now):"";
   if(S.only&&slot!==S.only){const f=S.side||{},k=S.only,b=waitBox(slot,k,now);
+    const rp=(S[slot+"W"]||[])[pageNo(slot,now)];
+    if(rp&&rp.type==="rv")return `<div class="p"><div class="ph"><span class="tag ${k}">${KN[k]}</span><div class="vn"><b>${esc(rp.venue)} ${esc(rp.no)}R</b><span>끝난 경주</span></div></div>${b}</div>`;
     if(!f.venue)return `<div class="p"><div class="ph"><span class="tag ${k}">${KN[k]}</span><div class="vn"><b>${esc(f.title||"예상평")}</b></div></div>${b||'<div class="wait"><span>예상평을 준비하고 있습니다</span></div>'}</div>`;
     return `<div class="p"><div class="ph"><span class="tag ${k}">${KN[k]}</span><div class="vn"><b>${esc(f.venue)} ${esc(f.no)}R</b><span>발주 ${esc(f.postTime)}${f.n?" · "+esc(f.n)+(k==="c"?"차":"두"):""}${f.cond?" · "+esc(f.cond):""}</span></div></div>${b}</div>`}
   if(mode==="none"&&!fl&&wb){const had=(S.venues||[]).some(x=>x.kind===kind);
