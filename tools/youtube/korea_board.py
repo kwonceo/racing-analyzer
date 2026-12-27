@@ -17,6 +17,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -40,7 +41,7 @@ FACTS_ON = os.environ.get("KOREA_BOARD_FACTS", "1") != "0"   # 오른쪽 위 「
 HOLD_AFTER_POST = 300          # 발주 뒤 이 시간(초)까지는 그 경주를 「지금 경주」로 둔다
 BANNED = ["사세요", "사라", "확실", "보장", "무조건", "필승", "대박", "private", "asyukk", "dke-d11diw", "사설"]
 STAT = {"banned_hit": 0, "kra_ok": 0, "kra_fail": 0, "pick_frozen": 0}
-_PICK_LAST = {}                # (ymd, rk) -> 발주 전 마지막 명단
+_PICK_LAST = {}                # (ymd, rk) -> 발주 전 마지막 명단(youtube_out/korea_picks_<날짜>.json 에도 저장)
 _KRA = {}                      # (ymd, rk) -> {"q": {(a,b): odds}, "t": 시각} | {"fail": n, "t": 시각}
 _LOCK = threading.Lock()
 VER = int(os.path.getmtime(os.path.abspath(__file__)))   # 화면 코드가 바뀌면 OBS 안의 화면이 스스로 새로고침한다
@@ -336,6 +337,53 @@ def _picks(an):
     return {"q": q, "axis": axis, "partners": partners, "facts": OF.facts(an, korea=True) if q and FACTS_ON else None, "at": str((cp.get("displayedCombos") or {}).get("at") or "")}
 
 
+PICK_DIR = os.path.join(BASE, "youtube_out")
+_PICK_READ = set()             # 파일에서 이미 불러온 날짜
+
+
+def _pick_file(ymd):
+    return os.path.join(PICK_DIR, "korea_picks_%s.json" % ymd)
+
+
+def _pick_load(ymd):
+    """[2026-12-27] 발주 전 명단을 파일에서 되살린다(날짜마다 처음 한 번). 메모리에만 있어서 화면을 다시 켜면
+    서울 1R 처럼 발주 뒤 다시 분석된 경주가 「발주 뒤에 생긴 명단」으로 빠졌다. _LOCK 안에서 부른다."""
+    if ymd in _PICK_READ:
+        return
+    _PICK_READ.add(ymd)
+    p = _pick_file(ymd)
+    if not os.path.exists(p):
+        return
+    try:
+        with io.open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        got = {(ymd, rk): dict(v, q=[tuple(c) for c in v["q"]]) for rk, v in d.items()}
+    except Exception as e:
+        STAT["pick_err"] = "load: " + str(e)[:80]
+        try:                                  # 깨진 파일은 다음 저장이 덮기 전에 옆에 남긴다(원칙 9)
+            shutil.copyfile(p, "%s.bad_%d" % (p, time.time()))
+        except Exception:
+            pass
+        return
+    for k, v in got.items():
+        _PICK_LAST.setdefault(k, v)
+    STAT["pick_restored"] = STAT.get("pick_restored", 0) + len(got)
+
+
+def _pick_save(ymd):
+    """그날 명단을 통째로 쓴다. 실패해도 화면은 계속 나온다. _LOCK 안에서 부른다."""
+    try:
+        d = {rk: v for (y, rk), v in _PICK_LAST.items() if y == ymd}
+        os.makedirs(PICK_DIR, exist_ok=True)
+        tmp = "%s.%d.tmp" % (_pick_file(ymd), os.getpid())
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(d, ensure_ascii=False))
+        os.replace(tmp, _pick_file(ymd))
+        STAT["pick_saved"] = STAT.get("pick_saved", 0) + 1
+    except Exception as e:
+        STAT["pick_err"] = "save: " + str(e)[:80]
+
+
 def _live_facts(f, odds):
     """오버레이 분석에 배당판의 최근 움직임을 붙인다 — 많이 내린 조합 2개 · 돈이 들어온 말이 유력마 밖이면 복병."""
     o = odds or {}
@@ -414,14 +462,17 @@ def state(qs):
     now = time.time()
     races = _races(ymd)
     cards, done = [], []
+    with _LOCK:
+        _pick_load(ymd)
     for r in races:
         an = (_read(r["path"]) if r["path"] else None) or {}
         pk = _picks(an)
         ck = (ymd, r["rk"])
         with _LOCK:
             if r["post"] and now < r["post"]:
-                if pk["q"]:
+                if pk["q"] and _PICK_LAST.get(ck) != pk:
                     _PICK_LAST[ck] = pk
+                    _pick_save(ymd)
             elif ck in _PICK_LAST:
                 pk = _PICK_LAST[ck]           # 발주 뒤에는 발주 전 마지막 명단(원칙 27)
                 STAT["pick_frozen"] += 1
