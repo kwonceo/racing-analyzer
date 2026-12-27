@@ -17,6 +17,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -38,9 +39,9 @@ MEET = {"서울": "1", "제주": "2", "부산": "3"}
 KRA_API_BASE = "https://apis.data.go.kr/B551015/API160_1/integratedInfo_1"
 FACTS_ON = os.environ.get("KOREA_BOARD_FACTS", "1") != "0"   # 오른쪽 위 「분석기가 본 것」 칸 · 끄면 종전처럼 결과만
 HOLD_AFTER_POST = 300          # 발주 뒤 이 시간(초)까지는 그 경주를 「지금 경주」로 둔다
-BANNED = ["사세요", "사라", "확실", "보장", "무조건", "필승", "대박", "private", "asyukk", "dke-d11diw", "사설"]
+BANNED = ["사세요", "사라", "확실", "보장", "무조건", "필승", "대박", "오늘의 픽", "수익", "회수율", "추천", "private", "asyukk", "dke-d11diw", "사설"]
 STAT = {"banned_hit": 0, "kra_ok": 0, "kra_fail": 0, "pick_frozen": 0}
-_PICK_LAST = {}                # (ymd, rk) -> 발주 전 마지막 명단
+_PICK_LAST = {}                # (ymd, rk) -> 발주 전 마지막 명단(youtube_out/korea_picks_<날짜>.json 에도 저장)
 _KRA = {}                      # (ymd, rk) -> {"q": {(a,b): odds}, "t": 시각} | {"fail": n, "t": 시각}
 _LOCK = threading.Lock()
 VER = int(os.path.getmtime(os.path.abspath(__file__)))   # 화면 코드가 바뀌면 OBS 안의 화면이 스스로 새로고침한다
@@ -327,13 +328,69 @@ def _odds_view(oh, picks):
             "top": top, "mine": mine, "move": ({"h": mv[0][2], "n": mv[0][0], "of": mv[0][1]} if mv else None), "refMin": (round((t1 - float(ref[-1].get("t") or 0)) / 60) if ref else None)}
 
 
+def _axis_of(q):
+    """축·상대를 화면에 보이는 복승 명단에서 뽑는다 — 규칙은 app._summary_box 와 같다(가장 많이 든 말 · 같으면 먼저 나온 말).
+    [2026-12-27 서울 2R] 저장된 축은 장수를 줄이기 전 명단에서 뽑혀, 보이는 3장 어디에도 없는 3번이 축으로 나왔다."""
+    hs = [h for c in q for h in c]
+    if not hs:
+        return None, []
+    axis = max(hs, key=lambda h: (hs.count(h), -hs.index(h)))
+    return axis, [h for h in dict.fromkeys(hs) if h != axis][:3]
+
+
 def _picks(an):
     cp = (an or {}).get("corePicks") or {}
     q = [p for p in (_pair(c) for c in ((cp.get("displayedCombos") or {}).get("quinellas") or [])) if p]
-    sb = cp.get("summaryBox") or {}
-    axis = sb.get("axis")
-    partners = [x for x in (sb.get("partners") or sb.get("opponents") or []) if x != axis][:3]
+    axis, partners = _axis_of(q)
     return {"q": q, "axis": axis, "partners": partners, "facts": OF.facts(an, korea=True) if q and FACTS_ON else None, "at": str((cp.get("displayedCombos") or {}).get("at") or "")}
+
+
+PICK_DIR = os.path.join(BASE, "youtube_out")
+_PICK_READ = set()             # 파일에서 이미 불러온 날짜
+
+
+def _pick_file(ymd):
+    return os.path.join(PICK_DIR, "korea_picks_%s.json" % ymd)
+
+
+def _pick_load(ymd):
+    """[2026-12-27] 발주 전 명단을 파일에서 되살린다(날짜마다 처음 한 번). 메모리에만 있어서 화면을 다시 켜면
+    서울 1R 처럼 발주 뒤 다시 분석된 경주가 「발주 뒤에 생긴 명단」으로 빠졌다. _LOCK 안에서 부른다."""
+    if ymd in _PICK_READ:
+        return
+    _PICK_READ.add(ymd)
+    p = _pick_file(ymd)
+    if not os.path.exists(p):
+        return
+    try:
+        with io.open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        got = {(ymd, rk): dict(v, q=[tuple(c) for c in v["q"]]) for rk, v in d.items()}
+    except Exception as e:
+        STAT["pick_err"] = "load: " + str(e)[:80]
+        try:                                  # 깨진 파일은 다음 저장이 덮기 전에 옆에 남긴다(원칙 9)
+            shutil.copyfile(p, "%s.bad_%d" % (p, time.time()))
+        except Exception:
+            pass
+        return
+    for k, v in got.items():
+        v["axis"], v["partners"] = _axis_of(v["q"])
+        _PICK_LAST.setdefault(k, v)
+    STAT["pick_restored"] = STAT.get("pick_restored", 0) + len(got)
+
+
+def _pick_save(ymd):
+    """그날 명단을 통째로 쓴다. 실패해도 화면은 계속 나온다. _LOCK 안에서 부른다."""
+    try:
+        d = {rk: v for (y, rk), v in _PICK_LAST.items() if y == ymd}
+        os.makedirs(PICK_DIR, exist_ok=True)
+        tmp = "%s.%d.tmp" % (_pick_file(ymd), os.getpid())
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(d, ensure_ascii=False))
+        os.replace(tmp, _pick_file(ymd))
+        STAT["pick_saved"] = STAT.get("pick_saved", 0) + 1
+    except Exception as e:
+        STAT["pick_err"] = "save: " + str(e)[:80]
 
 
 def _live_facts(f, odds):
@@ -377,33 +434,33 @@ def _tips(c, now, last):
     q = ["%d+%d" % tuple(x) for x in c["q"]]
     if left <= 0:
         return ["발주 시각이 지났습니다. 결과는 보통 7~13분 뒤에 나옵니다."] + (
-            ["지금 보이는 추천 %d장은 발주 전에 정한 것입니다. 결과가 나와도 바꾸지 않습니다." % len(q)] if q else
-            ["이 경주는 발주 전에 추천이 나오지 않아 성적에 넣지 않습니다."])
+            ["지금 보이는 %d조합은 발주 전에 분석기가 주목한 것입니다. 결과가 나와도 바꾸지 않습니다." % len(q)] if q else
+            ["이 경주는 발주 전에 분석이 나오지 않아 성적에 넣지 않습니다."])
     if left <= 60 and q:
-        return ["곧 출발합니다. 추천은 여기서 멈추고 발주 뒤에는 바꾸지 않습니다."]
+        return ["곧 출발합니다. 분석은 여기서 멈추고 발주 뒤에는 바꾸지 않습니다."]
     o = c.get("odds") or {}
     t = []
     m = o.get("move")
     if m and o.get("refMin") and not o.get("stale"):
-        t.append("%d번이 들어간 주요 조합 %d개 중 %d개가 %d분 사이 10%% 넘게 내려갔습니다. 사려는 사람이 %d번 쪽으로 늘었다는 뜻입니다."
+        t.append("%d번이 들어간 주요 조합 %d개 중 %d개가 %d분 사이 10%% 넘게 내려갔습니다. %d번 쪽으로 돈이 더 몰렸다는 뜻이고, 들어온다는 뜻은 아닙니다."
                  % (m["h"], m["of"], m["n"], o["refMin"], m["h"]))
     if q and c.get("axis"):
-        t.append("분석기는 %s번을 중심으로 보고 복승 %d장을 골랐습니다: %s. 추천은 발주 직전까지 바뀔 수 있습니다." % (c["axis"], len(q), " · ".join(q)))
+        t.append("분석기는 %s번을 중심으로 복승 %d조합에 주목했습니다: %s. 발주 직전까지 바뀔 수 있습니다." % (c["axis"], len(q), " · ".join(q)))
     if last and left > 240:
         r_ = "-".join(str(x) for x in last["result"])
         nm = "%s %d경주" % (last["venue"], last["rno"])
         if last["hit"]:
-            t.append("%s 결과 %s. 추천 %d장 중 1장이 맞았습니다%s." % (nm, r_, len(last["q"]), ("(복승 %.1f배)" % last["pay"]) if last.get("pay") else ""))
+            t.append("%s 결과 %s. 분석기가 주목한 %d조합 중 하나가 맞았습니다%s." % (nm, r_, len(last["q"]), ("(복승 %.1f배)" % last["pay"]) if last.get("pay") else ""))
         else:
             ax = last.get("axis")
-            t.append("%s 결과 %s. 분석기 추천은 빗나갔습니다.%s" % (nm, r_, "" if not ax else
+            t.append("%s 결과 %s. 분석기가 주목한 조합은 빗나갔습니다.%s" % (nm, r_, "" if not ax else
                      " 중심으로 본 %s번은 %d착이었습니다." % (ax, last["result"].index(ax) + 1) if ax in last["result"] else " 중심으로 본 %s번은 3착 안에 들지 못했습니다." % ax))
     if o.get("top"):
-        t.append("초록 칸은 분석기가 고른 조합, 주황 테두리는 최근 %d분 사이 배당이 10%% 넘게 내려간 조합입니다." % (o.get("refMin") or 5))
+        t.append("금색은 분석기가 가장 먼저 주목한 조합, 초록은 나머지입니다. 주황 테두리는 최근 %d분 사이 배당이 10%% 넘게 내려간 조합입니다." % (o.get("refMin") or 5))
         t.append("복승은 1·2등으로 들어올 두 마리를 순서 없이 맞히는 방식입니다. 배당이 낮을수록 많이 팔린 조합입니다.")
     else:
         t.append("배당과 분석은 보통 발주 25분 전부터 차례로 나옵니다." if left > 900 else "이 경주의 배당을 기다리는 중입니다. 들어오면 바로 표시합니다.")
-        t.append("이 방송은 추천을 경주 전에 공개하고, 맞은 경주와 빗나간 경주를 모두 남깁니다.")
+        t.append("이 방송은 분석을 경주 전에 공개하고, 맞은 경주와 빗나간 경주를 모두 남깁니다.")
     return t
 
 
@@ -414,14 +471,17 @@ def state(qs):
     now = time.time()
     races = _races(ymd)
     cards, done = [], []
+    with _LOCK:
+        _pick_load(ymd)
     for r in races:
         an = (_read(r["path"]) if r["path"] else None) or {}
         pk = _picks(an)
         ck = (ymd, r["rk"])
         with _LOCK:
             if r["post"] and now < r["post"]:
-                if pk["q"]:
+                if pk["q"] and _PICK_LAST.get(ck) != pk:
                     _PICK_LAST[ck] = pk
+                    _pick_save(ymd)
             elif ck in _PICK_LAST:
                 pk = _PICK_LAST[ck]           # 발주 뒤에는 발주 전 마지막 명단(원칙 27)
                 STAT["pick_frozen"] += 1
@@ -517,9 +577,10 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .qs.many{gap:10px}.qs.many .qq{padding:10px 14px;font-size:30px}.qs.many small{font-size:17px}
 .sec .qq.h{background:#ffd23f;color:#111;font-size:inherit;margin:0}.qs .qq.h{font-size:40px}.qs.many .qq.h{font-size:30px}.qq.d{background:#1b2433;color:#7d8a9c}
 .qq small{display:block;font-size:20px;font-weight:700;opacity:.9;margin-top:2px}.qq small.dr{color:#ffd98a}
+.qq .rk{display:block;font-size:17px;font-weight:700;line-height:1.2;opacity:.85}.qq.f{background:#d6a324;color:#1c1400}.qq.f small{opacity:1}.qq.f small.dr{color:#7a1800}.qs.many .rk{font-size:15px}
 .tp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .tc{background:#1b2433;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:baseline;font-size:26px;font-weight:700}
-.tc.m{background:#17773f}.tc.dr{box-shadow:inset 0 0 0 3px #e8590c}.tc i{font-style:normal;font-size:18px;color:#93a1b5}.tc i.dr{color:#ff9a4d;font-weight:900}
+.tc b{font-weight:700}.tc.m b::before{content:"";display:inline-block;width:12px;height:22px;border-radius:4px;background:#2fb566;margin-right:10px;vertical-align:-2px}.tc.dr{box-shadow:inset 0 0 0 3px #e8590c}.tc i{font-style:normal;font-size:18px;color:#93a1b5}.tc i.dr{color:#ff9a4d;font-weight:900}
 .st{font-size:16px;color:#93a1b5;margin-left:10px}.st.w{color:#ff9a4d}
 .note{font-size:18px;color:#93a1b5;line-height:1.6}
 .wait{flex:1;display:flex;align-items:center;justify-content:center;font-size:34px;color:#93a1b5;text-align:center;line-height:1.7}
@@ -538,6 +599,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .cap{margin-top:auto;min-height:124px;background:#1f2b40;border-radius:14px;padding:20px 28px;font-size:29px;font-weight:700;line-height:1.5;display:flex;align-items:center;word-break:keep-all}
 .sum{padding:40px;display:flex;flex-direction:column;gap:20px}.sum .b{font-size:64px;font-weight:900}.sum .b b{color:#ffd23f}.sum .s{font-size:26px;color:#c9d3e0}
 .sum .r{display:flex;gap:28px;font-size:32px;font-weight:700;border-top:1px solid #1c2638;padding-top:16px}.sum .r b{margin-left:auto;color:#ffd23f}
+.foot b{font-size:21px;font-weight:700;color:#e8eef6}.foot span{margin-left:auto}
 .foot{height:64px;display:flex;align-items:center;padding:0 32px;font-size:16px;color:#93a1b5;margin-top:-32px}
 #off{position:absolute;left:0;top:0;width:1920px;height:72px;background:#7a3b00;color:#fff;display:none;align-items:center;justify-content:center;font-size:28px;font-weight:900}
 .flash{position:absolute;left:0;top:0;width:1920px;height:1080px;background:rgba(5,8,14,.86);display:none;align-items:center;justify-content:center}
@@ -548,7 +610,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 <div class="top"><span class="live">LIVE</span><span class="ch" id="ch"></span><span class="ti">한국 경마 · 분석기 실시간</span>
 <span class="tl" id="tl"></span><span class="clk" id="clk"></span></div>
 <div class="main"><div class="p a" id="A"></div><div class="p b"><div id="X" style="display:none"></div><div class="ph" id="RH"><div class="vn"><b style="font-size:34px">오늘 결과</b><span>착순 · 마사회 발표 복승 배당(경주 후)</span></div></div><div id="B" style="flex:1;overflow:hidden"></div><div class="nx" id="N" style="display:none"></div></div></div>
-<div class="foot">경주 전 배당은 실시간 참고값이며 바뀔 수 있습니다 · 결과 배당은 마사회 공식 발표값 · 분석기 추천은 참고 정보이며 결과를 보장하지 않습니다</div>
+<div class="foot"><b>정보·데이터 관찰용 | 베팅 권유 아님 | 19세 미만 시청 금지</b><span>경주 전 배당은 실제보다 늦을 수 있습니다 · 결과 배당은 마사회 공식 발표값</span></div>
 <div class="flash" id="F"></div><div id="off">배당 연결을 다시 잡는 중입니다 · 화면의 배당은 잠시 전 값입니다</div>
 <script>
 let S=null,T0=0,SEEN={},OK=Date.now();const qs=location.search;
@@ -557,22 +619,22 @@ function mmss(s){if(s>=3600)return Math.floor(s/3600)+"시간 "+Math.floor(s%360
 function render(){if(!S)return;const now=S.now+(Date.now()-T0)/1000;
  document.getElementById("ch").textContent=S.channel||"";
  document.getElementById("clk").textContent=new Date(now*1000).toLocaleTimeString("ko-KR",{hour12:false});
- document.getElementById("tl").innerHTML=S.tally.n?("오늘 분석기 추천 적중 <b>"+S.tally.hit+" / "+S.tally.n+"</b>"):"";
+ document.getElementById("tl").innerHTML=S.tally.n?("오늘 분석기 주목 적중 <b>"+S.tally.hit+" / "+S.tally.n+"</b>"):"";
  const c=S.cur,A=document.getElementById("A");
- if(!c&&(S.done||[]).length&&!(S.left>0)){const t=S.tally;A.innerHTML='<div class="sum"><div class="s">오늘 한국 경마 결산</div><div class="b">'+t.n+'경주 중 <b>'+t.hit+'경주</b> 적중</div><div class="s">발주 전에 공개한 추천 '+S.tickets+'장 중 '+t.hit+'장이 맞았고, '+(t.n-t.hit)+'경주는 빗나갔습니다.'+(S.noPick?' 추천을 내지 못한 '+S.noPick+'경주는 뺐습니다.':'')+((S.pend||[]).length?' 아직 결과를 기다리는 경주가 있어 숫자가 바뀔 수 있습니다.':'')+'</div>'+(S.hits||[]).slice(-7).map(d=>'<div class="r"><span>'+d.venue+' '+d.rno+'경주</span><span>'+d.result.join("-")+'</span><b>'+(d.pay?'복승 '+d.pay.toFixed(1)+'배':'적중')+'</b></div>').join("")+'<div class="s">시청해 주셔서 고맙습니다.</div></div>'}
- else if(!c){A.innerHTML='<div class="wait">다음 한국 경주를 기다리는 중입니다<br><span style="font-size:22px">배당판이 경주를 띄우면 자동으로 나옵니다</span></div>'}
+ if(!c&&(S.done||[]).length&&!(S.left>0)){const t=S.tally;A.innerHTML='<div class="sum"><div class="s">오늘 한국 경마 결산</div><div class="b">'+t.n+'경주 중 <b>'+t.hit+'경주</b> 적중</div><div class="s">발주 전에 공개한 '+S.tickets+'조합 중 '+t.hit+'조합이 맞았고, '+(t.n-t.hit)+'경주는 빗나갔습니다.'+(S.noPick?' 분석이 나오지 않은 '+S.noPick+'경주는 뺐습니다.':'')+((S.pend||[]).length?' 아직 결과를 기다리는 경주가 있어 숫자가 바뀔 수 있습니다.':'')+'</div>'+(S.hits||[]).slice(-7).map(d=>'<div class="r"><span>'+d.venue+' '+d.rno+'경주</span><span>'+d.result.join("-")+'</span><b>'+(d.pay?'복승 '+d.pay.toFixed(1)+'배':'적중')+'</b></div>').join("")+'<div class="s">시청해 주셔서 고맙습니다.</div></div>'}
+ else if(!c){A.innerHTML='<div class="wait">다음 경주를 기다리고 있습니다'+((S.next||[])[0]?'<br><span style="font-size:44px;font-weight:900;color:#ffd23f">'+S.next[0].venue+' '+S.next[0].rno+'경주 · 발주 '+S.next[0].hm+'</span>':'')+'</div>'}
  else{const left=c.post?c.post-now:null;
   let cd=left==null?'<div class="cd off">발주 시각 확인 중</div>':left>0?'<div class="cd">'+mmss(left)+'</div>':'<div class="cd off">발주</div>';
   const far=left!=null&&left>1500&&!c.axis;
-  let ax=c.axis?'<div class="ax"><div class="no">'+c.axis+'</div><span class="x">축</span>'+(c.partners||[]).map(n=>'<div class="no s">'+n+'</div>').join("")+(c.partners&&c.partners.length?'<span class="x">상대</span>':'')+'</div>':'<div class="note">'+(far?'발주 20분쯤 전부터 분석이 나옵니다':'분석 준비 중')+'</div>';
+  let ax=c.axis?'<div class="ax"><div class="no">'+c.axis+'</div><span class="x">중심</span>'+(c.partners||[]).map(n=>'<div class="no s">'+n+'</div>').join("")+(c.partners&&c.partners.length?'<span class="x">함께 본 말</span>':'')+'</div>':'<div class="note">'+(far?'발주 20분쯤 전부터 분석이 나옵니다':'분석 준비 중')+'</div>';
   const top2=c.result?[c.result[0],c.result[1]].sort((a,b)=>a-b).join("+"):null;
   const O=c.odds,om={};if(O&&!O.wait&&!c.result)(O.mine||[]).forEach(m=>om[pp(m.c)]=m);
   const chs=m=>m&&m.ch!=null?((m.ch>0?'+':'')+m.ch.toFixed(0)+'%'):'';
-  let q=(c.q&&c.q.length)?'<div class="qs'+(c.q.length>5?' many':'')+'">'+c.q.map(x=>{const m=om[pp(x)];return '<div class="qq'+(top2?(pp(x)==top2?' h':' d'):'')+'">'+pp(x)+(m&&m.o?'<small class="'+(m.dr?'dr':'')+'">'+m.o.toFixed(1)+'배 '+chs(m)+'</small>':'')+'</div>'}).join("")+'</div>':'<div class="note">추천 명단 준비 중</div>';
+  let q=(c.q&&c.q.length)?'<div class="qs'+(c.q.length>5?' many':'')+'">'+c.q.map((x,i)=>{const m=om[pp(x)];return '<div class="qq'+(top2?(pp(x)==top2?' h':' d'):i==0?' f':'')+'"><span class="rk">주목 '+(i+1)+'</span>'+pp(x)+(m&&m.o?'<small class="'+(m.dr?'dr':'')+'">'+m.o.toFixed(1)+'배 '+chs(m)+'</small>':'')+'</div>'}).join("")+'</div>':'<div class="note">분석 준비 중</div>';
   const qset={};(c.q||[]).forEach(x=>qset[pp(x)]=1);
-  let tp='';if(O&&!c.result){tp=O.wait?'<div class="sec"><div class="h">복승 인기 순위</div><div class="note">배당판이 다음 경주로 넘어가는 중입니다 · 잠시 뒤 표시됩니다</div></div>':(O.top&&O.top.length?'<div class="sec"><div class="h">복승 인기 순위 <span class="st'+(O.stale&&!(left<=0)?' w':'')+'">배당 '+O.hm+(left!=null&&left<=0?' · 발주 전 마지막 배당':O.stale?' · 갱신 지연':'')+(O.refMin?' · 변화는 '+O.refMin+'분 전 대비':'')+'</span></div><div class="tp">'+O.top.map(t=>'<div class="tc'+(qset[pp(t.c)]?' m':'')+(t.dr?' dr':'')+'">'+pp(t.c)+' <span>'+t.o.toFixed(1)+'<i class="'+(t.dr?'dr':'')+'"> '+chs(t)+'</i></span></div>').join("")+'</div></div>':'')}
+  let tp='';if(O&&!c.result){tp=O.wait?'<div class="sec"><div class="h">복승 인기 순위</div><div class="note">배당판이 다음 경주로 넘어가는 중입니다 · 잠시 뒤 표시됩니다</div></div>':(O.top&&O.top.length?'<div class="sec"><div class="h">복승 인기 순위 <span class="st'+(O.stale&&!(left<=0)?' w':'')+'">배당 '+O.hm+(left!=null&&left<=0?' · 발주 전 마지막 배당':O.stale?' · 갱신 지연':'')+(O.refMin?' · 변화는 '+O.refMin+'분 전 대비':'')+'</span></div><div class="tp">'+O.top.map(t=>'<div class="tc'+(qset[pp(t.c)]?' m':'')+(t.dr?' dr':'')+'"><b>'+pp(t.c)+'</b> <span>'+t.o.toFixed(1)+'<i class="'+(t.dr?'dr':'')+'"> '+chs(t)+'</i></span></div>').join("")+'</div></div>':'')}
   A.innerHTML='<div class="ph"><span class="tag">한국</span><div class="vn"><b>'+c.venue+' '+c.rno+'경주</b><span>'+(c.postHM?c.postHM+' 발주':'')+'</span></div><div class="cdw"><div class="l">'+(left!=null&&left<=0?'':'발주까지')+'</div>'+cd+'</div></div>'+
-   '<div class="bd"><div class="sec"><div class="h">분석기 축 · 상대</div>'+ax+'</div><div class="sec"><div class="h">분석기 복승 추천 '+((c.q||[]).length?(c.q.length+'장'):'')+'</div>'+q+'</div>'+tp+
+   '<div class="bd"><div class="sec"><div class="h">분석기가 주목한 말</div>'+ax+'</div><div class="sec"><div class="h">분석기가 주목한 복승 '+((c.q||[]).length?(c.q.length+'조합'):'')+'</div>'+q+'</div>'+tp+
    (c.result?'<div class="sec"><div class="h">결과</div><div style="font-size:44px;font-weight:900">'+c.result.join(" - ")+'</div></div>':'')+
    ((tl)=>tl.length?'<div class="cap">'+tl[Math.floor(now/12)%tl.length]+'</div>':'')((c.tips||[]).filter(x=>x))+'</div>'}
  // [2026-12-27 대표] 오버레이 분석을 오른쪽 위에 — 지금 경주의 분석이 있을 때만 · 없으면 종전처럼 결과가 전체를 쓴다
@@ -583,16 +645,16 @@ function render(){if(!S)return;const now=S.now+(Date.now()-T0)/1000;
    row("유력마",f.key.map(n=>hb(n)).join(""))+
    (f.dark.length?row("복병",f.dark.map(d=>hb(d.h,"d")+'<small>'+d.why+'</small>').join("")):'')+
    (f.drops.length?row("돈 움직임",f.drops.map(d=>'<span>'+pp(d.c)+' <em>'+d.o.toFixed(1)+'배 '+d.ch.toFixed(0)+'%</em></span>').join("<small>·</small>")+(f.refMin?'<small>'+f.refMin+'분 전 대비</small>':'')):'')+
-   (f.trio.length?row("삼복승 참고",f.trio.map(t=>'<span>'+pp(t.c)+(t.ins?' <small>보험</small>':'')+'</span>').join("<small>·</small>")):'')+
+   (f.trio.length?row("삼복승 참고",f.trio.map(t=>'<span>'+pp(t.c)+(t.ins?' <small>보조</small>':'')+'</span>').join("<small>·</small>")):'')+
    (f.out.length?row("뺀 말",f.out.map(n=>hb(n,"o")).join("")):'')+
    (f.noForm?row("분석 근거",'<small>지난 성적 자료 없이 배당 흐름만 보고 낸 분석입니다</small>'):'')+'</div>'}
  const N=document.getElementById("N"),nx=S.next||[];N.style.display=nx.length?"block":"none";
  N.innerHTML='<div class="h">다음 경주 · 남은 '+(S.left||0)+'경주</div><div class="r">'+nx.map(d=>'<div class="c"><b>'+d.hm+'</b>'+d.venue+' '+d.rno+'R</div>').join("")+'</div>';
  const B=document.getElementById("B"),pd=S.pend||[];B.classList.toggle("sm2",!!f);
- B.innerHTML=pd.slice().reverse().map(d=>'<div class="rw"><span class="rn">'+d.venue+' '+d.rno+'R</span><span class="rs">결과 대기</span><span class="rq">'+(d.q||[]).map(pp).join(" · ")+'</span><span class="rh n">'+d.hm+' 발주</span></div>').join("")+((S.done||[]).slice(0,8-pd.length).map(d=>'<div class="rw"><span class="rn">'+d.venue+' '+d.rno+'R</span><span class="rs">'+(d.result||[]).join("-")+'</span><span class="rq">'+(d.q||[]).map(pp).join(" · ")+'</span><span class="rh '+(d.hit?'y':'n')+'">'+(d.hit==null?'추천 없음':d.hit?('적중 '+(d.pay?d.pay.toFixed(1)+'배':'배당 확인 중')):'빗나감')+'</span></div>').join("")||(pd.length?"":'<div class="wait" style="font-size:24px;padding-top:120px">아직 끝난 경주가 없습니다</div>'));
+ B.innerHTML=pd.slice().reverse().map(d=>'<div class="rw"><span class="rn">'+d.venue+' '+d.rno+'R</span><span class="rs">결과 대기</span><span class="rq">'+(d.q||[]).map(pp).join(" · ")+'</span><span class="rh n">'+d.hm+' 발주</span></div>').join("")+((S.done||[]).slice(0,8-pd.length).map(d=>'<div class="rw"><span class="rn">'+d.venue+' '+d.rno+'R</span><span class="rs">'+(d.result||[]).join("-")+'</span><span class="rq">'+(d.q||[]).map(pp).join(" · ")+'</span><span class="rh '+(d.hit?'y':'n')+'">'+(d.hit==null?'분석 없음':d.hit?('적중 '+(d.pay?d.pay.toFixed(1)+'배':'배당 확인 중')):'빗나감')+'</span></div>').join("")||(pd.length?"":'<div class="wait" style="font-size:24px;padding-top:120px">아직 끝난 경주가 없습니다</div>'));
  if(f){const lim=B.getBoundingClientRect().bottom+1;[...B.children].forEach(e=>{if(e.getBoundingClientRect().bottom>lim)e.style.display="none"})}   // 반쯤 잘린 줄은 통째로 감춘다
  const F=document.getElementById("F");const h=(S.done||[]).find(d=>d.hit&&d.pay&&!SEEN[d.rk]);
- if(h){SEEN[h.rk]=Date.now();F.innerHTML='<div class="fc"><div class="t">분석기 추천 적중</div><div class="r">'+h.venue+' '+h.rno+'경주 · '+h.result.join(" - ")+'</div><div class="p">복승 '+h.pay.toFixed(1)+'배</div><div class="s">마사회 발표 배당 · 추천 '+(h.q||[]).length+'장 중 '+pp([h.result[0],h.result[1]].sort((a,b)=>a-b))+'</div></div>';F.style.display="flex";setTimeout(()=>F.style.display="none",20000)}
+ if(h){SEEN[h.rk]=Date.now();F.innerHTML='<div class="fc"><div class="t">분석기 주목 적중</div><div class="r">'+h.venue+' '+h.rno+'경주 · '+h.result.join(" - ")+'</div><div class="p">복승 '+h.pay.toFixed(1)+'배</div><div class="s">마사회 발표 배당 · 주목한 '+(h.q||[]).length+'조합 중 '+pp([h.result[0],h.result[1]].sort((a,b)=>a-b))+'</div></div>';F.style.display="flex";setTimeout(()=>F.style.display="none",20000)}
 }
 async function poll(){try{const r=await fetch("/api/state"+qs,{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();if(S&&S.ver&&j.ver&&S.ver!=j.ver){location.reload();return}S=j;T0=Date.now();OK=T0;
  if(!poll.init){(S.done||[]).forEach(d=>{if(d.hit&&d.pay)SEEN[d.rk]=1});poll.init=1}render()}catch(e){}}
