@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import live_chat as LC  # noqa: E402
 
 LB = LC.LB
-LC.KOREA_STATE = "http://127.0.0.1:9/"                   # 방송 PC 에서 돌려도 진짜 8016 화면에 묻지 않는다
+LC.KOREA_STATE = "file:///nonexistent-korea-state"      # 진짜 8016 에 묻지 않는다 · 닫힌 포트는 윈도우에서 매번 2초가 걸려 쓰지 않는다
 BAD = []
 
 
