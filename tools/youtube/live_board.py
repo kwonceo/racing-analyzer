@@ -1238,14 +1238,14 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 /* 자리가 모자라면 둘째 조합을 통째로 감춘다(글자가 중간에 잘리지 않게) */
 .lb.late .lf{display:flex;min-width:0;flex:1}.lb.late .li{display:flex;flex-wrap:wrap;height:27px;line-height:27px;overflow:hidden;min-width:0;flex:1}.lb.late .li i{font-style:normal;margin-right:14px;font-size:17px}.lb.late .lf>b,.lb.late .lr{flex:none;line-height:27px}
 .lb.late.calm{border-color:#46566e;background:#1b2433;color:#c3cede}.lb.late.calm b{color:#e8eef6}
-.tk{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;margin-top:6px;padding:6px 10px;background:#10251a;border:1px solid #17773f;border-radius:8px;height:40px}
+.tk{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;margin-top:6px;padding:6px 10px;background:#10251a;border:1px solid #17773f;border-radius:8px;height:40px;flex-shrink:0}
 .tk .tl{font-size:16px;font-weight:900;color:#8fe3b0;margin-right:6px}.tk .tg{font-size:14px;color:#93a1b5;margin-left:6px}
 .tk .tq{flex:none;display:inline-flex;align-items:baseline;gap:calc(6px*var(--z,1));background:#17773f;border-radius:6px;padding:2px calc(10px*var(--z,1))}.tk .tq b{font-size:calc(20px*var(--z,1));color:#fff;font-weight:900}.tk .tq i{font-style:normal;font-size:calc(17px*var(--z,1));color:#ffd98a;font-weight:700}
 .tk .tq.tt{background:#24324a}.tk .tq.th{background:#ffd23f}.tk .tq.th b,.tk .tq.th i{color:#111}
-.lg{display:flex;gap:18px;font-size:14px;color:#93a1b5;align-items:center;margin-top:4px}
+.lg{display:flex;gap:18px;white-space:nowrap;font-size:14px;color:#93a1b5;align-items:center;margin-top:4px}
 .lg i{display:inline-block;width:16px;height:16px;border-radius:3px;margin-right:6px;vertical-align:-3px}
 .sd{width:236px;flex-shrink:0;display:flex;flex-direction:column;gap:6px}
-.sd .t{font-size:15px;color:#93a1b5;margin-bottom:2px}.sd .nt{font-size:13px;color:#93a1b5;margin-top:4px}
+.lg.x{gap:10px;font-size:13px}.lg.x i{width:13px;height:13px;margin-right:4px;vertical-align:-2px}.sd.x{gap:2px}.sd.x .bd{height:24px}.sd .t{font-size:15px;color:#93a1b5;margin-bottom:2px}.sd .nt{font-size:13px;color:#93a1b5;margin-top:4px}
 .sr{display:flex;align-items:center;gap:10px;padding:4px 8px;border-radius:8px}
 .sr.mh{background:#3a2c0c}.sr.win{background:#2a3550}
 .bd{width:34px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;font-weight:900;font-size:17px;background:#24324a}
@@ -1347,11 +1347,13 @@ function lateLabel(v,mode){if(!isLate(v,mode))return '<div class="lb"><span>복�
   if(!L.length)return '<div class="lb late calm"><span><b>마감 2분</b>판 그대로 — 처음 인기 순서가 바뀌지 않았습니다</span></div>';
   const it=L.slice(0,2).map(e=>`<em>${esc(e.k.replace("+","-"))}</em> ${esc(fmt(e.p2))}→<em>${esc(fmt(e.now))}</em> ▼${esc(Math.abs(e.drop))}%`).map(x=>`<i>${x}</i>`).join("");
   return `<div class="lb late"><span class="lf"><b>${L.length>1?"":"마감 2분 · "}돈이 움직인 칸</b><span class="li">${it}</span></span>${L.length>1?"":'<span class="lr">2분 전→지금</span>'}</div>`}
-function matrix(v,mode){
+function matrix(v,mode,pv){
   const n=v.n||0;const late=isLate(v,mode);if(n<2)return '<div class="wait"><span>공식 배당 수집 대기</span></div>';
   // 위 삼각형만 그린다: 행 1~n-1 · 열 2~n (2026-12-06 리허설 — 9대 경주에서 마지막 빈 줄이 아래 맛보기와 겹쳤다)
   const _tk=TICKETS&&((v.picks||{}).rec||[]).length>0;
-  const H=Math.max(26,Math.min(62,Math.floor(((late?480:512)-(_tk?52:0))/n))),F=Math.max(12,Math.min(24,Math.round(H*0.37)));
+  // [2026-12-27] 실제로 남는 높이로도 한 번 더 막는다 — 칸 사이 3px 과 「직전 결과」 줄(48px)을 안 세어 추천 마권 줄이 눌렸다(미즈사와 2R 12두)
+  const room=(pv?592:640)-(late?41:22)-24-20-(_tk?56:0)-4;
+  const H=Math.max(20,Math.min(62,Math.max(26,Math.floor(((late?480:512)-(_tk?52:0))/n)),Math.floor((room-3*(n-1))/n))),F=Math.max(12,Math.min(24,Math.round(H*0.37)));
   const ents=Object.entries(v.q).sort((a,b)=>a[1]-b[1]);const lows=ents.slice(0,3).map(e=>e[0]);
   const hit=v.result&&v.result.order[0]&&v.result.order[1]?key(v.result.order[0],v.result.order[1]):null;
   const mh=mode==="money"&&v.money?v.money.horse:null;
@@ -1376,7 +1378,7 @@ function matrix(v,mode){
     h+=`<div class="${c}">${fmt(x)}</div>`;
   }
   return `<div class="grid" style="grid-template-columns:repeat(${n},minmax(0,1fr));grid-auto-rows:${H}px;font-size:${F}px">${h}</div>
-  <div class="lg">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}${late?'<span><i style="background:#e8590c"></i>2분 사이 가장 많이 내린 3개</span>':'<span><i style="background:#6b4a12"></i>5분 사이 가장 많이 내린 3개</span>'}<span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>${_tk?tickets(v,mode,hit):""}`;
+  <div class="lg${mode==="result"?" x":""}">${rec.length?'<span><i style="background:#17773f"></i>추천 조합</span>':""}${khs.length?'<span><i style="background:#2f6fe0"></i>유력 번호</span>':""}${late?'<span><i style="background:#e8590c"></i>2분 사이 가장 많이 내린 3개</span>':'<span><i style="background:#6b4a12"></i>5분 사이 가장 많이 내린 3개</span>'}<span><i style="border:2px solid #ffd23f"></i>인기 1~3위</span>${mode==="result"?'<span><i style="background:#ffd23f"></i>정답 조합</span>':""}</div>${_tk?tickets(v,mode,hit):""}`;
 }
 // 추천 마권 줄 — 격자표 바로 아래 · 복승은 지금 배당 · 삼복승은 조합만(실시간 삼복승 배당 없음)
 function tickets(v,mode,hit){const P=v.picks||{};
@@ -1396,7 +1398,7 @@ function side(v,mode){
   }
   const ord=v.result?v.result.order:[],mh=mode==="money"&&v.money?v.money.horse:null,khs=(v.picks||{}).kh||[];
   const pad=n>12?"1px 8px":(n<=9?"9px 8px":"3px 8px"),fs=n<=9?"20px":"16px";
-  return `<div class="sd"><div class="t">${title}</div>${rows.map(r=>{const c=r.no===mh?" mh":(mode==="result"&&ord.indexOf(r.no)>=0?" win":(khs.indexOf(r.no)>=0?" kh":""));
+  return `<div class="sd${n>14?" x":""}"><div class="t">${title}</div>${rows.map(r=>{const c=r.no===mh?" mh":(mode==="result"&&ord.indexOf(r.no)>=0?" win":(khs.indexOf(r.no)>=0?" kh":""));
     const a=r.ch<=-0.10?'<span class="ar dn">▼</span>':(r.ch>=0.10?'<span class="ar">▲</span>':'<span class="ar"></span>');
     return `<div class="sr${c}" style="padding:${pad}"><span class="bd">${r.no}</span><div class="bar"><div style="width:${r.pct.toFixed(0)}%"></div></div><span class="sv" style="font-size:${fs}">${esc(r.val)}</span>${a}</div>`}).join("")}<div class="nt">${note}</div></div>`;
 }
@@ -1494,7 +1496,7 @@ function panel(v,slot,now){
   const pv=(R&&R.last&&!(mode==="result"&&R.last.rk===v.rk))?prevLine(R.last,R):"";
   if(mode==="wait"&&wb)return `<div class="p">${head}${wb}${pv}</div>`;
   if(mode==="wait")return `<div class="p">${head}<div class="wait"><span>발주 10분 전부터 배당표가 켜집니다</span><b class="cdw2" data-post="${esc(v.post)}"></b></div>${pv}</div>`;
-  return `<div class="p">${head}<div class="body"><div class="mx">${lateLabel(v,mode)}${matrix(v,mode)}</div>${side(v,mode)}</div>${pv}${bottom(v,mode)}</div>`;
+  return `<div class="p">${head}<div class="body"><div class="mx">${lateLabel(v,mode)}${matrix(v,mode,!!pv)}</div>${side(v,mode)}</div>${pv}${bottom(v,mode)}</div>`;
 }
 function opening(now){
   const ps=[S.c,S.h].filter(v=>v&&v.post&&v.post>now).sort((a,b)=>a.post-b.post);const nx=ps[0];
