@@ -47418,12 +47418,22 @@ def _nar_preload_once(ymd=None, max_races=None):
     except Exception as e:
         print("[NAR 선수집] 요청 관문 로드 실패 — 중단:", str(e)[:80])
         return st
+
+    def _wait():
+        """[2026-12-27] 분당 상한은 1분이면 풀린다 — 중단하지 않고 한 번 쉬었다 잇는다(시간·일일 상한은 종전대로 중단)."""
+        ok, why = nar_guard.wait_allow("preload", max_wait=60.0)
+        if not ok and "분당 상한" in why:
+            st["minute_wait"] = st.get("minute_wait", 0) + 1
+            time.sleep(61)
+            ok, why = nar_guard.wait_allow("preload", max_wait=60.0)
+        return ok, why
+
     venues = _nar_preload_venues()
     st["venues"] = len(venues)
     print("[NAR 선수집] 시작 · %s · 대상 경마장 %d곳(개최 여부는 조회로 판정)" % (ymd, len(venues)))
     for code, venue in venues.items():
         try:
-            ok, why = nar_guard.wait_allow("preload", max_wait=60.0)
+            ok, why = _wait()
             if not ok:
                 st["blocked"] += 1
                 print("[NAR 선수집] 🔴 중단 — 요청 제한: %s" % why)
@@ -47448,10 +47458,12 @@ def _nar_preload_once(ymd=None, max_races=None):
                     _ex = (_starters_load() or {}).get(rk) or {}
                 except Exception:
                     _ex = {}
-                if _ex.get("horses"):
+                # [2026-12-27] 키에 날짜가 없다 — 같은 경마장이 이틀 연속 열리면 어제 것을 「이미 받음」으로 보고 건너뛰어
+                #   오늘 전적이 발주 10분 전에야 들어왔다(12/27 미즈사와·사가 22경주) → 오늘 저장분일 때만 건너뛴다
+                if _ex.get("horses") and _form_is_today(_ex):
                     st["skip"] += 1                       # 🔴 이미 받은 경주는 다시 받지 않는다
                     continue
-                ok, why = nar_guard.wait_allow("preload", max_wait=60.0)
+                ok, why = _wait()
                 if not ok:
                     st["blocked"] += 1
                     print("[NAR 선수집] 🔴 중단 — 요청 제한: %s" % why)
@@ -47462,7 +47474,7 @@ def _nar_preload_once(ymd=None, max_races=None):
                     _af = (_starters_load() or {}).get(rk) or {}
                 except Exception:
                     _af = {}
-                _got = bool(_af.get("horses"))
+                _got = bool(_af.get("horses")) and _form_is_today(_af)
                 nar_guard.record(ok=_got, code=None if _got else 0)
                 if _got:
                     st["got"] += 1
@@ -47587,7 +47599,7 @@ def _jra_preload_once(ymd=None, max_races=None):
                 _ex = (_starters_load() or {}).get(rk) or {}
             except Exception:
                 _ex = {}
-            if _ex.get("horses") and _ex.get("source") == "jra":
+            if _ex.get("horses") and _ex.get("source") == "jra" and _form_is_today(_ex):   # [2026-12-27] 어제 같은 이름 경주는 「받음」이 아니다
                 st["skip"] += 1
                 _JRA_PRELOAD_STAT["skip"] += 1
                 continue                        # 🔴 이미 받은 경주는 다시 받지 않는다
