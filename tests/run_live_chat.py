@@ -34,6 +34,23 @@ ok("글 다섯 가지가 길이·금칙어를 통과", all(T))
 ok("금칙어가 들면 올리지 않는다", LC.safe("5번 추천") is None and LC.safe("회수율 100%") is None and LC.safe("가" * 201) is None)
 
 P = 1800000000.0
+LC.OBS_LOGS = os.path.join(BASE, "obs")
+os.makedirs(LC.OBS_LOGS)
+
+
+def obs(*names):
+    """OBS 기록 — 켠 직후 줄은 「User」가 없고, 줄마다 시각만 있다(12/27 방송 PC 실물 모양)."""
+    with open(os.path.join(LC.OBS_LOGS, "2026-12-26 08-53-32.txt"), "w", encoding="utf-8", newline="") as f:
+        f.write("08:53:33.178: Switched to scene '1 시작대기'\r\n" + "".join("10:01:44.420: User switched to scene '%s'\r\n" % n for n in names) + "10:18:12.752: ==== Streaming Start ====\r\n")
+
+
+ok("OBS 기록이 없으면 새 글을 올리지 않는다", LC.scene() is None and not LC.on_air("h"))
+obs()
+ok("OBS 를 켠 직후 첫 장면도 읽는다", LC.scene() == "1 시작대기" and not LC.on_air("h"))
+obs("2 본방송", "3 한국경마")
+ok("마지막 장면이 한국경마면 올리지 않는다", LC.scene() == "3 한국경마" and not LC.on_air("h"))
+obs("3 한국경마", "2 본방송")
+ok("마지막 장면이 본방송이면 지방경마만 올린다", LC.on_air("h") and not LC.on_air("c"))
 
 
 def tick(sec, w, src="oddspark"):
@@ -72,7 +89,7 @@ class Fake:
         return q, True
 
 
-def run(full=True, cancel=False, restart=False, day=0, result=True):
+def run(full=True, cancel=False, restart=False, day=0, result=True, korea=None):
     """발주 11분 전부터 20분 뒤까지 5초씩 — 결과는 발주 10분 뒤에 들어온다."""
     post = P + 86400 * day
     ymd = time.strftime("%Y_%m_%d", time.localtime(post))
@@ -87,6 +104,8 @@ def run(full=True, cancel=False, restart=False, day=0, result=True):
         json.dump({"snapshots": [dict(s, t=s["t"] + 86400 * day) for s in S]}, f)
     now = post - 660
     while now < post + 1200:
+        if korea and now == post + korea:
+            obs("2 본방송", "3 한국경마")
         if now == post - 300:
             y.q += [("a", "2", now), ("b", "5번", now), ("c", "안녕하세요", now), ("d", "6", now)]
         if now == post - 200:
@@ -114,6 +133,10 @@ ok("중간에 다시 켜져도 두 번 올리지 않는다", [t[0] for t in run(
 ok("취소 의심 경주는 침묵", run(cancel=True, day=2)[0] == [])
 ok("채팅을 못 읽은 경주는 인원을 말하지 않는다", [t[0] for t in run(full=False, day=3)[0]] == ["🙋", "📉"])
 ok("결과가 없으면 조용히 기다린다", [t[0] for t in run(result=False, day=4)[0]] == ["🙋", "📉"])
+
+ok("한국경마 화면이 나가는 동안은 침묵", run(day=5, korea=-660)[0] == [])
+obs("3 한국경마", "2 본방송")
+ok("도중에 한국경마로 바꾸면 배당 글은 없고, 참여한 분께 결과만 알린다", [t[0] for t in run(day=6, korea=-300)[0]] == ["🙋", "🏁"])
 
 out = {"now": P, "h": {"rk": "r", "post": P + 100, "talk": [{"k": "전개", "t": "x"}]}}
 LC.save_json(LB.CHAT_FILE, {"t": P - 5, "kind": "h", "items": [{"rk": "r", "k": "한 마리 고르기", "t": "참여 3명", "until": P + 100}, {"rk": "다른", "k": "x", "t": "y", "until": P + 100}]})
