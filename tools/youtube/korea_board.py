@@ -447,7 +447,7 @@ def _tips(c, now, last):
             t.append("%s 결과 %s. 분석기 추천은 빗나갔습니다.%s" % (nm, r_, "" if not ax else
                      " 중심으로 본 %s번은 %d착이었습니다." % (ax, last["result"].index(ax) + 1) if ax in last["result"] else " 중심으로 본 %s번은 3착 안에 들지 못했습니다." % ax))
     if o.get("top"):
-        t.append("초록 칸은 분석기가 고른 조합, 주황 테두리는 최근 %d분 사이 배당이 10%% 넘게 내려간 조합입니다." % (o.get("refMin") or 5))
+        t.append("금색은 첫 번째 추천, 초록은 나머지 추천입니다. 주황 테두리는 최근 %d분 사이 배당이 10%% 넘게 내려간 조합입니다." % (o.get("refMin") or 5))
         t.append("복승은 1·2등으로 들어올 두 마리를 순서 없이 맞히는 방식입니다. 배당이 낮을수록 많이 팔린 조합입니다.")
     else:
         t.append("배당과 분석은 보통 발주 25분 전부터 차례로 나옵니다." if left > 900 else "이 경주의 배당을 기다리는 중입니다. 들어오면 바로 표시합니다.")
@@ -568,9 +568,10 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .qs.many{gap:10px}.qs.many .qq{padding:10px 14px;font-size:30px}.qs.many small{font-size:17px}
 .sec .qq.h{background:#ffd23f;color:#111;font-size:inherit;margin:0}.qs .qq.h{font-size:40px}.qs.many .qq.h{font-size:30px}.qq.d{background:#1b2433;color:#7d8a9c}
 .qq small{display:block;font-size:20px;font-weight:700;opacity:.9;margin-top:2px}.qq small.dr{color:#ffd98a}
+.qq .rk{display:block;font-size:17px;font-weight:700;line-height:1.2;opacity:.85}.qq.f{background:#d6a324;color:#1c1400}.qq.f small{opacity:1}.qq.f small.dr{color:#7a1800}.qs.many .rk{font-size:15px}
 .tp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .tc{background:#1b2433;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:baseline;font-size:26px;font-weight:700}
-.tc.m{background:#17773f}.tc.dr{box-shadow:inset 0 0 0 3px #e8590c}.tc i{font-style:normal;font-size:18px;color:#93a1b5}.tc i.dr{color:#ff9a4d;font-weight:900}
+.tc b{font-weight:700}.tc.m b::before{content:"";display:inline-block;width:12px;height:22px;border-radius:4px;background:#2fb566;margin-right:10px;vertical-align:-2px}.tc.dr{box-shadow:inset 0 0 0 3px #e8590c}.tc i{font-style:normal;font-size:18px;color:#93a1b5}.tc i.dr{color:#ff9a4d;font-weight:900}
 .st{font-size:16px;color:#93a1b5;margin-left:10px}.st.w{color:#ff9a4d}
 .note{font-size:18px;color:#93a1b5;line-height:1.6}
 .wait{flex:1;display:flex;align-items:center;justify-content:center;font-size:34px;color:#93a1b5;text-align:center;line-height:1.7}
@@ -619,9 +620,9 @@ function render(){if(!S)return;const now=S.now+(Date.now()-T0)/1000;
   const top2=c.result?[c.result[0],c.result[1]].sort((a,b)=>a-b).join("+"):null;
   const O=c.odds,om={};if(O&&!O.wait&&!c.result)(O.mine||[]).forEach(m=>om[pp(m.c)]=m);
   const chs=m=>m&&m.ch!=null?((m.ch>0?'+':'')+m.ch.toFixed(0)+'%'):'';
-  let q=(c.q&&c.q.length)?'<div class="qs'+(c.q.length>5?' many':'')+'">'+c.q.map(x=>{const m=om[pp(x)];return '<div class="qq'+(top2?(pp(x)==top2?' h':' d'):'')+'">'+pp(x)+(m&&m.o?'<small class="'+(m.dr?'dr':'')+'">'+m.o.toFixed(1)+'배 '+chs(m)+'</small>':'')+'</div>'}).join("")+'</div>':'<div class="note">추천 명단 준비 중</div>';
+  let q=(c.q&&c.q.length)?'<div class="qs'+(c.q.length>5?' many':'')+'">'+c.q.map((x,i)=>{const m=om[pp(x)];return '<div class="qq'+(top2?(pp(x)==top2?' h':' d'):i==0?' f':'')+'"><span class="rk">추천 '+(i+1)+'</span>'+pp(x)+(m&&m.o?'<small class="'+(m.dr?'dr':'')+'">'+m.o.toFixed(1)+'배 '+chs(m)+'</small>':'')+'</div>'}).join("")+'</div>':'<div class="note">추천 명단 준비 중</div>';
   const qset={};(c.q||[]).forEach(x=>qset[pp(x)]=1);
-  let tp='';if(O&&!c.result){tp=O.wait?'<div class="sec"><div class="h">복승 인기 순위</div><div class="note">배당판이 다음 경주로 넘어가는 중입니다 · 잠시 뒤 표시됩니다</div></div>':(O.top&&O.top.length?'<div class="sec"><div class="h">복승 인기 순위 <span class="st'+(O.stale&&!(left<=0)?' w':'')+'">배당 '+O.hm+(left!=null&&left<=0?' · 발주 전 마지막 배당':O.stale?' · 갱신 지연':'')+(O.refMin?' · 변화는 '+O.refMin+'분 전 대비':'')+'</span></div><div class="tp">'+O.top.map(t=>'<div class="tc'+(qset[pp(t.c)]?' m':'')+(t.dr?' dr':'')+'">'+pp(t.c)+' <span>'+t.o.toFixed(1)+'<i class="'+(t.dr?'dr':'')+'"> '+chs(t)+'</i></span></div>').join("")+'</div></div>':'')}
+  let tp='';if(O&&!c.result){tp=O.wait?'<div class="sec"><div class="h">복승 인기 순위</div><div class="note">배당판이 다음 경주로 넘어가는 중입니다 · 잠시 뒤 표시됩니다</div></div>':(O.top&&O.top.length?'<div class="sec"><div class="h">복승 인기 순위 <span class="st'+(O.stale&&!(left<=0)?' w':'')+'">배당 '+O.hm+(left!=null&&left<=0?' · 발주 전 마지막 배당':O.stale?' · 갱신 지연':'')+(O.refMin?' · 변화는 '+O.refMin+'분 전 대비':'')+'</span></div><div class="tp">'+O.top.map(t=>'<div class="tc'+(qset[pp(t.c)]?' m':'')+(t.dr?' dr':'')+'"><b>'+pp(t.c)+'</b> <span>'+t.o.toFixed(1)+'<i class="'+(t.dr?'dr':'')+'"> '+chs(t)+'</i></span></div>').join("")+'</div></div>':'')}
   A.innerHTML='<div class="ph"><span class="tag">한국</span><div class="vn"><b>'+c.venue+' '+c.rno+'경주</b><span>'+(c.postHM?c.postHM+' 발주':'')+'</span></div><div class="cdw"><div class="l">'+(left!=null&&left<=0?'':'발주까지')+'</div>'+cd+'</div></div>'+
    '<div class="bd"><div class="sec"><div class="h">분석기 축 · 상대</div>'+ax+'</div><div class="sec"><div class="h">분석기 복승 추천 '+((c.q||[]).length?(c.q.length+'장'):'')+'</div>'+q+'</div>'+tp+
    (c.result?'<div class="sec"><div class="h">결과</div><div style="font-size:44px;font-weight:900">'+c.result.join(" - ")+'</div></div>':'')+
