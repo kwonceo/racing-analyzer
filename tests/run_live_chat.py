@@ -53,6 +53,12 @@ ok("마지막 장면이 한국경마면 올리지 않는다", LC.scene() == "3 �
 obs("3 한국경마", "2 본방송")
 ok("마지막 장면이 본방송이면 지방경마만 올린다", LC.on_air("h") and not LC.on_air("c"))
 
+obs("4 일본경륜")
+ok("경륜 장면이면 경륜만 올린다", [LC.on_air(k) for k in "hkc"] == [False, False, True])
+obs("경륜 본방송")
+ok("장면 이름이 겹쳐도 한 종목만", [LC.on_air(k) for k in "hkc"] == [False, False, True])
+obs("2 본방송")
+
 
 def tick(sec, w, src="oddspark"):
     return {"t": P - sec, "src": src, "win": {str(i + 1): x for i, x in enumerate(w)}, "quinella": {"1+2": 5.0, "3+4": 8.0 + sec / 100, "5+6": 9.0}}
@@ -98,9 +104,9 @@ def run(full=True, cancel=False, restart=False, day=0, result=True, korea=None):
         os.makedirs(x, exist_ok=True)
     y = Fake()
     y.full = full
-    g = LC.Game("h", y, True)
+    g = LC.Game(y, True)
     v = {"rk": "카나자와 10경주", "venue": "카나자와", "no": 10, "post": post, "n": 6, "lastT": 0, "cancel": cancel, "result": None}
-    LC.Game.view = lambda self, now, _y: dict(v, lastT=now) if now < post + 300 else None
+    LC.Game.view = lambda self, kind, now, _y: dict(v, lastT=now) if kind == "h" and now < post + 300 else None
     with open(os.path.join(LB.ODDS_DIR, ymd + "_카나자와_10경주.json"), "w", encoding="utf-8") as f:
         json.dump({"snapshots": [dict(s, t=s["t"] + 86400 * day) for s in S]}, f)
     now = post - 660
@@ -119,7 +125,7 @@ def run(full=True, cancel=False, restart=False, day=0, result=True, korea=None):
                 json.dump({"result": {"1st": 1, "2nd": 4, "3rd": 2}}, f)
             os.utime(p, (now, now))
         if restart and now == post - 100:
-            g = LC.Game("h", y, True)
+            g = LC.Game(y, True)
         g.step(now)
         now += 5
     return y.out, g
@@ -149,8 +155,8 @@ def run_k(day, scenes=("3 한국경마",), odds=None, flicker=False, both=False)
     ymd = time.strftime("%Y_%m_%d", time.localtime(post))
     obs(*scenes)
     y, clock = Fake(), {"t": 0}
-    g = LC.Game("h", y, True)
-    LC.Game.view = lambda self, now, _y: dict({"rk": "카나자와 10경주", "venue": "카나자와", "no": 10, "post": post + 60, "n": 12, "result": None}, lastT=now) if both else None
+    g = LC.Game(y, True)
+    LC.Game.view = lambda self, kind, now, _y: dict({"rk": "카나자와 10경주", "venue": "카나자와", "no": 10, "post": post + 60, "n": 12, "result": None}, lastT=now) if both and kind == "h" else None
     with open(os.path.join(LB.ODDS_DIR, ymd + "_서울_9경주.json"), "w", encoding="utf-8") as f:
         json.dump({"snapshots": [{"t": post - 900, "src": "private", "quinella": {"1+2": 5.0, "3+10": 100.0}}]}, f)
 
@@ -192,6 +198,36 @@ o, g = run_k(17, both=True)
 G = g.D["games"]
 ok("화면을 바꿔 두 경주가 함께 열리면 나중 경주로만 센다", [len(G[k]["picks"]) for k in ("서울 9경주", "카나자와 10경주")] == [0, 2])
 
+
+def run_c(day, scenes):
+    """경륜 — 지방경마 경주도 같은 시각에 있다. 나가는 장면의 종목만 올라가야 한다."""
+    post, y = P + 86400 * day, Fake()
+    ymd = time.strftime("%Y_%m_%d", time.localtime(post))
+    obs(*scenes)
+    g, mid = LC.Game(y, True), None
+    LC.Game.view = lambda self, kind, now, _y: dict({"c": {"rk": "나라 7경주", "venue": "나라", "no": 7, "n": 7}, "h": {"rk": "사가 5경주", "venue": "사가", "no": 5, "n": 9}}[kind],
+                                                    post=post, lastT=now, result=None)
+    now = post - 660
+    while now < post + 900:
+        if now == post - 300:
+            y.q += [("a", "7", now), ("b", "8", now)]                # 7명 경주라 8은 없는 번호
+        if now == post - 200:
+            mid = LB._read_json(LB.CHAT_FILE)
+        if now == post + 600:
+            p = os.path.join(LB.RES_DIR, ymd + "_나라_7경주.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({"result": {"1st": 7, "2nd": 4, "3rd": 2}}, f)
+            os.utime(p, (now, now))
+        g.step(now)
+        now += 5
+    return y.out, mid
+
+
+o, mid = run_c(20, ("4 일본경륜",))
+ok("경륜 장면이면 경륜 경주로 안내 → 결과(배당 글 없음)", [t[0] for t in o] == ["🙋", "🏁"] and all("한 명 고르기 · 나라 7R" in t for t in o) and "선수 번호" in o[0] and "1명 중 1명" in o[1])
+ok("경륜 참여 현황은 경륜 화면으로", mid["kind"] == "c" and [i["rk"] for i in mid["items"]] == ["나라 7경주"])
+ok("본방송 장면이면 같은 시각의 경륜 글은 없다", (lambda t: t and all("사가 5R" in x for x in t))(run_c(21, ("2 본방송",))[0]))
+
 out = {"now": P, "h": {"rk": "r", "post": P + 100, "talk": [{"k": "전개", "t": "x"}]}}
 LC.save_json(LB.CHAT_FILE, {"t": P - 5, "kind": "h", "items": [{"rk": "r", "k": "한 마리 고르기", "t": "참여 3명", "until": P + 100}, {"rk": "다른", "k": "x", "t": "y", "until": P + 100}]})
 LB._chat_talk(out)
@@ -200,7 +236,7 @@ out = {"now": P + 300, "h": {"rk": "r", "post": P + 400, "talk": []}}
 LB._chat_talk(out)
 ok("프로그램이 멈추면 화면에서도 사라진다", out["h"]["talk"] == [])
 
-y = LC.YouTube("h")
+y = LC.YouTube()
 y.used(9490)
 ok("하루 한도가 차면 올리지 않는다", y.send("x") is False and not y.room())
 
@@ -228,6 +264,8 @@ def http(url, data=None, headers=None, method=None):
 LC._http = http
 LC.save_json(y.quota_file, {})
 ok("일본 경마 방송의 채팅방을 고른다", y.ready() and y.chat == "H")
+TITLES = ["🔴 마감 직전, 배당이 뚝 떨어진 말은? | 한국경마·일본경마·일본경륜 AI 실시간 분석", "[LIVE] 고쿠라 경륜 배당 흐름"]
+ok("세 종목이 든 제목·경륜만 든 제목도 채팅방을 찾는다", all(LC.kind_of_title(t) in LC.KINDS for t in TITLES))
 ok("글 올리기 요청 모양", y.send("안녕") and json.loads(REQ[-1][1])["snippet"] == {"liveChatId": "H", "type": "textMessageEvent", "textMessageDetails": {"messageText": "안녕"}})
 ok("채팅 읽기 — 우리 채널 글은 빼고, 다음 자리부터 이어 읽는다", y.read() == ([("u", "5", 1800000000.0)], True) and y.page == "p2")
 ok("한도 계산(찾기 1 · 쓰기 20 · 읽기 5)", y.used() == 26)
@@ -250,7 +288,7 @@ try:
     LC.save_json(f, {"a": 1})
     ok("파일이 잠깐 잠겨도 다시 써서 저장한다", LB._read_json(f) == {"a": 1})
     BUSY[0] = 8
-    LC.Game.screen(type("G", (), {"D": {"games": {}}, "kind": "h"})(), P)
+    LC.Game.screen(type("G", (), {"D": {"games": {}}})(), P)
     ok("화면 파일이 끝내 잠겨 있어도 멈추지 않고 센다", LC.STAT.get("screen_busy") == 1)
     BUSY[0] = 8
     try:

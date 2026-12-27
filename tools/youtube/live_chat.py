@@ -7,7 +7,7 @@
   실행  python -u tools/youtube/live_chat.py             계속 돈다 · 기본은 연습(채팅에 올리지 않고 기록만)
         python tools/youtube/live_chat.py --login        유튜브 계정 연결(처음 한 번 · 공식 로그인 화면)
         python tools/youtube/live_chat.py --check        연결된 채널과 지금 방송을 확인만 한다
-        --kind c 면 경륜 방송용(기본 h = 일본 지방경마 + 한국경마 · OBS 장면을 보고 바꾼다)
+        종목은 OBS 장면을 보고 바꾼다(일본 지방경마 · 한국경마 · 경륜) — 프로그램은 하나만 켠다
   켜기  <BASE>/youtube_out/live_chat/on.txt 가 있으면 실제로 올린다. 지우면 그 즉시 멈춘다.
 
   🔒 원칙
@@ -15,7 +15,7 @@
    ② 배당·경주는 방송 화면(live_board)과 같은 함수로 읽는다 = 공식 배당만 · 화면에 나온 경주와 늘 같다
       한국경마는 8016 화면이 지금 보여 주는 값을 그대로 받는다. 발주 전 공식 배당이 없으므로 배당 숫자는 적지 않는다(단승도 거의 안 들어와 복승 움직임만)
    ③ 취소가 의심되거나 공식 배당이 멈춘 경주에는 아무것도 올리지 않는다
-      OBS 장면이 「본방송」이면 지방경마, 「한국경마」면 한국경마 새 글만 올린다. 다른 장면이면 새 글이 없다(장면 이름을 바꾸면 SCENE 도 바꾼다)
+      OBS 장면이 「본방송」이면 지방경마, 「한국경마」면 한국경마, 「경륜」이면 경륜 새 글만 올린다(경륜은 단승이 없어 고르기만). 다른 장면이면 새 글이 없다(장면 이름을 바꾸면 SCENE 도 바꾼다)
    ④ 금칙어가 하나라도 있으면 그 글을 올리지 않는다(banned) · 회원 추천은 쓰지 않는다
    ⑤ 시청자 이름은 저장하지 않는다. 하루짜리 소금을 친 표식만 두고 7일 뒤 지운다
    ⑥ 같은 글을 두 번 올리지 않는다 — 보내기 **전에** 보냈다고 적는다(못 보낸 글은 그냥 빠진다)
@@ -168,7 +168,7 @@ def find_drop(snaps, post, now):
 
 
 def kind_of_title(title):
-    """방송 제목 → 어느 종목 방송인가. 지방경마·한국경마는 한 방송이라 어느 글을 올릴지는 OBS 장면이 정한다."""
+    """방송 제목 → 어느 종목 방송인가. 세 종목을 한 방송에서 하므로 어느 글을 올릴지는 OBS 장면이 정한다."""
     t = title or ""
     if "경륜" in re.sub(r"경륜\s*[·・,/&]\s*경마", "", t) and "경마" not in re.sub(r"경륜\s*[·・,/&]\s*경마", "", t):
         return "c"
@@ -199,7 +199,8 @@ def scene():
 
 
 def on_air(kind):
-    return SCENE[kind] in (scene() or "")
+    name = scene() or ""
+    return kind == next((k for k in ("c", "k", "h") if SCENE[k] in name), None)      # 「경륜 본방송」처럼 겹쳐도 한 종목만
 
 
 # ───────── 유튜브 ─────────
@@ -223,12 +224,12 @@ def _http(url, data=None, headers=None, method=None):
         raise ApiError(e.code, reason or "")
 
 
-KINDS = {"h": ("h", "k"), "c": ("c",)}      # 한 프로그램이 맡는 종목(앞엣것 먼저)
+KINDS = ("h", "k", "c")      # 이 프로그램이 맡는 종목(채팅방은 앞엣것 먼저)
 
 
 class YouTube:
-    def __init__(self, kind):
-        self.kind, self.tok, self.chat, self.page = kind, None, None, None
+    def __init__(self):
+        self.tok = self.chat = self.page = None
         self.next_find = self.stop_until = 0
         self.quota_file = os.path.join(OUT, "quota.json")
 
@@ -274,7 +275,7 @@ class YouTube:
             self.chat, self.page, self.next_find = None, None, time.time() + 60
 
     def ready(self):
-        """지금 켜져 있는 내 방송 중 이 종목 방송의 채팅방을 잡는다."""
+        """지금 켜져 있는 내 방송의 채팅방을 잡는다."""
         now = time.time()
         if now < self.stop_until:
             return False
@@ -283,10 +284,10 @@ class YouTube:
             try:
                 r = self.call("find", "liveBroadcasts", {"part": "snippet", "broadcastStatus": "active", "broadcastType": "all", "maxResults": 10})
                 L = [(kind_of_title(i["snippet"].get("title")), i["snippet"]["liveChatId"]) for i in r.get("items") or [] if i["snippet"].get("liveChatId")]
-                c = next((cid for k in KINDS[self.kind] for kk, cid in L if kk == k), None)
+                c = next((cid for k in KINDS for kk, cid in L if kk == k), None)
                 if c != self.chat:
                     self.chat, self.page = c, None
-                    log("채팅방", "연결됨" if c else "없음(이 종목 방송이 켜져 있지 않습니다)")
+                    log("채팅방", "연결됨" if c else "없음(켜진 방송이 없습니다)")
             except (ApiError, OSError, ValueError, KeyError) as e:
                 self._bad(e, "방송 찾기")
         return bool(self.chat)
@@ -364,12 +365,12 @@ class Practice:
 
 # ───────── 진행 ─────────
 class Game:
-    def __init__(self, kind, yt, live):
-        self.kind, self.yt, self.live = kind, yt, live
+    def __init__(self, yt, live):
+        self.yt, self.live = yt, live
         self.day, self.D, self.next_read, self.moved = None, None, 0, None
 
     def path(self, ymd):
-        return os.path.join(OUT, "%s%s_%s.json" % ("" if self.live else "practice_", ymd, self.kind))
+        return os.path.join(OUT, "%s%s_h.json" % ("" if self.live else "practice_", ymd))
 
     def load(self, ymd):
         if self.day != ymd:
@@ -394,9 +395,9 @@ class Game:
         self.save()
         return ok
 
-    def view(self, now, ymd):
+    def view(self, kind, now, ymd):
         cards = LB._schedule()[0]
-        card = LB._pick(cards, self.kind, None, ymd)
+        card = LB._pick(cards, kind, None, ymd)
         return LB._race_view(card, ymd) if card else None
 
     def view_k(self, now, ymd):
@@ -447,11 +448,9 @@ class Game:
         if not self.yt.ready():
             return
         G = self.D["games"]
-        for k in KINDS[self.kind]:
-            if k == self.kind:
-                self.race(k, self.view(now, ymd), now, ymd)
-            elif on_air(k):
-                self.race(k, self.view_k(now, ymd), now, ymd)
+        for k in KINDS:
+            if k == "h" or on_air(k):
+                self.race(k, self.view_k(now, ymd) if k == "k" else self.view(k, now, ymd), now, ymd)
         self.collect(now)
         for rk, g in G.items():
             if g["done"] or now < g["post"] or (not g.get("shut") and now < g["post"] + 300):
@@ -461,7 +460,7 @@ class Game:
                 g["done"] = True
                 if o and g["picks"] and g.get("shut") and not g.get("bad"):
                     g["score"], g["order"], g["resAt"] = score(g["picks"], o), o, now
-                    self.post("result", rk, result_text(g.get("kind", self.kind), g["name"], o, g["score"]), now)
+                    self.post("result", rk, result_text(g.get("kind", "h"), g["name"], o, g["score"]), now)
                 self.save()
         if self.live:
             self.screen(now)
@@ -522,9 +521,9 @@ class Game:
         self.save()
 
     def screen(self, now):
-        items = []
+        items, kind = [], "c" if on_air("c") else "h"
         for rk, g in self.D["games"].items():
-            if g.get("kind", self.kind) != self.kind:      # 한국경마 참여 현황은 8014 화면에 띄우지 않는다
+            if g.get("kind", "h") != kind:                 # 8014 의 지방경마·경륜 화면 중 나가고 있는 쪽 것만(한국경마는 8016 이라 없다)
                 continue
             if not g["done"] and now < g["post"]:
                 c = {}
@@ -534,13 +533,13 @@ class Game:
                 shut = now >= g["post"] - CLOSE_BEFORE
                 t = ("참여 %d명 · %s" % (len(g["picks"]), top) if top else ("" if shut else "3착 안에 들 것 같은 번호 하나를 채팅에 적어 주세요"))
                 if t:
-                    items.append({"rk": rk, "k": W[self.kind]["one"] + (" 마감" if shut else ""), "t": t, "until": g["post"]})
+                    items.append({"rk": rk, "k": W[kind]["one"] + (" 마감" if shut else ""), "t": t, "until": g["post"]})
             elif g.get("score") and now - g["resAt"] < 300:
                 s = g["score"]
-                items.append({"rk": None, "k": W[self.kind]["one"] + " 결과", "until": g["resAt"] + 300,
+                items.append({"rk": None, "k": W[kind]["one"] + " 결과", "until": g["resAt"] + 300,
                               "t": "%s %s · %d명 중 %d명이 3착 안" % (g["name"], "-".join(map(str, g["order"])), s["n"], s["in3"])})
         try:
-            save_json(SCREEN_FILE, {"t": now, "kind": self.kind, "items": items, "stat": STAT})
+            save_json(SCREEN_FILE, {"t": now, "kind": kind, "items": items, "stat": STAT})
         except PermissionError:                          # 화면 표시만 다음 차례로 늦어진다 — 채팅 글은 멈추지 않는다
             hit("screen_busy")
 
@@ -600,11 +599,11 @@ def login():
     if not r.get("refresh_token"):
         return log("열쇠를 받지 못했습니다. 다시 해 주세요.")
     save_json(TOKEN_FILE, {"refresh_token": r["refresh_token"]})
-    check("h")
+    check()
 
 
-def check(kind):
-    y = YouTube(kind)
+def check():
+    y = YouTube()
     try:
         r = y.call("find", "channels", {"part": "snippet", "mine": "true"})
         log("연결된 채널:", ", ".join(i["snippet"]["title"] for i in r.get("items") or []) or "없음")
@@ -619,24 +618,23 @@ def check(kind):
 
 
 def main(argv):
-    kind = "c" if "--kind" in argv and argv[argv.index("--kind") + 1:][:1] == ["c"] else "h"
     if "--login" in argv:
         return login()
     if "--check" in argv:
-        return check(kind)
+        return check()
     # 두 개가 같이 돌면 글이 두 번 올라간다 — 포트 하나를 잡아 막는다
     lock = socket.socket()
     if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
         lock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
     try:
-        lock.bind(("127.0.0.1", 8017 if kind == "h" else 8018))
+        lock.bind(("127.0.0.1", 8017))
     except OSError:
         return log("이미 돌고 있습니다")
     g, was = None, None
     while True:
         live = os.path.exists(ON_FILE)
         if live != was:
-            was, g = live, Game(kind, YouTube(kind) if live else Practice(), live)
+            was, g = live, Game(YouTube() if live else Practice(), live)
             log("채팅 올리기 켜짐" if live else "연습 중 — 채팅에 올리지 않습니다")
         try:
             g.step(time.time())
