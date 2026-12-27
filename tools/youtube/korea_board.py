@@ -328,12 +328,20 @@ def _odds_view(oh, picks):
             "top": top, "mine": mine, "move": ({"h": mv[0][2], "n": mv[0][0], "of": mv[0][1]} if mv else None), "refMin": (round((t1 - float(ref[-1].get("t") or 0)) / 60) if ref else None)}
 
 
+def _axis_of(q):
+    """축·상대를 화면에 보이는 복승 명단에서 뽑는다 — 규칙은 app._summary_box 와 같다(가장 많이 든 말 · 같으면 먼저 나온 말).
+    [2026-12-27 서울 2R] 저장된 축은 장수를 줄이기 전 명단에서 뽑혀, 보이는 3장 어디에도 없는 3번이 축으로 나왔다."""
+    hs = [h for c in q for h in c]
+    if not hs:
+        return None, []
+    axis = max(hs, key=lambda h: (hs.count(h), -hs.index(h)))
+    return axis, [h for h in dict.fromkeys(hs) if h != axis][:3]
+
+
 def _picks(an):
     cp = (an or {}).get("corePicks") or {}
     q = [p for p in (_pair(c) for c in ((cp.get("displayedCombos") or {}).get("quinellas") or [])) if p]
-    sb = cp.get("summaryBox") or {}
-    axis = sb.get("axis")
-    partners = [x for x in (sb.get("partners") or sb.get("opponents") or []) if x != axis][:3]
+    axis, partners = _axis_of(q)
     return {"q": q, "axis": axis, "partners": partners, "facts": OF.facts(an, korea=True) if q and FACTS_ON else None, "at": str((cp.get("displayedCombos") or {}).get("at") or "")}
 
 
@@ -366,6 +374,7 @@ def _pick_load(ymd):
             pass
         return
     for k, v in got.items():
+        v["axis"], v["partners"] = _axis_of(v["q"])
         _PICK_LAST.setdefault(k, v)
     STAT["pick_restored"] = STAT.get("pick_restored", 0) + len(got)
 

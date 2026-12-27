@@ -67,6 +67,10 @@ r = at(boot(), POST + 900)
 ck("파일이 없으면 종전대로 발주 뒤 명단은 세지 않는다", r["tally"]["n"] == 0 and r["noPick"] == 1)
 ck("발주 뒤에 생긴 명단은 파일로 저장하지 않는다", not os.path.exists(F))
 
+# [12/27 서울 2R] 저장된 축 3번이 보이는 3장 어디에도 없었다 — 축·상대는 보이는 명단에서 뽑는다
+pk = m._picks({"corePicks": {"displayedCombos": {"quinellas": [[6, 10], [5, 6], [5, 10]]}, "summaryBox": {"axis": 3, "partners": [6, 10, 5]}}})
+ck("축·상대가 화면에 보이는 추천 안의 말이다", pk["axis"] == 6 and pk["partners"] == [10, 5])
+
 open(F, "w").write('{"서울 1')
 m = boot()
 r = at(m, POST + 900)
