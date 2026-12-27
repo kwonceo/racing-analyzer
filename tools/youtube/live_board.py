@@ -31,6 +31,7 @@ from urllib.parse import urlparse, parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import waiting_content as WC  # noqa: E402
+import overlay_facts as OF  # noqa: E402
 
 BASE = os.environ.get("LIVE_BOARD_BASE") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # 미리보기: 원본 폴더 코드를 운영 데이터로 띄울 때
 ODDS_DIR = os.path.join(BASE, "data", "odds_history")
@@ -41,6 +42,7 @@ PORT = int(os.environ.get("LIVE_BOARD_PORT", "8014"))
 CHANNEL = os.environ.get("LIVE_BOARD_CHANNEL", "").strip()
 CHANNEL_FILE = os.path.join(BASE, "youtube_out", "channel.txt")   # 채널 이름 한 줄 — 넣으면 재시작 없이 바로 화면에 나온다(없으면 숨김)
 SHOW_PICKS = True            # 대표 「최초에는 픽을 맛보기로 띄운다」 · 끄려면 False
+SHOW_FACTS = os.environ.get("LIVE_BOARD_FACTS", "1") != "0"   # 아래 줄에 오버레이 분석(유력마·복병·신호)을 함께 보인다(2026-12-27 대표)
 HOLD_AFTER_POST = 300        # 발주 뒤 결과까지 이 시간(초) 동안 그 경주를 유지
 ACTIVE_BEFORE = 600          # 발주 이 시간(초) 전부터 배당표를 켠다(그 전은 대기 장면)
 
@@ -201,7 +203,8 @@ def _alog_picks(rk, ymd):
         return None
     # 대표 2026-12-25 「일본 경마·경륜도 한국처럼 배당 밑에 추천 마권」 — trio·src 를 실어 격자표 아래 마권 줄로 낸다
     return {"axis": kh[0] if kh else None, "pair": pair, "rec": rec, "trio": trio, "kh": khs,
-            "src": "member" if ms is not None else "judge"}
+            "src": "member" if ms is not None else "judge",
+            "facts": OF.facts(d) if SHOW_FACTS else None}
 
 
 def _combos(lst, n):
@@ -1251,6 +1254,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .sv{width:64px;text-align:right;font-weight:700}.ar{width:18px;font-size:16px;color:#7d8a9c}.ar.dn{color:#f2a516}
 .bt{height:112px;flex-shrink:0;padding:0 28px;display:flex;align-items:center;gap:20px;border-top:1px solid #233047}
 .bt .k{font-size:18px;color:#93a1b5}.bt .v{font-size:30px;font-weight:700}.bt .v em{font-style:normal;color:#ffd23f}.bt .r{margin-left:auto;font-size:15px;color:#93a1b5}
+.fct{margin-left:auto;flex:none;text-align:right;line-height:1.35}.fct div{display:flex;gap:16px;justify-content:flex-end;font-size:20px;color:#93a1b5}.fct b{font-size:25px;color:#8fb7ff}.fct b.d{color:#d79bff}.fct i{font-style:normal;font-size:17px;color:#93a1b5}
 .bt.money{background:#f2a516;color:#1a1205;border:0;gap:18px}.bt.money b{font-size:32px;font-weight:900;display:block}.bt.money span{font-size:19px;font-weight:700}
 .bt.res{background:#1d2a40;border-top:1px solid #2e3f5c;gap:24px}.bt.res .o{font-size:40px;font-weight:900;color:#ffd23f}.bt.res .q{font-size:24px;font-weight:700}
 .bt.res .pr{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px}.bt.res .pr span{font-size:17px;color:#93a1b5}.bt.res .pr b{font-size:20px}
@@ -1419,10 +1423,15 @@ function bottom(v,mode){
       if(e.phase.startsWith("T-")){if(e.qAdd.length)p.push("복승 <em>"+e.qAdd.map(esc).join(" · ")+"</em>");if(e.tAdd.length)p.push("삼복승 <em>"+e.tAdd.map(esc).join(" · ")+"</em>")}
       else{if(e.qAdd.length)p.push("추가 <em>"+e.qAdd.map(esc).join(" · ")+"</em>");if(e.tAdd.length)p.push("삼복승 추가 <em>"+e.tAdd.map(esc).join(" · ")+"</em>");if(e.qDel.length)p.push("제외 <s>"+e.qDel.map(esc).join(" · ")+"</s>");if(e.tDel.length)p.push("삼복승 제외 <s>"+e.tDel.map(esc).join(" · ")+"</s>")}
       return `<span class="ln"><i>${esc(e.hm)} ${e.phase.startsWith("T-")?"정식":("변경"+(chg.length>1?" "+chg.length+"회째":""))}</i>${p.join("  ")}</span>`}).join("");
-    return `<div class="bt"><div class="snt"><span class="k">회원 카톡 발송 기록 · 나간 즉시 이 화면에 표시</span>${ln}</div><span class="r">공식 공개 배당 기준</span></div>`}
+    return `<div class="bt"><div class="snt"><span class="k">회원 카톡 발송 기록 · 나간 즉시 이 화면에 표시</span>${ln}</div>${factsBox(v)||`<span class="r">공식 공개 배당 기준</span>`}</div>`}
   let pk="";if(v.picks&&(v.picks.axis||v.picks.pair)){pk=`<span class="k">분석기 맛보기</span>`+(v.picks.axis?`<span class="v">축 <em>${esc(v.picks.axis)}번</em></span>`:"")+(v.picks.pair?`<span class="v">복승 <em>${esc(v.picks.pair.join("-"))}</em></span>`:"")}
-  return `<div class="bt">${pk}<span class="r">공식 공개 배당 기준</span></div>`;
+  return `<div class="bt">${pk}${factsBox(v)||`<span class="r">공식 공개 배당 기준</span>`}</div>`;
 }
+// [2026-12-27 대표] 오버레이 분석 요약 — 저장된 값만(배당 숫자 없음 · 이 화면은 공식 배당만 낸다)
+function factsBox(v){const f=v.picks&&v.picks.facts;if(!f)return "";
+  const a=`<span>유력 <b>${f.key.map(esc).join("·")}</b></span>`+(f.dark.length?`<span>복병 <b class="d">${f.dark.map(d=>esc(d.h)).join("·")}</b></span>`:"");
+  const b=[f.sig!=null?`신호 ${esc(f.sig)}개`:"",f.conf!=null?`확신도 ${esc(f.conf)}점`:"",f.noForm?"지난 성적 없음":""].filter(x=>x).join(" · ");
+  return `<div class="fct"><div>${a}</div><i>${b}</i></div>`}
 function who(e){return e.src==="member"?"회원 추천":"분석기 추천"}   // 카톡이 안 나간 경주는 「회원 추천」이라 부르지 않는다
 function hitLine(e){const p=[];
   if(e.qHit)p.push(`<span>복승</span><b>${esc(e.qHit)}</b>${e.qPay?`<i>${esc(e.qPay)}배</i>`:""}`);
