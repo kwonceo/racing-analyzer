@@ -38,18 +38,35 @@ CYCLE = {"source": "keirin", "lineGroups": [[1, 5], [3, 2], [4]], "horses": [
 RES = [{"venue": "미즈사와", "no": 2, "order": [2, 4, 5], "resPay": 17.4, "hit": False, "hasPicks": True, "src": "member"},
        {"venue": "미즈사와", "no": 1, "order": [5, 2, 9], "resPay": None, "hit": True, "hasPicks": True, "src": "judge"}]
 
-h = WC.preview("h", "미즈사와 5R", HORSE, {"1+3": 3.4, "2+4": 80.0})
-ok("경마 예상문 여섯 줄", names(h) == ["전개", "요즘 성적", "막판 힘", "오름세", "살필 점", "현재 배당"])
-ok("전개는 선행 번호를 그대로", "1·3번" in h["rows"][0][1])
-ok("현재 배당은 가장 낮은 복승", "1-3번 3.4배" in h["rows"][-1][1])
-c = WC.preview("c", "오가키 1R", CYCLE)
+W, W5 = {"1": 2.0, "2": 9.0, "3": 3.0}, {"1": 2.0, "2": 14.0, "3": 3.0}
+h = WC.comment("미즈사와 5R", HORSE, {"1+3": 3.4, "2+4": 80.0, "4+5": 90.0})
+R = {r["no"]: r for r in h["rows"]}
+ok("경마 예상평 — 전개는 앞자리 번호를 그대로", "1·3번" in h["lead"] and h["sub"] == "미즈사와 5R · 1600m")
+ok("배당 줄은 가장 낮은 복승", "1-3번" in h["lines"][0][1] and "3.4배" in h["lines"][0][1])
+ok("단승이 크게 내린 말을 적는다", "2번 단승 14.0 → 9.0배" in WC._odds_line({"1+3": 3.4}, W, W5) and "단승" not in WC._odds_line({"1+3": 3.4}, W, W))
+ok("강점·조심할 점은 그 말의 기록에서", "막판 스피드 1위" in R[1]["good"] and R[4]["good"].startswith("최근 9-9-9") and "직전 7착" not in R[2]["bad"])
+D = copy.deepcopy(HORSE)
+D["trackCond"] = "不良"
+D["horses"][0].update(debaPastPlacings=[2, 1, 3], debaPastDistances=[1600, 1600, 1400], debaPastTrackConds=["重", "良", "不良"], debaPastPops=[5, 4, 6],
+                      debaPastDates=["26.09.01"], jockeyDistRate=43.3)
+g, b = WC._notes(1, D["horses"][0], D, {}, True, WC.datetime.date(2026, 12, 27))
+g = [t for _w, t in g]
+ok("거리·젖은 주로·기수·인기 문구", {"이 거리 2번 중 2번 2착 안", "젖은 주로 2번 모두 3착 안", "기수 3착 안 43%", "인기보다 잘 뛴 경주 3번"} <= set(g))
+ok("앞자리 경쟁·오랜만의 출전", b == ["앞자리 경쟁이 심함", "117일 만의 출전"])
+D["horses"][0]["debaPastTrackConds"] = ["重"]
+ok("길이가 다른 기록끼리는 견주지 않는다", not any("젖은" in t for _w, t in WC._notes(1, D["horses"][0], D, {}, False, WC.datetime.date(2026, 12, 27))[0]))
+f = WC.comment("a", HORSE, facts={"key": [4], "dark": [{"h": 2}]})
+ok("배당표가 켜진 뒤에는 유력 → 복병 순", [(r["no"], r["tag"]) for r in f["rows"][:2]] == [(4, "유력"), (2, "복병")])
+ok("배당에서 빠진 말(취소)은 뺀다", 5 not in [r["no"] for r in WC.comment("a", HORSE, {"1+2": 3.0, "3+4": 9.0})["rows"]])
+c = WC.preview("오가키 1R", CYCLE)
 ok("경륜 예상문", names(c) == ["전개", "라인", "득점", "연대율"] and "1-5 / 3-2" in c["rows"][1][1])
 
 x = copy.deepcopy(HORSE)
 for y in x["horses"]:
     y.pop("styleType"), y.pop("last3fList")
-ok("값이 없으면 그 줄이 빠진다", names(WC.preview("h", "a", x)) == ["요즘 성적", "오름세", "살필 점"])
-ok("빈 출전표·두 마리는 None", WC.preview("h", "a", None) is None and WC.field_table("h", "a", {"horses": HORSE["horses"][:2]}) is None)
+z = WC.comment("a", x)
+ok("값이 없으면 그 조각이 빠진다", z["lead"] is None and z["lines"] == [] and "막판" not in json.dumps(z, ensure_ascii=False))
+ok("빈 출전표·두 마리는 None", WC.comment("a", None) is None and WC.field_table("h", "a", {"horses": HORSE["horses"][:2]}) is None)
 ok("성적이 하나도 없으면 출전표도 뺀다", WC.field_table("h", "a", {"horses": [{"no": i} for i in range(1, 6)]}) is None)
 
 r = WC.results("h", RES)
@@ -82,7 +99,7 @@ P = [p for k, rec in (("h", HORSE), ("c", CYCLE)) for p in WC.pages(k, "미즈�
 txt = json.dumps(P, ensure_ascii=False)
 ok("방송 금칙어 없음", LB._scrub(copy.deepcopy(P)) == P)
 ok("축·추천 조합이 새지 않는다", not re.search(r"축|유력|keyHorses", txt))
-ok("일정이 없어도 보는 법은 나온다", [p["title"] for p in WC.pages("c")] == ["경륜 이렇게 보세요"])
+ok("보는 법 설명은 없앴다", WC.pages("c") == [] and "보세요" not in txt)
 
 now = time.time()
 json.dump({"미즈사와 5경주": dict(HORSE, t=now), "미즈사와 6경주": dict(HORSE, t=now - 86400 * 1.01), "오가키 1경주": dict(CYCLE, t=now)},
@@ -91,6 +108,20 @@ ok("오늘 출전표만 쓴다", bool(LB._starters("미즈사와 5경주", "h"))
 ok("종목이 다른 출전표는 버린다", LB._starters("오가키 1경주", "h") is None and bool(LB._starters("오가키 1경주", "c")))
 ok("경마가 경륜 칸을 쓰지 않는다(기본값)", LB.SOLO_H is False)
 os.makedirs(os.path.dirname(LB.SCHED_FILE), exist_ok=True)
+
+# 화면 하나 = 종목 하나(2026-12-27 대표) — 실제 state() 로 본다
+json.dump({"ymd": time.strftime("%Y%m%d"), "tracks": [
+    {"venue": "미즈사와", "sport": "horse", "category": "japan_local", "races": [{"raceNo": 5, "postTime": "", "postEpoch": now + 1500}]},
+    {"venue": "오가키", "sport": "cycle", "races": [{"raceNo": 1, "postTime": "", "postEpoch": now + 1500}]}]}, open(LB.SCHED_FILE, "w", encoding="utf-8"))
+sh, sc, sb = LB.state({"kind": ["h"]}), LB.state({"kind": ["c"]}), LB.state({})
+ok("지방경마 화면에는 경륜이 없다", sh["c"] is None and sh["h"]["rk"].startswith("미즈사와") and "오가키" not in json.dumps(sh, ensure_ascii=False) and all(v["kind"] == "h" for v in sh["venues"]))
+ok("경륜 화면에는 지방경마가 없다", sc["h"] is None and sc["c"]["rk"].startswith("오가키") and "미즈사와" not in json.dumps(sc, ensure_ascii=False))
+V = {"rk": "미즈사와 5경주", "venue": "미즈사와", "no": 5, "post": now + 1500, "picks": {"facts": {"key": [4, 2], "dark": []}}}
+tags = lambda v: [r["no"] for r in LB._comment(v, now)["rows"] if r["tag"]]
+ok("추천이 이미 있어도 10분 전까지는 숨긴다", tags(V) == [] and tags(dict(V, post=now + 500)) == [4, 2])
+ok("종목을 안 정하면 둘 다(캡처·감시용)", bool(sb["c"] and sb["h"]))
+ok("옆 칸은 그 경주의 예상평", sh["side"]["no"] == 5 and sh["cW"][0]["type"] == "yp" and sc["side"]["no"] == 1 and sc["hW"][0]["title"] == "예상평")
+ok("발주 10분 전까지는 유력·복병 표시를 넣지 않는다", not any(r["tag"] for p in sh["cW"] for r in p["rows"]))
 
 
 def cycle_none(**kw):
@@ -120,6 +151,35 @@ def no_race(reply):
 
 ok("정상 응답의 빈 목록 = 개최 없음", no_race({"RaceList": []}) is True)
 ok("점검·차단·다른 날짜 목록 = 모름", not any(map(no_race, [ValueError("점검"), {}, None, {"RaceList": None}, {"RaceList": [{"kaisaiDate": "20261225"}]}])))
+
+# 아침 선수집 — 어제 같은 이름 경주의 전적을 「이미 받음」으로 보지 않는다(app.py 원문을 그대로 돌린다)
+_pre = re.search(r"^def _nar_preload_once\(.*?(?=^\S)", _src, re.S | re.M).group(0)
+_day = re.search(r"^def _form_is_today\(.*?(?=^\S)", _src, re.S | re.M).group(0)
+
+
+def preload(t, waits=("ok",)):
+    import types
+    got, w, db = [], list(waits), {"미즈사와 1경주": {"horses": [1], "t": t}}
+    ng = types.ModuleType("nar_guard")
+    ng.wait_allow = lambda *a, **k: (lambda x: (x == "ok", x))(w.pop(0) if len(w) > 1 else w[0])
+    ng.record = lambda **k: None
+    sys.modules["nar_guard"] = ng
+    tm = types.SimpleNamespace(time=time.time, strftime=time.strftime, localtime=time.localtime, sleep=lambda n: None)
+    g = {"time": tm, "print": lambda *a: None, "FORM_DAY_GUARD": True, "_nar_preload_venues": lambda: {"11": "미즈사와"},
+         "_nar_race_list": lambda c, y: [{"raceNo": 1}], "_multi_key": lambda v, n: "%s %d경주" % (v, n), "_starters_load": lambda: db,
+         "_nar_autocollect_form": lambda rk, c, y, n: (got.append(rk), db.update({rk: {"horses": [1], "t": time.time()}}))}
+    exec(_day + _pre, g)
+    try:
+        st = g["_nar_preload_once"]("20261227")
+    finally:
+        sys.modules.pop("nar_guard")
+    return got, st
+
+
+ok("어제 전적이면 다시 받는다", preload(time.time() - 86400 * 1.01)[0] == ["미즈사와 1경주"])
+ok("오늘 전적이면 다시 받지 않는다", preload(time.time())[0] == [])
+ok("분당 상한이면 쉬었다 잇는다", preload(1.0, ("ok", "분당 상한 30 도달", "ok"))[0] == ["미즈사와 1경주"])
+ok("일일 상한이면 멈춘다", preload(1.0, ("ok", "일일 상한 800 도달"))[1]["blocked"] == 1)
 
 print("\n%s · 실패 %d" % ("통과" if not BAD else "🔴 실패", len(BAD)))
 sys.exit(1 if BAD else 0)
