@@ -7,14 +7,15 @@
   실행  python -u tools/youtube/live_chat.py             계속 돈다 · 기본은 연습(채팅에 올리지 않고 기록만)
         python tools/youtube/live_chat.py --login        유튜브 계정 연결(처음 한 번 · 공식 로그인 화면)
         python tools/youtube/live_chat.py --check        연결된 채널과 지금 방송을 확인만 한다
-        --kind c 면 경륜 방송용(기본 h = 일본 지방경마)
+        --kind c 면 경륜 방송용(기본 h = 일본 지방경마 + 한국경마 · OBS 장면을 보고 바꾼다)
   켜기  <BASE>/youtube_out/live_chat/on.txt 가 있으면 실제로 올린다. 지우면 그 즉시 멈춘다.
 
   🔒 원칙
    ① 유튜브 공식 API 만 쓴다. 열쇠 파일은 저장소 밖(~/.racing_live_chat)에 둔다 — 화면·로그에 찍지 않는다
    ② 배당·경주는 방송 화면(live_board)과 같은 함수로 읽는다 = 공식 배당만 · 화면에 나온 경주와 늘 같다
+      한국경마는 8016 화면이 지금 보여 주는 값을 그대로 받는다. 발주 전 공식 배당이 없으므로 배당 숫자는 적지 않는다(단승도 거의 안 들어와 복승 움직임만)
    ③ 취소가 의심되거나 공식 배당이 멈춘 경주에는 아무것도 올리지 않는다
-      OBS 에 「본방송」 장면이 나갈 때만 새 글을 올린다(한 방송에서 한국경마 화면으로 바꾸기 때문 · 장면 이름을 바꾸면 SCENE 도 바꾼다)
+      OBS 장면이 「본방송」이면 지방경마, 「한국경마」면 한국경마 새 글만 올린다. 다른 장면이면 새 글이 없다(장면 이름을 바꾸면 SCENE 도 바꾼다)
    ④ 금칙어가 하나라도 있으면 그 글을 올리지 않는다(banned) · 회원 추천은 쓰지 않는다
    ⑤ 시청자 이름은 저장하지 않는다. 하루짜리 소금을 친 표식만 두고 7일 뒤 지운다
    ⑥ 같은 글을 두 번 올리지 않는다 — 보내기 **전에** 보냈다고 적는다(못 보낸 글은 그냥 빠진다)
@@ -55,6 +56,8 @@ RESULT_WAIT = 3 * 3600   # 이 시간이 지나도 결과가 없으면(취소 �
 # 배당 변화 문턱 — 12/21~26 지방경마 288경주 소급: 75경주(26%)에서 한 번. 그중 15번은 마감 때 절반 넘게 되돌아갔다
 DROP_MIN, DROP_MAX_ODDS, DROP_FROM, DROP_TO = 0.35, 30.0, 180, 60
 DROP_BASE = (240, 420)   # 비교하는 옛 값 = 4~7분 전 공식 틱
+KOREA_STATE = "http://127.0.0.1:%s/api/state" % os.environ.get("KOREA_BOARD_PORT", "8016")
+KOREA_REF_MAX = 8        # 한국 배당판이 이 분보다 오래전 값과 비교한 것이면 알리지 않는다
 
 # 유튜브 하루 한도 10,000 (읽기 5 · 쓰기 20 · 방송 찾기 1, 태평양시 자정에 새로 시작)
 COST = {"read": 5, "write": 20, "find": 1}
@@ -63,6 +66,7 @@ MAX_LEN = 200
 BANNED = LB.BANNED + ["추천", "적중", "베팅하", "구매", "토토", "당첨금"]
 STAT = {}
 W = {"h": {"one": "한 마리 고르기", "who": "말", "sub": "마"}, "c": {"one": "한 명 고르기", "who": "선수", "sub": "선수"}}
+W["k"] = W["h"]
 
 
 def hit(k, n=1):
@@ -100,6 +104,12 @@ def open_text(kind, name, post):
 def drop_text(name, d):
     return safe("📉 배당 변화 · %s · %s번 단승 %.1f배 → %.1f배 (약 %d분 사이, 공식 배당) · 돈이 몰렸다는 뜻이고 들어온다는 뜻은 아닙니다"
                 % (name, d["no"], d["old"], d["new"], d["min"]))
+
+
+def move_text(name, m, ref):
+    """한국경마 — 방송 화면 아래 줄과 같은 말. 배당 숫자는 적지 않는다."""
+    return safe("📉 배당 변화 · %s · %s번이 들어간 주요 복승 %d개 중 %d개가 약 %d분 사이 10%% 넘게 내려갔습니다 · 돈이 몰렸다는 뜻이고 들어온다는 뜻은 아닙니다"
+                % (name, m["h"], m["of"], m["n"], ref))
 
 
 def score(picks, order):
@@ -151,7 +161,7 @@ def find_drop(snaps, post, now):
 
 
 def kind_of_title(title):
-    """방송 제목 → 어느 화면 방송인가. 한국경마 방송에는 일본 경주 글을 올리지 않는다."""
+    """방송 제목 → 어느 종목 방송인가. 지방경마·한국경마는 한 방송이라 어느 글을 올릴지는 OBS 장면이 정한다."""
     t = title or ""
     if "경륜" in re.sub(r"경륜\s*[·・,/&]\s*경마", "", t) and "경마" not in re.sub(r"경륜\s*[·・,/&]\s*경마", "", t):
         return "c"
@@ -160,7 +170,7 @@ def kind_of_title(title):
     return "h"
 
 
-SCENE = {"h": "본방송", "c": "경륜"}      # OBS 장면 이름에 이 말이 있을 때만 새 글을 올린다
+SCENE = {"h": "본방송", "c": "경륜", "k": "한국경마"}      # OBS 장면 이름에 이 말이 있을 때만 새 글을 올린다
 OBS_LOGS = os.path.join(os.environ.get("APPDATA") or "", "obs-studio", "logs")
 _SCENE_LINE = re.compile(r"witched to scene '(.*)'\s*$", re.M)
 _SCENE = {"key": None, "name": None}
@@ -204,6 +214,9 @@ def _http(url, data=None, headers=None, method=None):
         except Exception:
             reason = ""
         raise ApiError(e.code, reason or "")
+
+
+KINDS = {"h": ("h", "k"), "c": ("c",)}      # 한 프로그램이 맡는 종목(앞엣것 먼저)
 
 
 class YouTube:
@@ -262,8 +275,8 @@ class YouTube:
             self.next_find = now + 300
             try:
                 r = self.call("find", "liveBroadcasts", {"part": "snippet", "broadcastStatus": "active", "broadcastType": "all", "maxResults": 10})
-                c = next((i["snippet"]["liveChatId"] for i in r.get("items") or []
-                          if i["snippet"].get("liveChatId") and kind_of_title(i["snippet"].get("title")) == self.kind), None)
+                L = [(kind_of_title(i["snippet"].get("title")), i["snippet"]["liveChatId"]) for i in r.get("items") or [] if i["snippet"].get("liveChatId")]
+                c = next((cid for k in KINDS[self.kind] for kk, cid in L if kk == k), None)
                 if c != self.chat:
                     self.chat, self.page = c, None
                     log("채팅방", "연결됨" if c else "없음(이 종목 방송이 켜져 있지 않습니다)")
@@ -346,7 +359,7 @@ class Practice:
 class Game:
     def __init__(self, kind, yt, live):
         self.kind, self.yt, self.live = kind, yt, live
-        self.day, self.D, self.next_read = None, None, 0
+        self.day, self.D, self.next_read, self.moved = None, None, 0, None
 
     def path(self, ymd):
         return os.path.join(OUT, "%s%s_%s.json" % ("" if self.live else "practice_", ymd, self.kind))
@@ -379,6 +392,35 @@ class Game:
         card = LB._pick(cards, self.kind, None, ymd)
         return LB._race_view(card, ymd) if card else None
 
+    def view_k(self, now, ymd):
+        """8016 한국경마 화면이 지금 보여 주는 경주. 못 받거나, 배당이 아직 없거나 늦거나, 앞 경주 배당이 떠 있으면(wait) 올리지 않는다."""
+        try:
+            with urllib.request.urlopen(KOREA_STATE, timeout=5) as r:
+                d = json.loads(r.read().decode("utf-8"))
+        except (OSError, ValueError):
+            hit("korea_fail")
+            return None
+        c = d.get("cur")
+        if not c or not c.get("post") or d.get("ymd") != ymd:
+            return None
+        o = c.get("odds") or {}
+        bad = not o.get("top") or o.get("wait") or o.get("stale")
+        S = [s for s in self.snaps(c["rk"], ymd) or [] if s.get("quinella") and (s.get("t") or 0) <= now]
+        nos = [int(x) for k in (S[-1]["quinella"] if S else {}) for x in re.findall(r"\d+", str(k))]
+        return {"rk": c["rk"], "venue": c["venue"], "no": c["rno"], "post": c["post"], "n": max(nos or [0]), "lastT": None if bad else o.get("t"),
+                "result": c.get("result"), "move": None if bad else o.get("move"), "ref": o.get("refMin")}
+
+    def find_move(self, v):
+        """한국경마 — 주요 복승의 절반 넘게 10%+ 내려간 말. 다음 배당에서도 같은 말이어야 한다(한 번 튄 값은 뺀다)."""
+        m, was = v.get("move"), self.moved
+        if not m or not v.get("ref") or v["ref"] > KOREA_REF_MAX:
+            self.moved = None
+            return None
+        if was and was[:2] == (v["rk"], m["h"]):
+            return m if v["lastT"] > was[2] else None
+        self.moved = (v["rk"], m["h"], v["lastT"])
+        return None
+
     def snaps(self, rk, ymd):
         return (LB._read_json(os.path.join(LB.ODDS_DIR, "%s_%s.json" % (ymd, rk.replace(" ", "_")))) or {}).get("snapshots")
 
@@ -398,27 +440,11 @@ class Game:
         if not self.yt.ready():
             return
         G = self.D["games"]
-        v = self.view(now, ymd)
-        if v:
-            left, rk = v["post"] - now, v["rk"]
-            name = "%s %sR" % (v["venue"], v["no"])
-            good = (0 < left <= LB.ACTIVE_BEFORE and not v.get("cancel") and not v.get("result") and (v.get("n") or 0) >= 5
-                    and v.get("lastT") and now - v["lastT"] <= TICK_FRESH)
-            if good and not on_air(self.kind):        # 다른 화면(한국경마 등)이 나가는 중 — 새 글은 없다. 이미 연 고르기의 결과만 알린다
-                good = False
-                hit("scene_off")
-            g = G.get(rk)
-            if good and g is None and left >= CLOSE_BEFORE + MIN_PLAY and self.yt.room():
-                g = G[rk] = {"name": name, "n": v["n"], "post": v["post"], "at": now, "picks": {}, "done": False}
-                if not self.post("open", rk, open_text(self.kind, name, v["post"]), now):
-                    g["done"] = True                  # 안내가 안 나갔으면 고르기도 없다
-                    self.save()
-            elif g and not g["done"] and now < g["post"] - CLOSE_BEFORE:
-                g["post"] = v["post"]                 # 발주가 늦춰지면 마감도 따라간다
-            if good and self.kind == "h" and DROP_TO <= left <= DROP_FROM and not any(s["what"] == "drop" and s["rk"] == rk for s in self.D["sent"]):
-                d = find_drop(self.snaps(rk, ymd), v["post"], now)
-                if d:
-                    self.post("drop", rk, drop_text(name, d), now)
+        for k in KINDS[self.kind]:
+            if k == self.kind:
+                self.race(k, self.view(now, ymd), now, ymd)
+            elif on_air(k):
+                self.race(k, self.view_k(now, ymd), now, ymd)
         self.collect(now)
         for rk, g in G.items():
             if g["done"] or now < g["post"] or (not g.get("shut") and now < g["post"] + 300):
@@ -428,10 +454,39 @@ class Game:
                 g["done"] = True
                 if o and g["picks"] and g.get("shut") and not g.get("bad"):
                     g["score"], g["order"], g["resAt"] = score(g["picks"], o), o, now
-                    self.post("result", rk, result_text(self.kind, g["name"], o, g["score"]), now)
+                    self.post("result", rk, result_text(g.get("kind", self.kind), g["name"], o, g["score"]), now)
                 self.save()
         if self.live:
             self.screen(now)
+
+    def race(self, kind, v, now, ymd):
+        """지금 화면에 나온 경주 하나 — 고르기를 열고, 배당 변화를 알린다."""
+        if not v:
+            return
+        G, left, rk = self.D["games"], v["post"] - now, v["rk"]
+        name = "%s %sR" % (v["venue"], v["no"])
+        good = (0 < left <= LB.ACTIVE_BEFORE and not v.get("cancel") and not v.get("result") and (v.get("n") or 0) >= 5
+                and v.get("lastT") and now - v["lastT"] <= TICK_FRESH)
+        if good and not on_air(kind):             # 다른 화면이 나가는 중 — 새 글은 없다. 이미 연 고르기의 결과만 알린다
+            good = False
+            hit("scene_off")
+        g = G.get(rk)
+        if good and g is None and left >= CLOSE_BEFORE + MIN_PLAY and self.yt.room():
+            g = G[rk] = {"kind": kind, "name": name, "n": v["n"], "post": v["post"], "at": now, "picks": {}, "done": False}
+            if not self.post("open", rk, open_text(kind, name, v["post"]), now):
+                g["done"] = True                  # 안내가 안 나갔으면 고르기도 없다
+                self.save()
+        elif g and not g["done"] and now < g["post"] - CLOSE_BEFORE:
+            g["post"] = v["post"]                 # 발주가 늦춰지면 마감도 따라간다
+        if good and kind != "c" and DROP_TO <= left <= DROP_FROM and not any(s["what"] == "drop" and s["rk"] == rk for s in self.D["sent"]):
+            if kind == "k":
+                m = self.find_move(v)
+                t = move_text(name, m, v["ref"]) if m else None
+            else:
+                d = find_drop(self.snaps(rk, ymd), v["post"], now)
+                t = drop_text(name, d) if d else None
+            if t:
+                self.post("drop", rk, t, now)
 
     def collect(self, now):
         """열려 있는 고르기의 채팅을 모은다. 마감 뒤 한 번 더 읽어 마지막 글까지 넣는다(시각은 유튜브가 적은 것)."""
@@ -440,14 +495,18 @@ class Game:
             return
         self.next_read = now + self.yt.every()
         msgs, full = self.yt.read()
+        for uid, text, t in msgs:
+            at = [g for g in live if g["at"] <= t < g["post"] - CLOSE_BEFORE]
+            if not at:
+                continue
+            g = max(at, key=lambda g: g["at"])        # 화면을 바꿔 두 경주가 함께 열려 있으면 나중에 연 경주의 번호로 센다
+            x = parse_pick(text, g["n"])
+            if x:
+                u = hashlib.sha256((self.D["salt"] + uid).encode()).hexdigest()[:16]
+                if t >= g["picks"].get(u, [0, 0])[1]:
+                    g["picks"][u] = [x, t]            # 마감 전까지 바꿀 수 있다 — 마지막 번호만 센다
         for g in live:
             end = g["post"] - CLOSE_BEFORE
-            for uid, text, t in msgs:
-                x = parse_pick(text, g["n"])
-                if x and g["at"] <= t < end:
-                    u = hashlib.sha256((self.D["salt"] + uid).encode()).hexdigest()[:16]
-                    if t >= g["picks"].get(u, [0, 0])[1]:
-                        g["picks"][u] = [x, t]        # 마감 전까지 바꿀 수 있다 — 마지막 번호만 센다
             if now >= end + 5 and (full or now > end + 300):
                 g["shut"], g["bad"] = True, not full      # 끝까지 못 읽었으면 인원을 말하지 않는다
                 if not full:
@@ -458,6 +517,8 @@ class Game:
     def screen(self, now):
         items = []
         for rk, g in self.D["games"].items():
+            if g.get("kind", self.kind) != self.kind:      # 한국경마 참여 현황은 8014 화면에 띄우지 않는다
+                continue
             if not g["done"] and now < g["post"]:
                 c = {}
                 for x, _t in g["picks"].values():

@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import live_chat as LC  # noqa: E402
 
 LB = LC.LB
+LC.KOREA_STATE = "http://127.0.0.1:9/"                   # 방송 PC 에서 돌려도 진짜 8016 화면에 묻지 않는다
 BAD = []
 
 
@@ -137,6 +138,59 @@ ok("결과가 없으면 조용히 기다린다", [t[0] for t in run(result=False
 ok("한국경마 화면이 나가는 동안은 침묵", run(day=5, korea=-660)[0] == [])
 obs("3 한국경마", "2 본방송")
 ok("도중에 한국경마로 바꾸면 배당 글은 없고, 참여한 분께 결과만 알린다", [t[0] for t in run(day=6, korea=-300)[0]] == ["🙋", "🏁"])
+
+ok("한국경마 글도 길이·금칙어를 통과하고 배당 숫자가 없다", (lambda t: t and "배 " not in t and "공식" not in t)(LC.move_text("서울 11R", {"h": 12, "n": 9, "of": 13}, 5)))
+
+
+def run_k(day, scenes=("3 한국경마",), odds=None, flicker=False, both=False):
+    """한국경마 — 8016 이 돌려주는 모양 그대로 가짜 응답을 준다."""
+    import io as _io
+    post = P + 86400 * day
+    ymd = time.strftime("%Y_%m_%d", time.localtime(post))
+    obs(*scenes)
+    y, clock = Fake(), {"t": 0}
+    g = LC.Game("h", y, True)
+    LC.Game.view = lambda self, now, _y: dict({"rk": "카나자와 10경주", "venue": "카나자와", "no": 10, "post": post + 60, "n": 12, "result": None}, lastT=now) if both else None
+    with open(os.path.join(LB.ODDS_DIR, ymd + "_서울_9경주.json"), "w", encoding="utf-8") as f:
+        json.dump({"snapshots": [{"t": post - 900, "src": "private", "quinella": {"1+2": 5.0, "3+10": 100.0}}]}, f)
+
+    def state(url, timeout=0):
+        now = clock["t"]
+        tick = now - now % 15
+        mv = {"h": 3, "n": 5, "of": 8} if post - tick <= 175 and (not flicker or post - tick > 150) else None
+        o = dict({"t": tick, "stale": False, "top": [{"c": [1, 2], "o": 5.0}], "move": mv, "refMin": 5}, **(odds or {}))
+        cur = {"rk": "서울 9경주", "venue": "서울", "rno": 9, "post": post, "result": None, "odds": o}
+        return _io.BytesIO(json.dumps({"ymd": ymd, "cur": cur if now < post + 300 else None}).encode())
+    real, LC.urllib.request.urlopen = LC.urllib.request.urlopen, state
+    try:
+        now = post - 660
+        while now < post + 1200:
+            clock["t"] = now
+            if both and now == post - 400:
+                obs("3 한국경마", "2 본방송")
+            if now == post - 300:
+                y.q += [("a", "10", now), ("b", "5", now)]
+            if now == post + 600:
+                p = os.path.join(LB.RES_DIR, ymd + "_서울_9경주.json")
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"result": {"1st": 10, "2nd": 4, "3rd": 2}}, f)
+                os.utime(p, (now, now))
+            g.step(now)
+            now += 5
+    finally:
+        LC.urllib.request.urlopen = real
+    return y.out, g
+
+
+o, g = run_k(10)
+ok("한국경마 화면이면 한국 경주로 안내 → 배당 변화 → 결과", [t[0] for t in o] == ["🙋", "📉", "🏁"] and all("서울 9R" in t for t in o) and "2명 중 1명이 3착 안" in o[-1])
+ok("한국경마 참여 현황은 지방경마 화면에 뜨지 않는다", LB._read_json(LB.CHAT_FILE)["items"] == [])
+ok("앞 경주 배당이 떠 있거나 배당이 늦으면 침묵", run_k(11, odds={"wait": True})[0] == [] and run_k(12, odds={"stale": True})[0] == [])
+ok("한 번 튄 값·오래전 값과의 비교는 알리지 않는다", [t[0] for t in run_k(13, flicker=True)[0]] == ["🙋", "🏁"] and [t[0] for t in run_k(14, odds={"refMin": 12})[0]] == ["🙋", "🏁"])
+ok("본방송·시작대기 화면에서는 한국 글이 없다", run_k(15, scenes=("2 본방송",))[0] == [] and run_k(16, scenes=("1 시작대기",))[0] == [])
+o, g = run_k(17, both=True)
+G = g.D["games"]
+ok("화면을 바꿔 두 경주가 함께 열리면 나중 경주로만 센다", [len(G[k]["picks"]) for k in ("서울 9경주", "카나자와 10경주")] == [0, 2])
 
 out = {"now": P, "h": {"rk": "r", "post": P + 100, "talk": [{"k": "전개", "t": "x"}]}}
 LC.save_json(LB.CHAT_FILE, {"t": P - 5, "kind": "h", "items": [{"rk": "r", "k": "한 마리 고르기", "t": "참여 3명", "until": P + 100}, {"rk": "다른", "k": "x", "t": "y", "until": P + 100}]})
