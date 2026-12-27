@@ -14,6 +14,7 @@
    ① 유튜브 공식 API 만 쓴다. 열쇠 파일은 저장소 밖(~/.racing_live_chat)에 둔다 — 화면·로그에 찍지 않는다
    ② 배당·경주는 방송 화면(live_board)과 같은 함수로 읽는다 = 공식 배당만 · 화면에 나온 경주와 늘 같다
    ③ 취소가 의심되거나 공식 배당이 멈춘 경주에는 아무것도 올리지 않는다
+      OBS 에 「본방송」 장면이 나갈 때만 새 글을 올린다(한 방송에서 한국경마 화면으로 바꾸기 때문 · 장면 이름을 바꾸면 SCENE 도 바꾼다)
    ④ 금칙어가 하나라도 있으면 그 글을 올리지 않는다(banned) · 회원 추천은 쓰지 않는다
    ⑤ 시청자 이름은 저장하지 않는다. 하루짜리 소금을 친 표식만 두고 7일 뒤 지운다
    ⑥ 같은 글을 두 번 올리지 않는다 — 보내기 **전에** 보냈다고 적는다(못 보낸 글은 그냥 빠진다)
@@ -157,6 +158,31 @@ def kind_of_title(title):
     if re.search(r"한국|서울|부산|부경|제주|영천", t) and not re.search(r"일본|지방", t):
         return "k"
     return "h"
+
+
+SCENE = {"h": "본방송", "c": "경륜"}      # OBS 장면 이름에 이 말이 있을 때만 새 글을 올린다
+OBS_LOGS = os.path.join(os.environ.get("APPDATA") or "", "obs-studio", "logs")
+_SCENE_LINE = re.compile(r"witched to scene '(.*)'\s*$", re.M)
+_SCENE = {"key": None, "name": None}
+
+
+def scene():
+    """지금 방송에 나가는 OBS 장면 이름. 줄에 날짜가 없으니 최신 기록 파일의 맨 마지막 전환 줄을 쓴다. 모르면 None(= 올리지 않는다)."""
+    try:
+        p = max(glob.glob(os.path.join(OBS_LOGS, "*.txt")), key=os.path.getmtime)
+        key = (p, os.path.getmtime(p), os.path.getsize(p))
+        if key != _SCENE["key"]:
+            with io.open(p, encoding="utf-8", errors="replace") as f:
+                L = _SCENE_LINE.findall(f.read())
+            _SCENE.update(key=key, name=L[-1] if L else None)
+        return _SCENE["name"]
+    except (OSError, ValueError):
+        hit("scene_fail")
+        return None
+
+
+def on_air(kind):
+    return SCENE[kind] in (scene() or "")
 
 
 # ───────── 유튜브 ─────────
@@ -378,6 +404,9 @@ class Game:
             name = "%s %sR" % (v["venue"], v["no"])
             good = (0 < left <= LB.ACTIVE_BEFORE and not v.get("cancel") and not v.get("result") and (v.get("n") or 0) >= 5
                     and v.get("lastT") and now - v["lastT"] <= TICK_FRESH)
+            if good and not on_air(self.kind):        # 다른 화면(한국경마 등)이 나가는 중 — 새 글은 없다. 이미 연 고르기의 결과만 알린다
+                good = False
+                hit("scene_off")
             g = G.get(rk)
             if good and g is None and left >= CLOSE_BEFORE + MIN_PLAY and self.yt.room():
                 g = G[rk] = {"name": name, "n": v["n"], "post": v["post"], "at": now, "picks": {}, "done": False}
