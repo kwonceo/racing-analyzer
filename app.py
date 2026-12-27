@@ -4865,14 +4865,31 @@ def _snapshot_meta_path(fn):
     return os.path.join(SNAPSHOT_DIR, fn.rsplit(".", 1)[0] + ".json")
 
 
-def _snapshot_result_for(rk):
-    """[스냅샷↔결과 비교] raceKey 로 저장된 실제 착순(top3) 조회(유연 매칭). 없으면 None."""
+def _result_rec_today(rec):
+    """results_store 는 「카나자와 2경주」처럼 날짜 없는 키라 지난 개최일 결과가 남아 있다 — 오늘 들어온 것만 True.
+    2026-12-27 취소된 카나자와 2경주가 옛 결과로 「복승 적중」으로 채점됐다(원칙 16)."""
+    try:
+        return time.strftime("%Y-%m-%d", time.localtime(float((rec or {}).get("t") or 0))) == time.strftime("%Y-%m-%d")
+    except (TypeError, ValueError, OSError):
+        return False
+
+
+def _snapshot_result_for(rk, today_only=False):
+    """[스냅샷↔결과 비교] raceKey 로 저장된 실제 착순(top3) 조회(유연 매칭). 없으면 None.
+    today_only=True(자동예상 채점): 오늘 들어온 결과 · 같은 경기장만. 종전 유연 매칭은 번호만 같은 후보가 하나뿐이면
+      다른 경기장 결과도 가져와, 7/22 「사세보 2경주」 4-2-5 가 12/27 카나자와·미즈사와 2경주 결과로 붙었다."""
     try:
         if not rk:
             return None
         db = _results_load()
         if not db:
             return None
+        if today_only:
+            _ar, _no = _area_num(rk)
+            same = {k: v for k, v in db.items() if k == rk or (_ar and _area_num(k) == (_ar, _no))}
+            db = {k: v for k, v in same.items() if _result_rec_today(v)}
+            if same and not db:
+                _gate_hit("result_store_old", rk, "지난 결과 %s 무시" % list(same)[:3], once_key=rk)
         key = rk if rk in db else _resolve_race_key(rk, list(db.keys()))
         rec = db.get(key) if key else None
         if not rec:
@@ -17916,7 +17933,7 @@ def _pub_result(rk):
     try:
         rec = (_results_load() or {}).get(rk) or {}
         top3 = rec.get("top3") or rec.get("result") or []
-        if top3:
+        if top3 and (re.match(r"\d{4}-\d{2}-\d{2}", str(rk)) or _result_rec_today(rec)):
             return {"top3": [int(x) for x in top3[:3]]}
     except Exception:  # noqa: BLE001
         pass
@@ -24274,6 +24291,15 @@ except Exception as _pv_e:                      # 모듈이 없어도 서버는 
     _PREVIEW = None
     _LATE_DROP = None
     print("[예상문] 모듈 로드 실패(무시):", str(_pv_e)[:100])
+
+# 🔴 [2026-12-27 대표 「추천」] 취소 의심 경주 카톡 보류 — 규칙은 tools/cancel_suspect.py 한 곳(방송 화면과 공용).
+#   모듈이 없으면 종전대로 나간다. 🔧 되돌리기: CANCEL_HOLD_ENABLED = False
+CANCEL_HOLD_ENABLED = True
+try:
+    import cancel_suspect as _CANCEL
+except Exception as _cs_e:
+    _CANCEL = None
+    print("[취소 의심] 모듈 로드 실패(무시):", str(_cs_e)[:100])
 
 # 🟢 [2026-12-08 대표 「시안 괜찮다 · 우선 시작하자 · 하면서 보완」] 카톡 「━ 예상평」 7줄(판 읽기·축·상대·요주의마·뺀 말·주의).
 #   문장 규칙은 tools/preview7.build_doc 한 곳 · 실패·빈 값이면 종전 「어떻게 봤나」로 돌아간다.
@@ -44025,6 +44051,8 @@ def _late_drop_alert(rk, an, db):
     if not LATE_DROP_ALERT_ENABLED or _LATE_DROP is None or (time.strftime("%Y%m%d"), rk) in _LATE_DROP_SENT:
         # ⚠ [2026-09-06] 종전 rk 단독 키 — 같은 경기장·경주번호가 **다음 날** 재기동 전까지 막혔다
         return
+    if _CANCEL_HOLD.get(rk) == time.strftime("%Y-%m-%d"):
+        return                                  # 취소 의심으로 첫 카톡을 미룬 경주 — 급락 알림만 따로 나가지 않게
     # 🔴 `an` 이 없거나 **다른 경주 것**이면 저장분에서 다시 읽는다(호출부 주석 참조).
     if not isinstance(an, dict) or str(an.get("raceKey") or "") != str(rk):
         an = _late_drop_ctx(rk)
@@ -44191,7 +44219,7 @@ def _kakao_card_v2(rk, phase, an):
     if phase == "T-7":
         title = "[적중왕] %s · 7분 전 추천(1차)" % _disp_rk(rk)
     elif phase == "T-5":
-        title = "[적중왕] %s · 5분 전 추천" % _disp_rk(rk)
+        title = "[적중왕] %s · %d분 전 추천" % (_disp_rk(rk), _t5_min(rk))
     else:
         title = "[적중왕] %s · 현재 추천" % _disp_rk(rk)
     r = _KCARD.build({"title": title, "sport": sport, "korea": bool(_is_korea_rk(rk)), "cp": cp,
@@ -44545,7 +44573,7 @@ def _kakao_rich_message(rk, phase, an):
     if phase == "T-7":
         head = "[적중왕]%s %s — 마감 7분 전 추천 (1차)" % (_gtag, _disp_rk(rk))
     elif phase == "T-5":
-        head = "[적중왕]%s %s — 마감 5분 전 추천" % (_gtag, _disp_rk(rk))
+        head = "[적중왕]%s %s — 마감 %d분 전 추천" % (_gtag, _disp_rk(rk), _t5_min(rk))
     else:
         head = "[적중왕]%s %s — 현재 추천" % (_gtag, _disp_rk(rk))
     _note = "\n※ 마감 전 변동 시 🔁 변경 알림 즉시 발송" if phase == "T-5" else ""
@@ -45084,6 +45112,68 @@ def _timeline_phase_of(left):
     return None
 
 
+_CANCEL_HOLD = {}                # {경주: 날짜} — T-5 카톡을 취소 의심으로 미뤄 둔 경주
+CANCEL_RELEASE_MIN_LEFT = 90     # 의심이 풀려도 발주까지 이 초 아래면 보내지 않는다(살 시간이 없다)
+
+
+_CANCEL_LATE_MIN = {}            # {경주: (날짜, 분)} — 보류가 풀려 늦게 보내는 T-5 카톡의 실제 남은 분
+
+
+def _t5_min(rk):
+    """T-5 카톡 제목의 「N분 전」 — 보류가 풀려 늦게 나가는 경주만 실제 남은 분."""
+    day, mins = _CANCEL_LATE_MIN.get(rk) or (None, 5)
+    return mins if day == time.strftime("%Y-%m-%d") else 5
+
+
+def _cancel_suspect(rk):
+    """[취소 의심 · 2026-12-27] 공식 배당 0틱 + 배당판 숫자 멈춤이면 근거 dict, 아니면 None.
+    한국 경주는 배당판이 유일한 출처라 대상이 아니다. 판정 실패는 막지 않는다(원칙 20) — 횟수는 센다."""
+    if not CANCEL_HOLD_ENABLED or _CANCEL is None or _is_korea_rk(rk):
+        return None
+    try:
+        doc = _hist_read_any(_hist_path(rk)[0]) or {}
+        return _CANCEL.suspect(doc.get("snapshots"), time.time())
+    except Exception as e:
+        _gate_hit("cancel_hold_err", rk, str(e)[:60], once_key=rk)
+        print("[취소 의심] %s 판정 실패(무시·발송 진행): %s" % (rk, str(e)[:80]))
+        return None
+
+
+def _cancel_hold(rk, phase):
+    """발송 직전 — 취소 의심이면 보류하고 True. T-5 는 미뤄 뒀다가 의심이 풀리면 보낸다(_cancel_release)."""
+    _gate_hit("cancel_hold", rk, "도달", reach_only=True)
+    d = _cancel_suspect(rk)
+    if not d:
+        _CANCEL_HOLD.pop(rk, None)
+        return False
+    why = "공식 배당 0회 · 배당판 %d초 멈춤(%d틱)" % (d["sec"], d["ticks"])
+    if phase == "T-5":
+        _CANCEL_HOLD[rk] = time.strftime("%Y-%m-%d")
+    _gate_hit("cancel_hold", rk, "%s %s" % (phase, why), once_key="%s|%s" % (rk, phase))
+    print("🔴 [카카오 보류·취소 의심] %s (%s): %s — 회원에게 보내지 않는다" % (rk, phase, why))
+    try:
+        os.makedirs(os.path.dirname(KAKAO_QUEUE_FILE), exist_ok=True)
+        with open(KAKAO_QUEUE_FILE, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"raceKey": rk, "phase": phase, "blocked": True, "reason": "취소 의심",
+                                "detail": why, "at": time.strftime("%Y-%m-%d %H:%M:%S")}, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+    return True
+
+
+def _cancel_release(rk, left):
+    """미뤄 둔 경주의 의심이 풀렸으면(공식 배당이 왔거나 배당판이 움직임) True — 호출부가 T-5 카톡을 그때 보낸다."""
+    if _CANCEL_HOLD.get(rk) != time.strftime("%Y-%m-%d") or not (CANCEL_RELEASE_MIN_LEFT <= left <= 270):
+        return False
+    if _cancel_suspect(rk):
+        return False
+    _CANCEL_HOLD.pop(rk, None)
+    _CANCEL_LATE_MIN[rk] = (time.strftime("%Y-%m-%d"), max(1, int(left // 60)))
+    _gate_hit("cancel_hold_release", rk, "발주 %d초 전" % int(left), once_key=rk)
+    print("🟢 [카카오 보류 해제] %s — 배당이 다시 움직여 T-5 카톡을 보낸다(발주 %d초 전)" % (rk, int(left)))
+    return True
+
+
 def _timeline_snap_tick(races, now, db):
     """[bg 훅] 각 경주의 잔여시간으로 phase 판정 → 미저장 phase 스냅샷 저장. T-7·T-5는 카카오 알림 트리거."""
     if TIMELINE_SAVED_DAY_RESET:
@@ -45191,6 +45281,9 @@ def _timeline_snap_tick(races, now, db):
         except Exception as _lda:
             print("[마감직전 신호] 호출 스킵(무시):", str(_lda)[:80])
         phase = _timeline_phase_of(left)
+        if not phase and _cancel_release(rk, left):
+            phase = "T-5"
+            _timeline_saved.discard((rk, phase))
         if not phase or (rk, phase) in _timeline_saved:
             continue
         if rk not in (db or {}):
@@ -45253,7 +45346,7 @@ def _timeline_snap_tick(races, now, db):
                             _gate_hit("kakao_phase_dup_block", rk, "%s 이미 발송(재기동 뒤)" % phase,
                                       once_key="%s|%s" % (rk, phase))
                             print("[카카오알림] %s %s — 오늘 이미 발송된 단계(재기동 뒤) → 재발송 안 함" % (rk, phase))
-                        else:
+                        elif not _cancel_hold(rk, phase):
                             _kakao_notify_race(rk, phase, an, snap)
                 except Exception as _ke:
                     print("[타임스냅샷] 알림 트리거 오류(무시):", _ke)
@@ -45426,7 +45519,7 @@ def _auto_pred_compare(rk):
     """[결과 대조] 실제 착순(results_store, 확장/일괄 수집분)이 있으면 예상과 대조해 파일에 기록.
       ⚠ 서버 단독 oddspark 결과 수집은 로그인 세션 필요 → 기존 결과 입력경로(_apply_result_learning)가 learning 갱신을 담당."""
     try:
-        res = _snapshot_result_for(rk)
+        res = _snapshot_result_for(rk, today_only=True)
         if not res or not (res.get("top3") or []):
             return False
         path = os.path.join(AUTO_PRED_DIR, _auto_pred_fname(rk))

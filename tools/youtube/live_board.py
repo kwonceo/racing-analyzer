@@ -33,6 +33,8 @@ from urllib.parse import urlparse, parse_qs
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import waiting_content as WC  # noqa: E402
 import overlay_facts as OF  # noqa: E402
+sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import cancel_suspect as CS  # noqa: E402
 
 BASE = os.environ.get("LIVE_BOARD_BASE") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # 미리보기: 원본 폴더 코드를 운영 데이터로 띄울 때
 ODDS_DIR = os.path.join(BASE, "data", "odds_history")
@@ -78,6 +80,7 @@ STAT = {"blocked_src": 0, "banned_hit": 0, "sched_fail": 0, "money_unconfirmed":
 LATE_SEC = int(os.environ.get("LIVE_BOARD_LATE_SEC", "120"))
 LATE_DROP = float(os.environ.get("LIVE_BOARD_LATE_DROP", "0.10"))
 LATE_MAX_ODDS = float(os.environ.get("LIVE_BOARD_LATE_MAX_ODDS", "100"))   # 이보다 큰 배당은 소액에도 출렁여 뺀다
+CANCEL_BEFORE = 420           # 발주 7분 전부터만 본다(공식 배당은 10분 전쯤부터 모이므로 그전엔 0회가 정상)
 _LATE_SEEN = set()           # (rk, "view"|"move") — 계수기는 경주당 한 번(원칙 23)
 _FLASH_FIRST = {}            # (ymd, rk) -> 카드를 처음 띄운 시각(재기동하면 비워져 PENDING 안의 적중은 한 번 더 뜬다)
 _HL = {"t": 0, "data": None, "busy": False}
@@ -823,6 +826,14 @@ def _race_view(card, ymd):
             _PICK_LAST[rk] = picks
     elif rk in _PICK_LAST:
         picks = _PICK_LAST[rk]
+    # 2026-12-27 카나자와 1~3경주 눈 취소 — 공식 배당이 한 번도 없고 배당판도 멈춘 경주는 추천을 내리고 「취소 여부 확인 중」
+    #   (회원 카톡 보류와 같은 규칙 · tools/cancel_suspect.py). 결과가 나오면 취소가 아니었으므로 종전대로 보인다.
+    cancel = bool(not result and post - time.time() <= CANCEL_BEFORE and CS.suspect(d.get("snapshots"), min(time.time(), post)))
+    if cancel:
+        picks = None
+        _PICK_LAST.pop(rk, None)
+        if (rk, "cancel") not in _LATE_SEEN:
+            _LATE_SEEN.add((rk, "cancel")); STAT["cancel_view"] = STAT.get("cancel_view", 0) + 1
     post_time = card.get("postTime") or (time.strftime("%H:%M", time.localtime(post)) if d.get("deadline_epoch") else "")
     return {
         "kind": card.get("kind"), "rk": rk, "venue": _venue_name(card.get("venue") or rk.split(" ")[0]),
@@ -832,7 +843,7 @@ def _race_view(card, ymd):
                  for e in _kakao_events(rk, ymd) if e["t"] <= post + 30],
         "support": _support(q), "support5": _support(q5) if q5 else {},
         "money": _money(rk, ymd, pre), "result": result, "picks": picks, "ticks": len(pre),
-        "lastT": (pre[-1].get("t") if pre else None), "privTicks": priv,
+        "lastT": (pre[-1].get("t") if pre else None), "privTicks": priv, "cancel": cancel,
         "member": _member_eval(rk, ymd, card.get("kind")) if result else None,
     }
 
@@ -1218,7 +1229,7 @@ def _side(out, kind, cards, ymd, now):
         nx = [c for c in cards if c["kind"] == kind and c["postEpoch"] > now and not _dead(c, now, ymd)]
         v = _race_view(min(nx, key=lambda c: c["postEpoch"]), ymd) if nx else None
     P = None
-    if v:
+    if v and not v.get("cancel"):             # 취소 의심 경주는 예상평을 쓰지도 기록하지도 않는다 — 옆 칸은 오늘 결과로
         rec = _starters(v["rk"], kind)
         P = _comment(v, now) if kind == "h" else WC.preview("", rec, v.get("q"), _trends(), _canon(v["rk"].split(" ")[0], "c"))
     # 마감 2분 동안은 예상평만 — 그 밖에는 방금 끝난 경주의 복기를 번갈아 보인다
@@ -1291,6 +1302,9 @@ def state(qs):
         v = out[k]
         if v:
             v["cond"] = WC.cond(_starters(v["rk"], v["kind"]))
+        if v and v.get("cancel"):
+            v["talk"] = [{"k": "안내", "t": "공식 배당이 아직 나오지 않아 취소 여부 확인 중"}]
+            continue
         if v and v["post"] - out["now"] <= ACTIVE_BEFORE and (qs.get("force") or [None])[0] != "wait":
             try:
                 v["talk"] = _talk(v, out["now"])
@@ -1511,7 +1525,7 @@ function lateLabel(v,mode){if(!isLate(v,mode))return '<div class="lb"><span>복�
   const it=L.slice(0,2).map(e=>`<em>${esc(e.k.replace("+","-"))}</em> ${esc(fmt(e.p2))}→<em>${esc(fmt(e.now))}</em> ▼${esc(Math.abs(e.drop))}%`).map(x=>`<i>${x}</i>`).join("");
   return `<div class="lb late"><span class="lf"><b>${L.length>1?"":"마감 2분 · "}돈이 움직인 칸</b><span class="li">${it}</span></span>${L.length>1?"":'<span class="lr">2분 전→지금</span>'}</div>`}
 function matrix(v,mode,pv){
-  const n=v.n||0;const late=isLate(v,mode);if(n<2)return '<div class="wait"><span>공식 배당 수집 대기</span></div>';
+  const n=v.n||0;const late=isLate(v,mode);if(n<2)return `<div class="wait"><span>${v.cancel?"취소 여부 확인 중":"공식 배당 수집 대기"}</span></div>`;
   // 위 삼각형만 그린다: 행 1~n-1 · 열 2~n (2026-12-06 리허설 — 9대 경주에서 마지막 빈 줄이 아래 맛보기와 겹쳤다)
   const _tk=TICKETS&&((v.picks||{}).rec||[]).length>0;
   // [2026-12-27] 실제로 남는 높이로도 한 번 더 막는다 — 칸 사이 3px 과 「직전 결과」 줄(48px)을 안 세어 추천 마권 줄이 눌렸다(미즈사와 2R 12두)
