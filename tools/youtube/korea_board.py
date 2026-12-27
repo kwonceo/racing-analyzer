@@ -17,6 +17,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -40,7 +41,7 @@ FACTS_ON = os.environ.get("KOREA_BOARD_FACTS", "1") != "0"   # 오른쪽 위 「
 HOLD_AFTER_POST = 300          # 발주 뒤 이 시간(초)까지는 그 경주를 「지금 경주」로 둔다
 BANNED = ["사세요", "사라", "확실", "보장", "무조건", "필승", "대박", "private", "asyukk", "dke-d11diw", "사설"]
 STAT = {"banned_hit": 0, "kra_ok": 0, "kra_fail": 0, "pick_frozen": 0}
-_PICK_LAST = {}                # (ymd, rk) -> 발주 전 마지막 명단
+_PICK_LAST = {}                # (ymd, rk) -> 발주 전 마지막 명단(youtube_out/korea_picks_<날짜>.json 에도 저장)
 _KRA = {}                      # (ymd, rk) -> {"q": {(a,b): odds}, "t": 시각} | {"fail": n, "t": 시각}
 _LOCK = threading.Lock()
 VER = int(os.path.getmtime(os.path.abspath(__file__)))   # 화면 코드가 바뀌면 OBS 안의 화면이 스스로 새로고침한다
@@ -327,13 +328,69 @@ def _odds_view(oh, picks):
             "top": top, "mine": mine, "move": ({"h": mv[0][2], "n": mv[0][0], "of": mv[0][1]} if mv else None), "refMin": (round((t1 - float(ref[-1].get("t") or 0)) / 60) if ref else None)}
 
 
+def _axis_of(q):
+    """축·상대를 화면에 보이는 복승 명단에서 뽑는다 — 규칙은 app._summary_box 와 같다(가장 많이 든 말 · 같으면 먼저 나온 말).
+    [2026-12-27 서울 2R] 저장된 축은 장수를 줄이기 전 명단에서 뽑혀, 보이는 3장 어디에도 없는 3번이 축으로 나왔다."""
+    hs = [h for c in q for h in c]
+    if not hs:
+        return None, []
+    axis = max(hs, key=lambda h: (hs.count(h), -hs.index(h)))
+    return axis, [h for h in dict.fromkeys(hs) if h != axis][:3]
+
+
 def _picks(an):
     cp = (an or {}).get("corePicks") or {}
     q = [p for p in (_pair(c) for c in ((cp.get("displayedCombos") or {}).get("quinellas") or [])) if p]
-    sb = cp.get("summaryBox") or {}
-    axis = sb.get("axis")
-    partners = [x for x in (sb.get("partners") or sb.get("opponents") or []) if x != axis][:3]
+    axis, partners = _axis_of(q)
     return {"q": q, "axis": axis, "partners": partners, "facts": OF.facts(an, korea=True) if q and FACTS_ON else None, "at": str((cp.get("displayedCombos") or {}).get("at") or "")}
+
+
+PICK_DIR = os.path.join(BASE, "youtube_out")
+_PICK_READ = set()             # 파일에서 이미 불러온 날짜
+
+
+def _pick_file(ymd):
+    return os.path.join(PICK_DIR, "korea_picks_%s.json" % ymd)
+
+
+def _pick_load(ymd):
+    """[2026-12-27] 발주 전 명단을 파일에서 되살린다(날짜마다 처음 한 번). 메모리에만 있어서 화면을 다시 켜면
+    서울 1R 처럼 발주 뒤 다시 분석된 경주가 「발주 뒤에 생긴 명단」으로 빠졌다. _LOCK 안에서 부른다."""
+    if ymd in _PICK_READ:
+        return
+    _PICK_READ.add(ymd)
+    p = _pick_file(ymd)
+    if not os.path.exists(p):
+        return
+    try:
+        with io.open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        got = {(ymd, rk): dict(v, q=[tuple(c) for c in v["q"]]) for rk, v in d.items()}
+    except Exception as e:
+        STAT["pick_err"] = "load: " + str(e)[:80]
+        try:                                  # 깨진 파일은 다음 저장이 덮기 전에 옆에 남긴다(원칙 9)
+            shutil.copyfile(p, "%s.bad_%d" % (p, time.time()))
+        except Exception:
+            pass
+        return
+    for k, v in got.items():
+        v["axis"], v["partners"] = _axis_of(v["q"])
+        _PICK_LAST.setdefault(k, v)
+    STAT["pick_restored"] = STAT.get("pick_restored", 0) + len(got)
+
+
+def _pick_save(ymd):
+    """그날 명단을 통째로 쓴다. 실패해도 화면은 계속 나온다. _LOCK 안에서 부른다."""
+    try:
+        d = {rk: v for (y, rk), v in _PICK_LAST.items() if y == ymd}
+        os.makedirs(PICK_DIR, exist_ok=True)
+        tmp = "%s.%d.tmp" % (_pick_file(ymd), os.getpid())
+        with io.open(tmp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(d, ensure_ascii=False))
+        os.replace(tmp, _pick_file(ymd))
+        STAT["pick_saved"] = STAT.get("pick_saved", 0) + 1
+    except Exception as e:
+        STAT["pick_err"] = "save: " + str(e)[:80]
 
 
 def _live_facts(f, odds):
@@ -399,7 +456,7 @@ def _tips(c, now, last):
             t.append("%s 결과 %s. 분석기 추천은 빗나갔습니다.%s" % (nm, r_, "" if not ax else
                      " 중심으로 본 %s번은 %d착이었습니다." % (ax, last["result"].index(ax) + 1) if ax in last["result"] else " 중심으로 본 %s번은 3착 안에 들지 못했습니다." % ax))
     if o.get("top"):
-        t.append("초록 칸은 분석기가 고른 조합, 주황 테두리는 최근 %d분 사이 배당이 10%% 넘게 내려간 조합입니다." % (o.get("refMin") or 5))
+        t.append("금색은 첫 번째 추천, 초록은 나머지 추천입니다. 주황 테두리는 최근 %d분 사이 배당이 10%% 넘게 내려간 조합입니다." % (o.get("refMin") or 5))
         t.append("복승은 1·2등으로 들어올 두 마리를 순서 없이 맞히는 방식입니다. 배당이 낮을수록 많이 팔린 조합입니다.")
     else:
         t.append("배당과 분석은 보통 발주 25분 전부터 차례로 나옵니다." if left > 900 else "이 경주의 배당을 기다리는 중입니다. 들어오면 바로 표시합니다.")
@@ -414,14 +471,17 @@ def state(qs):
     now = time.time()
     races = _races(ymd)
     cards, done = [], []
+    with _LOCK:
+        _pick_load(ymd)
     for r in races:
         an = (_read(r["path"]) if r["path"] else None) or {}
         pk = _picks(an)
         ck = (ymd, r["rk"])
         with _LOCK:
             if r["post"] and now < r["post"]:
-                if pk["q"]:
+                if pk["q"] and _PICK_LAST.get(ck) != pk:
                     _PICK_LAST[ck] = pk
+                    _pick_save(ymd)
             elif ck in _PICK_LAST:
                 pk = _PICK_LAST[ck]           # 발주 뒤에는 발주 전 마지막 명단(원칙 27)
                 STAT["pick_frozen"] += 1
@@ -517,9 +577,10 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#0b0f17;color:#e
 .qs.many{gap:10px}.qs.many .qq{padding:10px 14px;font-size:30px}.qs.many small{font-size:17px}
 .sec .qq.h{background:#ffd23f;color:#111;font-size:inherit;margin:0}.qs .qq.h{font-size:40px}.qs.many .qq.h{font-size:30px}.qq.d{background:#1b2433;color:#7d8a9c}
 .qq small{display:block;font-size:20px;font-weight:700;opacity:.9;margin-top:2px}.qq small.dr{color:#ffd98a}
+.qq .rk{display:block;font-size:17px;font-weight:700;line-height:1.2;opacity:.85}.qq.f{background:#d6a324;color:#1c1400}.qq.f small{opacity:1}.qq.f small.dr{color:#7a1800}.qs.many .rk{font-size:15px}
 .tp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .tc{background:#1b2433;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:baseline;font-size:26px;font-weight:700}
-.tc.m{background:#17773f}.tc.dr{box-shadow:inset 0 0 0 3px #e8590c}.tc i{font-style:normal;font-size:18px;color:#93a1b5}.tc i.dr{color:#ff9a4d;font-weight:900}
+.tc b{font-weight:700}.tc.m b::before{content:"";display:inline-block;width:12px;height:22px;border-radius:4px;background:#2fb566;margin-right:10px;vertical-align:-2px}.tc.dr{box-shadow:inset 0 0 0 3px #e8590c}.tc i{font-style:normal;font-size:18px;color:#93a1b5}.tc i.dr{color:#ff9a4d;font-weight:900}
 .st{font-size:16px;color:#93a1b5;margin-left:10px}.st.w{color:#ff9a4d}
 .note{font-size:18px;color:#93a1b5;line-height:1.6}
 .wait{flex:1;display:flex;align-items:center;justify-content:center;font-size:34px;color:#93a1b5;text-align:center;line-height:1.7}
@@ -568,9 +629,9 @@ function render(){if(!S)return;const now=S.now+(Date.now()-T0)/1000;
   const top2=c.result?[c.result[0],c.result[1]].sort((a,b)=>a-b).join("+"):null;
   const O=c.odds,om={};if(O&&!O.wait&&!c.result)(O.mine||[]).forEach(m=>om[pp(m.c)]=m);
   const chs=m=>m&&m.ch!=null?((m.ch>0?'+':'')+m.ch.toFixed(0)+'%'):'';
-  let q=(c.q&&c.q.length)?'<div class="qs'+(c.q.length>5?' many':'')+'">'+c.q.map(x=>{const m=om[pp(x)];return '<div class="qq'+(top2?(pp(x)==top2?' h':' d'):'')+'">'+pp(x)+(m&&m.o?'<small class="'+(m.dr?'dr':'')+'">'+m.o.toFixed(1)+'배 '+chs(m)+'</small>':'')+'</div>'}).join("")+'</div>':'<div class="note">추천 명단 준비 중</div>';
+  let q=(c.q&&c.q.length)?'<div class="qs'+(c.q.length>5?' many':'')+'">'+c.q.map((x,i)=>{const m=om[pp(x)];return '<div class="qq'+(top2?(pp(x)==top2?' h':' d'):i==0?' f':'')+'"><span class="rk">추천 '+(i+1)+'</span>'+pp(x)+(m&&m.o?'<small class="'+(m.dr?'dr':'')+'">'+m.o.toFixed(1)+'배 '+chs(m)+'</small>':'')+'</div>'}).join("")+'</div>':'<div class="note">추천 명단 준비 중</div>';
   const qset={};(c.q||[]).forEach(x=>qset[pp(x)]=1);
-  let tp='';if(O&&!c.result){tp=O.wait?'<div class="sec"><div class="h">복승 인기 순위</div><div class="note">배당판이 다음 경주로 넘어가는 중입니다 · 잠시 뒤 표시됩니다</div></div>':(O.top&&O.top.length?'<div class="sec"><div class="h">복승 인기 순위 <span class="st'+(O.stale&&!(left<=0)?' w':'')+'">배당 '+O.hm+(left!=null&&left<=0?' · 발주 전 마지막 배당':O.stale?' · 갱신 지연':'')+(O.refMin?' · 변화는 '+O.refMin+'분 전 대비':'')+'</span></div><div class="tp">'+O.top.map(t=>'<div class="tc'+(qset[pp(t.c)]?' m':'')+(t.dr?' dr':'')+'">'+pp(t.c)+' <span>'+t.o.toFixed(1)+'<i class="'+(t.dr?'dr':'')+'"> '+chs(t)+'</i></span></div>').join("")+'</div></div>':'')}
+  let tp='';if(O&&!c.result){tp=O.wait?'<div class="sec"><div class="h">복승 인기 순위</div><div class="note">배당판이 다음 경주로 넘어가는 중입니다 · 잠시 뒤 표시됩니다</div></div>':(O.top&&O.top.length?'<div class="sec"><div class="h">복승 인기 순위 <span class="st'+(O.stale&&!(left<=0)?' w':'')+'">배당 '+O.hm+(left!=null&&left<=0?' · 발주 전 마지막 배당':O.stale?' · 갱신 지연':'')+(O.refMin?' · 변화는 '+O.refMin+'분 전 대비':'')+'</span></div><div class="tp">'+O.top.map(t=>'<div class="tc'+(qset[pp(t.c)]?' m':'')+(t.dr?' dr':'')+'"><b>'+pp(t.c)+'</b> <span>'+t.o.toFixed(1)+'<i class="'+(t.dr?'dr':'')+'"> '+chs(t)+'</i></span></div>').join("")+'</div></div>':'')}
   A.innerHTML='<div class="ph"><span class="tag">한국</span><div class="vn"><b>'+c.venue+' '+c.rno+'경주</b><span>'+(c.postHM?c.postHM+' 발주':'')+'</span></div><div class="cdw"><div class="l">'+(left!=null&&left<=0?'':'발주까지')+'</div>'+cd+'</div></div>'+
    '<div class="bd"><div class="sec"><div class="h">분석기 축 · 상대</div>'+ax+'</div><div class="sec"><div class="h">분석기 복승 추천 '+((c.q||[]).length?(c.q.length+'장'):'')+'</div>'+q+'</div>'+tp+
    (c.result?'<div class="sec"><div class="h">결과</div><div style="font-size:44px;font-weight:900">'+c.result.join(" - ")+'</div></div>':'')+
