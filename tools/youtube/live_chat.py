@@ -82,7 +82,14 @@ def save_json(p, d):
     tmp = "%s.%d.tmp" % (p, os.getpid())
     with io.open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False)
-    os.replace(tmp, p)
+    for i in range(8):                                   # 윈도우는 다른 프로그램이 읽는 순간 바꿔 쓰기를 거부한다(12/27 16:57 실측)
+        try:
+            return os.replace(tmp, p)
+        except PermissionError:
+            if i == 7:
+                raise
+            hit("save_retry")
+            time.sleep(0.1)
 
 
 # ───────── 글 (순수 함수) ─────────
@@ -532,7 +539,10 @@ class Game:
                 s = g["score"]
                 items.append({"rk": None, "k": W[self.kind]["one"] + " 결과", "until": g["resAt"] + 300,
                               "t": "%s %s · %d명 중 %d명이 3착 안" % (g["name"], "-".join(map(str, g["order"])), s["n"], s["in3"])})
-        save_json(SCREEN_FILE, {"t": now, "kind": self.kind, "items": items, "stat": STAT})
+        try:
+            save_json(SCREEN_FILE, {"t": now, "kind": self.kind, "items": items, "stat": STAT})
+        except PermissionError:                          # 화면 표시만 다음 차례로 늦어진다 — 채팅 글은 멈추지 않는다
+            hit("screen_busy")
 
 
 # ───────── 계정 연결 ─────────

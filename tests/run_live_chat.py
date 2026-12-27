@@ -233,5 +233,32 @@ ok("채팅 읽기 — 우리 채널 글은 빼고, 다음 자리부터 이어 �
 ok("한도 계산(찾기 1 · 쓰기 20 · 읽기 5)", y.used() == 26)
 FAIL.append(LC.ApiError(403, "liveChatEnded"))
 ok("방송이 끝나면 채팅방을 놓는다", y.read() == ([], False) and y.chat is None)
+
+_replace, BUSY = os.replace, [2]
+
+
+def busy(a, b):
+    if BUSY[0]:
+        BUSY[0] -= 1
+        raise PermissionError(13, "액세스 거부")
+    return _replace(a, b)
+
+
+LC.os.replace = busy
+try:
+    f = os.path.join(BASE, "busy.json")
+    LC.save_json(f, {"a": 1})
+    ok("파일이 잠깐 잠겨도 다시 써서 저장한다", LB._read_json(f) == {"a": 1})
+    BUSY[0] = 8
+    LC.Game.screen(type("G", (), {"D": {"games": {}}, "kind": "h"})(), P)
+    ok("화면 파일이 끝내 잠겨 있어도 멈추지 않고 센다", LC.STAT.get("screen_busy") == 1)
+    BUSY[0] = 8
+    try:
+        LC.save_json(f, {"a": 2})
+        ok("기록 파일은 저장 실패를 숨기지 않는다", False)
+    except PermissionError:
+        ok("기록 파일은 저장 실패를 숨기지 않는다", True)
+finally:
+    LC.os.replace = _replace
 print("\n결과:", "전부 통과" if not BAD else "실패 %d" % len(BAD))
 sys.exit(1 if BAD else 0)
