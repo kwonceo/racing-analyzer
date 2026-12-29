@@ -1,0 +1,140 @@
+{
+ "date": "2026-12-29",
+ "results_summary": {
+  "total_races": 71,
+  "hits": 53,
+  "hit_rate": 74.6,
+  "profit": {
+   "net": 114600,
+   "settled": 71
+  }
+ },
+ "ai_training_data": {
+  "races_collected": 17702,
+  "quality_score": 67,
+  "ai_ready_races": 24,
+  "patterns_tagged": []
+ },
+ "bigdata": {
+  "by_track": {
+   "미즈사와": {
+    "n": 12,
+    "hits": 8,
+    "hit_rate": 66.7
+   },
+   "소노다": {
+    "n": 12,
+    "hits": 11,
+    "hit_rate": 91.7
+   },
+   "오비히로": {
+    "n": 12,
+    "hits": 9,
+    "hit_rate": 75.0
+   },
+   "오이": {
+    "n": 12,
+    "hits": 7,
+    "hit_rate": 58.3
+   },
+   "코치": {
+    "n": 12,
+    "hits": 8,
+    "hit_rate": 66.7
+   },
+   "카사마츠": {
+    "n": 11,
+    "hits": 10,
+    "hit_rate": 90.9
+   }
+  },
+  "by_field_size": {
+   "중두수(9~12)": {
+    "n": 49,
+    "hits": 37,
+    "hit_rate": 75.5
+   },
+   "소두수(≤8)": {
+    "n": 15,
+    "hits": 13,
+    "hit_rate": 86.7
+   },
+   "다두수(13+)": {
+    "n": 7,
+    "hits": 3,
+    "hit_rate": 42.9
+   }
+  },
+  "by_time_zone": {
+   "오후": {
+    "n": 44,
+    "hits": 36,
+    "hit_rate": 81.8
+   },
+   "저녁": {
+    "n": 18,
+    "hits": 11,
+    "hit_rate": 61.1
+   },
+   "오전": {
+    "n": 9,
+    "hits": 6,
+    "hit_rate": 66.7
+   }
+  },
+  "by_grade": {
+   "미수집": {
+    "n": 71,
+    "hits": 53,
+    "hit_rate": 74.6
+   }
+  },
+  "by_condition": {
+   "미수집": {
+    "n": 71,
+    "hits": 53,
+    "hit_rate": 74.6
+   }
+  },
+  "by_weather": {
+   "미수집": {
+    "n": 71,
+    "hits": 53,
+    "hit_rate": 74.6
+   }
+  },
+  "note": "grade/condition/weather 는 현재 미수집(슬롯 준비됨) — 수집 배선 시 자동 집계."
+ },
+ "cumulative_pattern_reliability": {
+  "마감급락": {
+   "label": "급락 감지 적중",
+   "hit": 58,
+   "n": 70,
+   "rate": 82.9
+  },
+  "쌍승역전": {
+   "label": "쌍승 역전 적중",
+   "hit": 6,
+   "n": 21,
+   "rate": 28.6
+  },
+  "전적이중수렴": {
+   "label": "전적 유력마 적중(이중수렴 근사)",
+   "hit": 435,
+   "n": 736,
+   "rate": 59.1
+  },
+  "추천종합": {
+   "label": "추천 종합 적중",
+   "hit": 1010,
+   "n": 2044,
+   "rate": 49.4
+  }
+ },
+ "key_learnings": [],
+ "missed_opportunities": [],
+ "pattern_discoveries": [],
+ "system_improvements": [],
+ "tomorrow_focus": [],
+ "generated_at": "2026-12-29 22:07:27"
+}
