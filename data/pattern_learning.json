@@ -1,16 +1,6 @@
 {
   "patterns": [
     {
-      "race": "사가 3경주",
-      "horse_no": 10,
-      "recent_avg": 7.8,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-26"
-    },
-    {
       "race": "미즈사와 10경주",
       "horse_no": 4,
       "recent_avg": 7.8,
@@ -4645,16 +4635,24 @@
         "복승이상감지"
       ],
       "date": "2026-12-31"
+    },
+    {
+      "race": "코치 4경주",
+      "horse_no": 2,
+      "recent_avg": 7.6,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2026-12-31"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27468,
-      "hit": 3787
+      "count": 27472,
+      "hit": 3788
     },
     "전체부진마": {
-      "count": 42389,
-      "hit": 10672
+      "count": 42394,
+      "hit": 10673
     },
     "대규모급락": {
       "count": 1,
@@ -4664,7 +4662,7 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 14921,
+      "count": 14922,
       "hit": 6885
     },
     "급락동반": {
