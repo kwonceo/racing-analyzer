@@ -89,9 +89,12 @@ def wall(D, per=46):
         css = """body{background:#fff;padding:48px 52px 0}h1{font-size:76px}.s{font-size:27px;margin:14px 0 20px}.g2{display:flex;gap:26px}.g2>div{flex:1}
 .x{display:flex;align-items:center;height:40px;border-top:2px solid rgba(0,0,0,.28);font-size:23px;white-space:nowrap}.x em{font-style:normal;width:80px}.x span{flex:1}.x b{width:76px;font-weight:700}
 .x u{text-decoration:none;font:400 29px/1 BH;width:104px;text-align:right}.g u{color:%s}.ft{position:absolute;left:52px;right:52px;bottom:26px;font-size:21px}.pg{position:absolute;right:52px;top:60px;font-weight:700;font-size:28px}""" % RED
-        out.append(page(1080, 1350, css, "<span class=pg>%d / %d</span><h1>%s 카톡,\n10배 이상 맞은 %d경주</h1><p class=s>카톡을 보낸 %s경주 가운데 %s경주는 맞고 <b>%s경주는 빗나갔습니다.</b><br>한 경주에 여러 조합을 보냅니다. 일본 지방경마와 경륜, 공식 복승 배당 기준입니다.</p><div class=g2><div>%s</div><div>%s</div></div><p class=ft>%s</p>" % (
+        if len(H) <= 16:                                 # 몇 줄 안 되면 한 줄로 크게
+            half = len(p)
+            css += ".x{height:58px;font-size:33px}.x em{width:170px}.x b{width:210px}.x u{font-size:46px;width:190px}"
+        out.append(page(1080, 1350, css, "<span class=pg>%d / %d</span><h1>%s 카톡,\n10배 이상 맞은 %d경주</h1><p class=s>카톡을 보낸 %s경주 가운데 %s경주는 맞고 <b>%s경주는 빗나갔습니다.</b><br>한 경주에 여러 조합을 보냅니다. %s</p><div class=g2><div>%s</div>%s</div><p class=ft>%s</p>" % (
             n + 1, len(P), D["month"], len(H), format(D["races"], ","), format(D["hit"], ","), format(D["races"] - D["hit"], ","),
-            "".join(map(cell, p[:half])), "".join(map(cell, p[half:])), FOOT)))
+            E(D.get("scope") or "일본 지방경마와 경륜, 공식 복승 배당 기준입니다."), "".join(map(cell, p[:half])), "<div>%s</div>" % "".join(map(cell, p[half:])) if p[half:] else "", FOOT)))
     return out
 
 

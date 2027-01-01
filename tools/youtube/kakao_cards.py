@@ -104,13 +104,15 @@ def card(c):
     y, m, d = (int(x) for x in c["ymd"].split("_"))
     body, cut = bubble(c)
     hh, mm = int(c["sent"][:2]), int(c["sent"][3:5])
-    n = len(clean(c["text"])[0])
-    fs = 29 if n <= 15 else 27 if n <= 18 else 24
+    L = clean(c["text"])[0]
+    n = len(L)
+    vis = sum((1 + (len(l) > 38)) if l else .5 for l in L)                     # 긴 줄은 두 줄로 접힌다
+    fs = min(29 if n <= 15 else 27 if n <= 18 else 24, int((615 if hit else 575) / (vis * 1.44)))      # 아래 결과 칸에 가려지지 않게
     css = """body{background:%s;padding:54px 60px 0}.top{display:flex;justify-content:space-between;font-weight:700;font-size:30px;margin-bottom:22px}
 h1{font-size:82px;margin-bottom:30px}.row{display:flex;align-items:flex-end;gap:16px;margin-left:22px}.bub{padding:26px 32px;font-size:%dpx;line-height:1.44;width:790px}
 .bub .gap{height:14px}.who{font-weight:700;font-size:26px;margin:0 0 8px 24px}.t{font-size:24px;white-space:nowrap}
 mark{background:%s;color:#fff;border-radius:8px;padding:2px 10px;font-weight:700;white-space:nowrap}
-.res{position:absolute;left:0;right:0;bottom:0;background:#111;color:#fff;padding:30px 60px 30px;height:292px}
+.res{position:absolute;left:0;right:0;bottom:0;background:#111;color:#fff;padding:30px 60px 26px;min-height:292px}
 .res .a{display:flex;align-items:center;justify-content:space-between;gap:20px}.res .o{font:400 76px/1.05 BH;white-space:nowrap}.res .l{font-size:28px;font-weight:700;opacity:.85}
 .stamp{font-size:66px}.sm{font-size:23px;line-height:1.42;opacity:.85;margin-top:14px}
 """ % (ROOM if hit else "#D9D9D6", fs, RED)
