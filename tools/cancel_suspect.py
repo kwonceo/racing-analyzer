@@ -53,3 +53,29 @@ def suspect(snapshots, now):
     if len(same) < MIN_TICKS or sec < FROZEN_SEC:
         return None
     return {"ticks": len(same), "sec": round(sec)}
+
+
+# ── 한국 경주 (2027-01-01 대표 「다시 보내기」) ──
+# 공식 배당이 따로 들어오지 않아 배당판이 사실상 유일한 출처다. 화면이 끝난 경주에 머물면 낡은 숫자로 카톡이 나간다.
+# 12/25~1/01 55경주, 발주 5분 전 기준: 배당 0틱 9 · 기록 없음 1 · 멈춤 4(부산 3·4·6, 제주 4). 정상 경주의 최장 무변화는 285초.
+KOREA_FROZEN_SEC = 360.0
+
+
+def korea_stale(snapshots, now):
+    """한국 경주 → None(지금 배당을 믿고 보낼 수 있음) / {"why"}(배당이 없거나 낡음). 일본과 달리 기록이 없으면 막는다:
+    같은 이름의 지난주 경주 배당이 저장소에 남아 있을 수 있다."""
+    T = sorted((s for s in snapshots or [] if isinstance(s, dict) and s.get("quinella")
+                and (s.get("t") or 0) <= now), key=lambda s: s["t"])
+    if not T:
+        return {"why": "오늘 배당 0틱"}
+    age = now - T[-1]["t"]
+    if age > STALE_SEC:
+        return {"why": "배당이 %d초째 안 들어옴" % age}
+    sig, since = _sig(T[-1]["quinella"]), T[-1]["t"]
+    for s in reversed(T):
+        if _sig(s["quinella"]) != sig:
+            break
+        since = s["t"]
+    if now - since > KOREA_FROZEN_SEC:
+        return {"why": "배당이 %d초째 그대로" % (now - since)}
+    return None

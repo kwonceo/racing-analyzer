@@ -24295,6 +24295,9 @@ except Exception as _pv_e:                      # 모듈이 없어도 서버는 
 # 🔴 [2026-12-27 대표 「추천」] 취소 의심 경주 카톡 보류 — 규칙은 tools/cancel_suspect.py 한 곳(방송 화면과 공용).
 #   모듈이 없으면 종전대로 나간다. 🔧 되돌리기: CANCEL_HOLD_ENABLED = False
 CANCEL_HOLD_ENABLED = True
+# 🔴 [2027-01-01] 한국 경주: 배당이 없거나 멈춘 경주는 T-5 카톡을 미뤘다가 배당이 들어오면 보낸다.
+#   12/25~1/01 55경주에서 발주 5분 전 배당이 없거나 낡은 경주가 14건. 🔧 되돌리기: KOREA_STALE_HOLD_ENABLED = False
+KOREA_STALE_HOLD_ENABLED = True
 try:
     import cancel_suspect as _CANCEL
 except Exception as _cs_e:
@@ -40781,9 +40784,10 @@ KRA_MEET_FOR_SCHED = [("1", "서울"), ("2", "제주"), ("3", "부산")]
 #   ⚠ 「예정」 시각이다 — 당일 발주 지연은 반영되지 않을 수 있다(배당판 deadline 이 오면 그쪽이 우선).
 #   🔧 되돌리기: KRA_PLAN_ENABLED = False (종전 배당 API 감지로 돌아간다)
 KRA_PLAN_ENABLED = True
-# ⏸ **대표 승인 전에는 끈다.** True 면 PDF 가 없어도 경주계획표로 한국 T-5 회원 카톡이 나간다
-#   (`_korea_kakao_targets` 폴백 · KOREA_KAKAO_ENABLED 는 이미 True). False 동안은 일정표·KRA 감시만 돈다.
-KRA_PLAN_KAKAO = False
+# 🟢 [2027-01-01 12:46 대표 「다시 보내기」] PDF 가 없어도 경주계획표로 한국 T-5 회원 카톡이 나간다
+#   (`_korea_kakao_targets` 폴백 · KOREA_KAKAO_ENABLED 는 이미 True). 9/20 뒤 멈춰 있던 발송이다.
+#   🔧 되돌리기: KRA_PLAN_KAKAO = False (일정표·KRA 감시만 돈다)
+KRA_PLAN_KAKAO = True
 KRA_PLAN_PATH = "API72_2/racePlan_2"
 _KRA_PLAN_CACHE = {}
 
@@ -45047,7 +45051,7 @@ def _korea_kakao_targets(now, kakao=True):
     🔴 [2026-12-25] 세션이 없거나 오늘 것이 아니거나 발주시각이 하나도 없으면 **마사회 경주계획표**로 폴백한다
       (`_kra_race_plan` · 2026-10-02 PDF 세션이 굳은 뒤 한국 카톡·KRA 감시가 0이었다).
       · kakao=False(KRA 자동등록): 폴백을 그대로 쓴다 — 발송 경로가 아니다.
-      · kakao=True(T-5 카톡 경로): ⏸ KRA_PLAN_KAKAO=True 일 때만 폴백한다(대표 승인 사항). 아니면 빈 목록.
+      · kakao=True(T-5 카톡 경로): KRA_PLAN_KAKAO=True 일 때만 폴백한다(2027-01-01 대표 승인으로 켬). 아니면 빈 목록.
       계수기(원칙 24): korea_targets_plan(도달=세션 없음 판정 · 발동=폴백 사용) · korea_plan_kakao_hold(발송 보류).
       🔴 날짜 가드는 그대로다 — 계획표도 rcDate == 오늘 행만 쓴다.
     """
@@ -45127,11 +45131,15 @@ def _t5_min(rk):
 
 def _cancel_suspect(rk):
     """[취소 의심 · 2026-12-27] 공식 배당 0틱 + 배당판 숫자 멈춤이면 근거 dict, 아니면 None.
-    한국 경주는 배당판이 유일한 출처라 대상이 아니다. 판정 실패는 막지 않는다(원칙 20) — 횟수는 센다."""
-    if not CANCEL_HOLD_ENABLED or _CANCEL is None or _is_korea_rk(rk):
+    판정 실패는 막지 않는다(원칙 20) — 횟수는 센다.
+    🔴 [2027-01-01] 한국 경주는 규칙이 다르다: 배당이 안 들어왔거나 멈췄으면 낡은 숫자다(_CANCEL.korea_stale)."""
+    korea = _is_korea_rk(rk)
+    if _CANCEL is None or not (KOREA_STALE_HOLD_ENABLED if korea else CANCEL_HOLD_ENABLED):
         return None
     try:
         doc = _hist_read_any(_hist_path(rk)[0]) or {}
+        if korea:
+            return _CANCEL.korea_stale(doc.get("snapshots"), time.time())
         return _CANCEL.suspect(doc.get("snapshots"), time.time())
     except Exception as e:
         _gate_hit("cancel_hold_err", rk, str(e)[:60], once_key=rk)
@@ -45146,15 +45154,16 @@ def _cancel_hold(rk, phase):
     if not d:
         _CANCEL_HOLD.pop(rk, None)
         return False
-    why = "공식 배당 0회 · 배당판 %d초 멈춤(%d틱)" % (d["sec"], d["ticks"])
+    kind = "한국 배당 멈춤" if d.get("why") else "취소 의심"
+    why = d.get("why") or "공식 배당 0회 · 배당판 %d초 멈춤(%d틱)" % (d["sec"], d["ticks"])
     if phase == "T-5":
         _CANCEL_HOLD[rk] = time.strftime("%Y-%m-%d")
     _gate_hit("cancel_hold", rk, "%s %s" % (phase, why), once_key="%s|%s" % (rk, phase))
-    print("🔴 [카카오 보류·취소 의심] %s (%s): %s — 회원에게 보내지 않는다" % (rk, phase, why))
+    print("🔴 [카카오 보류·%s] %s (%s): %s — 회원에게 보내지 않는다" % (kind, rk, phase, why))
     try:
         os.makedirs(os.path.dirname(KAKAO_QUEUE_FILE), exist_ok=True)
         with open(KAKAO_QUEUE_FILE, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"raceKey": rk, "phase": phase, "blocked": True, "reason": "취소 의심",
+            f.write(json.dumps({"raceKey": rk, "phase": phase, "blocked": True, "reason": kind,
                                 "detail": why, "at": time.strftime("%Y-%m-%d %H:%M:%S")}, ensure_ascii=False) + "\n")
     except Exception:
         pass
@@ -45287,6 +45296,9 @@ def _timeline_snap_tick(races, now, db):
         if not phase or (rk, phase) in _timeline_saved:
             continue
         if rk not in (db or {}):
+            # [2027-01-01] 한국: 5분 전까지 배당이 한 번도 안 온 경주도 미뤄 둔다 — 늦게 들어오면 _cancel_release 가 보낸다
+            if phase == "T-5" and _is_korea_rk(rk) and KOREA_STALE_HOLD_ENABLED and rk not in _CANCEL_HOLD:
+                _cancel_hold(rk, phase)
             continue
         try:
             an = _triple_analyze(rk, db.get(rk) or {})
