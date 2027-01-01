@@ -96,7 +96,9 @@ BLOCKING_SUITES = ["tests/run_korea_quinella.py", "tests/run_waiting_content.py"
                    # [2026-12-26] 이른 T-2 잠금 · 잠긴 명단의 배당(서울 1경주 오버레이 ↔ 배당판)
                    "tests/run_premature_lock.py", "tests/run_cancel_hold.py",
                    # [2026-12-27] 라이브 채팅 글(배당 변화 · 한 마리 고르기) — 취소 경주 침묵 · 같은 글 두 번 금지 · 금칙어
-                   "tests/run_live_chat.py"]
+                   "tests/run_live_chat.py",
+                   # [2027-01-01] 방송 자동 시작·종료 — 경주 중에 끄지 않기 · 하루 한 번 · 방송을 두 개 만들지 않기
+                   "tests/run_auto_live.py"]
 
 # 🟡 아직 고치지 않은 결함을 재현하는 테스트 — 실패해도 커밋을 막지 않는다.
 #
