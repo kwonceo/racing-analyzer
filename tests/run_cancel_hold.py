@@ -57,7 +57,43 @@ check("공식이 없어도 배당판이 움직이면 보낸다", not hold(ticks(
 check("배당판이 끊긴 것만으로는 막지 않는다", not hold(ticks(end=400)))
 check("멈춘 지 4분이 안 되면 막지 않는다", not hold(ticks(n=11)))
 check("기록이 없으면 막지 않는다", not hold([]) and not hold(None))
-check("한국 경주는 대상이 아니다", not hold(ticks(), rk="서울 2경주"))
+# ①-2 한국 경주(2027-01-01 카톡 재개) — 배당이 없거나 멈추면 보류, 들어오면 그때 보낸다
+KR = "서울 2경주"
+check("한국: 배당이 정상이면 보낸다", not hold(ticks(move=True), rk=KR))
+check("한국: 4~5분 안 변한 것은 보낸다(정상 경주 최장 285초)", not hold(ticks(n=15), rk=KR))
+check("한국: 6분 넘게 그대로면 보류", hold(ticks(), rk=KR) and m._CANCEL_HOLD.get(KR) == DAY)
+check("한국: 배당이 끊겼으면 보류", hold(ticks(move=True, end=400), rk=KR))
+check("한국: 오늘 배당이 한 번도 없으면 보류(지난주 같은 이름 경주 배당 차단)", hold([], rk=KR))
+check("한국: 그대로면 풀지 않고, 새 배당이 오면 푼다", not m._cancel_release(KR, 200)
+      and (DOC.update(snapshots=ticks(move=True)) or m._cancel_release(KR, 200)))
+m.KOREA_STALE_HOLD_ENABLED = False
+check("한국: 스위치를 끄면 그대로 보낸다", not hold(ticks(), rk=KR))
+m.KOREA_STALE_HOLD_ENABLED = True
+# 실제 발송 틱 — 5분 전에 저장소에도 없던 경주가 3분 전에 들어오면 한 번만 나간다
+SENT = []
+_keep = (m._triple_analyze, m._analysis_log_save, m._timeline_snap_save, m._kakao_notify_race, m._late_drop_alert)
+m._triple_analyze = lambda rk, d: {"corePicks": {}}
+m._analysis_log_save = lambda *a, **k: None
+m._timeline_snap_save = lambda *a: {"x": 1}
+m._kakao_notify_race = lambda rk, phase, an, snap: SENT.append((rk, phase))
+m._late_drop_alert = lambda *a: None
+m._KAKAO_SENT.pop(KR, None)
+m._timeline_saved.clear()
+hold([], rk="대구 1경주")
+R = lambda left: [(NOW + left, "서울", 2, KR)]
+m._timeline_snap_tick(R(300), NOW, {})
+check("한국: 5분 전 배당이 없으면 나가지 않는다", SENT == [] and m._CANCEL_HOLD.get(KR) == DAY)
+DOC["snapshots"] = ticks(move=True)
+for _left in (200, 170, 140):
+    m._timeline_snap_tick(R(_left), NOW, {KR: {}})
+check("한국: 늦게 배당이 들어오면 한 번만 나간다", SENT == [(KR, "T-5")] and m._t5_min(KR) == 3, SENT)
+m._triple_analyze, m._analysis_log_save, m._timeline_snap_save, m._kakao_notify_race, m._late_drop_alert = _keep
+# 경주계획표만 있어도 대상이 잡힌다
+m._kra_race_plan = lambda ymd, force=False: [("서울", 2, "23:59", "1")]
+check("한국: 아침 PDF 가 없어도 계획표로 대상이 잡힌다", KR in [t[3] for t in m._korea_kakao_targets(NOW)])
+m.KRA_PLAN_KAKAO = False
+check("한국: KRA_PLAN_KAKAO 를 끄면 대상이 없다", m._korea_kakao_targets(NOW) == [])
+m.KRA_PLAN_KAKAO = True
 m.CANCEL_HOLD_ENABLED = False
 check("스위치를 끄면 종전대로 보낸다", not hold(ticks()))
 m.CANCEL_HOLD_ENABLED = True
