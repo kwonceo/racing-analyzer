@@ -28,6 +28,7 @@ OUT = os.path.join(LB.BASE, "youtube_out", "after_live")
 ON_FILE = os.path.join(OUT, "on.txt")
 DONE_DIR = os.path.join(LB.BASE, "youtube_out", "auto_live", "done")
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
+MAX_LIVE = 12 * 3600     # 유튜브는 12시간이 넘는 방송의 다시보기를 온전히 남기지 않는다 — 시간표가 맞지 않는다
 TRIES = 5                # 같은 일이 이만큼 안 되면 알리고 그만둔다
 SHORT_WAIT = 6 * 3600    # 방송이 끝나고 이 시간 안에 복기 그림이 안 나오면 쇼츠는 그날 건너뛴다
 SW, SH, FPS, CARD_SEC = 1080, 1920, 10, 5
@@ -71,6 +72,10 @@ def replay(y, ymd, done, st, now, on):
         a, b = LC._iso(live.get("actualStartTime")), LC._iso(live.get("actualEndTime"))
         if not (a and b):
             _fail(st, v, "끝난 방송으로 확인되지 않음")
+            continue
+        if b - a > MAX_LIVE:
+            me.update(ok=True, skip="12시간이 넘는 방송")
+            say("방송이 12시간을 넘어 다시보기가 온전히 남지 않습니다. 제목과 시간표는 바꾸지 않았습니다.")
             continue
         r = RC.video(ymd, a, b, now)
         if not r or not r[4]:
