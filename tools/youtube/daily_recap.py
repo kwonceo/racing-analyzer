@@ -274,6 +274,31 @@ b,.b{font-weight:700}.n{display:inline-flex;align-items:center;justify-content:c
 """ % {"f": "file:///" + FONTS.replace("\\", "/").lstrip("/")}
 
 
+PHOTOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "photos")
+
+
+def photo(name, h, gray=False, pos="50% 30%"):
+    """위쪽에 까는 실제 경주 사진. 파일이 없으면 검은 바탕만 남는다."""
+    f = os.path.join(PHOTOS, name)
+    img = ",url('file:///%s')" % f.replace("\\", "/").lstrip("/") if os.path.isfile(f) else ""
+    return ("<div style=\"position:absolute;z-index:-1;left:0;top:0;width:1080px;height:%dpx;background:#111;%s\"></div>"
+            % (h, "background-image:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.28) 45%%,rgba(0,0,0,.8))%s;background-size:cover;background-position:%s%s"
+               % (img, pos, ";filter:grayscale(1)" if gray else "")))
+
+
+def credit(names):
+    """쓴 사진의 저작자 표시(CC BY 2.0 조건) — 게시물 글에 함께 붙인다."""
+    try:
+        L = open(os.path.join(PHOTOS, "출처.txt"), encoding="utf-8").read().splitlines()
+    except OSError:
+        return []
+    return [x.split("|", 1)[1].strip() for n in names for x in L if x.startswith(n + " |") and os.path.isfile(os.path.join(PHOTOS, n))]
+
+
+def cover(D):
+    return "keirin.jpg" if {r["kind"] for r in D["races"]} == {"c"} else "pack.jpg"
+
+
 def page(css, body, D, no):
     y, m, d = (int(x) for x in D["ymd"].split("_"))
     day = DAYS[time.strptime(D["ymd"], "%Y_%m_%d").tm_wday]
@@ -292,16 +317,16 @@ def card_result(D, best):
     rows = "".join("<div class=r><span class=v>%s</span>%s<em>%d/%d</em></div>" % (
         E(v), "".join("<i class=%s>%d</i>" % (r["state"], r["no"]) for r in sorted(rs, key=lambda r: r["no"])),
         sum(r["state"] == "hit" for r in rs), sum(r["state"] != "none" for r in rs)) for v, rs in by.items())
-    css = """body{background:#FFE100}.big{font:400 400px/.84 BH;letter-spacing:-.03em;margin:0 0 0 -10px}
-.say{display:flex;align-items:flex-end;gap:34px;margin-bottom:40px}.say p{font:400 58px/1.18 BH;padding-bottom:6px}
+    css = """body{background:#fff}.top,.say{color:#fff}.big{font:400 400px/.84 BH;letter-spacing:-.03em;margin:0 0 0 -10px}
+.say{display:flex;align-items:flex-end;gap:34px;margin-bottom:84px}.say p{font:400 58px/1.18 BH;padding-bottom:6px}
 .r{display:flex;align-items:center;gap:6px;margin-bottom:10px}.v{width:150px;font-weight:700;font-size:30px;white-space:nowrap}
 .r i{font:700 %dpx/1 PX;width:%dpx;height:%dpx;display:flex;align-items:center;justify-content:center;border-radius:6px;font-style:normal}
-.r em{display:none}.hit{background:#d7261e;color:#fff}.miss{box-shadow:inset 0 0 0 3px #111}.none{opacity:.3}.key .none{opacity:.6}
+.r em{display:none}.hit{background:#E0241B;color:#fff}.miss{box-shadow:inset 0 0 0 3px #111}.none{opacity:.3}.key .none{opacity:.6}
 .key{margin-top:26px;font-size:30px;display:flex;gap:36px;align-items:center}.key i{display:inline-block;width:30px;height:30px;border-radius:5px;vertical-align:-5px;margin-right:10px}
 .st{position:absolute;left:64px;right:64px;bottom:112px;display:flex;align-items:center;gap:36px;font-weight:700;font-size:38px;line-height:1.3}
-.st span{font:400 96px/1 BH;color:#d7261e;border:9px solid #d7261e;border-radius:16px;padding:18px 28px;transform:rotate(-3deg);white-space:nowrap}
+.st span{font:400 96px/1 BH;color:#E0241B;border:9px solid #E0241B;border-radius:16px;padding:18px 28px;transform:rotate(-3deg);white-space:nowrap}
 """ % (int(cell * .46), cell, fh)
-    body = ("<div class=say><div class=big>%d</div><p>경주 맞고<br>%d경주<br>빗나갔습니다</p></div>%s"
+    body = photo(cover(D), 500) + ("<div class=say><div class=big>%d</div><p>경주 맞고<br>%d경주<br>빗나갔습니다</p></div>%s"
             "<div class=key><span><i class=hit></i>맞은 경주</span><span><i class=miss></i>빗나간 경주</span>%s</div>%s"
             % (hit, tot - hit, rows, "<span class=none>흐린 칸은 기록 없음</span>" if len(D["races"]) > tot else "", "<div class=st><span>%s</span><p>맞은 경주 가운데<br>가장 큰 배당, %s</p></div>" % (odds(best["pay"]), ttl(best)) if best else ""))
     return page(css, body, D, "%s %d경주" % (scope(D), tot))
@@ -324,7 +349,7 @@ def _chart(r):
     if f and -f >= a:
         v = min(L, key=lambda p: abs(p[0] + f))[1]
         up = Y(v) > 110
-        mark = ("<circle cx=%.1f cy=%.1f r=15 fill=#d7261e /><text x=%.1f y=%.1f font-size=30 font-weight=700 fill=#d7261e text-anchor=%s>여기서 기록</text>"
+        mark = ("<circle cx=%.1f cy=%.1f r=15 fill=#E0241B /><text x=%.1f y=%.1f font-size=30 font-weight=700 fill=#E0241B text-anchor=%s>여기서 기록</text>"
                 % (X(-f), Y(v), X(-f), Y(v) + (-30 if up else 54), "end" if X(-f) > 700 else "middle"))
     return ("<svg viewBox='0 0 952 372' width=952 height=372><line x1=%d x2=%d y1=%d y2=%d stroke=#111 stroke-width=3 />"
             "<polyline points='%s' fill=none stroke=#111 stroke-width=7 stroke-linejoin=round />%s<circle cx=%.1f cy=%.1f r=15 fill=#111 />"
@@ -355,9 +380,9 @@ def card_hit(D, r):
 def card_miss(D, r):
     head, why = miss_story(r)
     chips = "".join("<span>%s</span>" % c for c in combos(r))
-    body = ("<h1>%s</h1><p class=sub><b>%s</b> 결과 %s, 배당 %s.</p><p class=sub>%s</p><p class='b k'>발주 전에 적은 조합</p><div class=q>%s</div>%s%s"
+    body = photo("keirin.jpg" if r["kind"] == "c" else "corner.jpg", 356, gray=True) + ("<h1>%s</h1><div style='height:36px'></div><p class=sub><b>%s</b> 결과 %s, 배당 %s.</p><p class=sub>%s</p><p class='b k'>발주 전에 적은 조합</p><div class=q>%s</div>%s%s"
             % (E(head), ttl(r), "-".join(map(str, r["order"])), odds(r["pay"]), E(why), chips, _horse(r, 0), _horse(r, 1)))
-    css = ("body{background:#111;color:#fff}.n{background:#FFE100;color:#111}h1{color:#FFE100}.k{margin-top:40px}.q{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 38px}"
+    css = ("body{background:#111;color:#fff}.n{background:#fff;color:#111}.k{margin-top:40px}.q{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 38px}"
            ".q span{font:400 46px/1 BH;padding:16px 24px;border:3px solid #fff;border-radius:8px}")
     return page(css + HCSS, body, D, "놓친 경주")
 
@@ -385,17 +410,17 @@ def card_top(D, top):
         odds(r["pay"]), ttl(r), "%d-%d" % tuple(r["order"][:2]),
         " · 인기 %s위" % "·".join(str(r["pop"][str(n)]) for n in r["order"][:2]) if all(r["pop"].get(str(n)) for n in r["order"][:2]) else "",
         r["state"], {"hit": "맞음", "miss": "빗나감", "none": "기록 없음"}[r["state"]]) for r in top)
-    css = """body{background:#FFE100}.r{display:flex;align-items:center;gap:34px;border-top:4px solid #111;padding:20px 0}.r:first-of-type{margin-top:40px}
+    css = """body{background:#fff}.top,h1{color:#fff}.r{display:flex;align-items:center;gap:34px;border-top:4px solid #111;padding:20px 0}.r:first-of-type{margin-top:40px}
 .o{font:400 74px/1 BH;width:400px;white-space:nowrap}.r p{line-height:1.3}.t{margin-left:auto;font-weight:700;font-size:30px;padding:8px 18px;border-radius:6px;white-space:nowrap}
-.hit{background:#d7261e;color:#fff}.miss,.none{box-shadow:inset 0 0 0 3px #111}.f{border-top:4px solid #111;padding-top:26px}.f p{font-size:36px}"""
-    return page(css, "<h1>%s이\n터진 날</h1><div style='height:36px'></div>%s<div class=f>%s</div>" % (
+.hit{background:#E0241B;color:#fff}.miss,.none{box-shadow:inset 0 0 0 3px #111}.f{border-top:4px solid #111;padding-top:26px}.f p{font-size:36px}"""
+    return page(css, photo("keirin.jpg" if top[0]["kind"] == "c" else "dirt.jpg", 356) + "<h1>%s가\n터진 날</h1><div style='height:36px'></div>%s<div class=f>%s</div>" % (
         odds(top[0]["pay"]), rows, "".join("<p>%s</p>" % E(x) for x in day_facts(D))), D, "배당이 큰 다섯 경주")
 
 
 def card_again(D, A):
     rows = "".join("<div class=h><span class=n>%d</span><div><p class=m>%s</p><p>%s · 인기 %d위로 %d착</p><p>발주 전 메모: %s</p></div></div>"
                    % (a["no"], E(kana(a["name"]) or "%d번" % a["no"]), ttl(a["r"]), a["pop"], a["pos"], E(" · ".join(a["why"]))) for a in A)
-    css = HCSS + "body{background:#fff}.n{background:#FFE100;color:#111}.m{font:400 52px/1.2 BH}.h{margin-top:0;padding:26px 0;border-top:4px solid #111}.s{margin:24px 0 40px;font-size:36px}"
+    css = HCSS + "body{background:#fff}.m{font:400 52px/1.2 BH}.h{margin-top:0;padding:26px 0;border-top:4px solid #111}.s{margin:24px 0 40px;font-size:36px}"
     return page(css, "<h1>다음에 나오면\n다시 볼 말</h1><p class=s>인기가 낮았는데 3착 안에 들어온 말입니다. 적어 두었던 장점이 있는 말만 골랐습니다.</p>%s" % rows, D, "이름을 기억해 둘 말")
 
 
@@ -420,13 +445,18 @@ def text(D, P):
     if P["again"]:
         L += ["다음에 다시 볼 말: " + ", ".join("%s(%s %d번)" % (kana(a["name"]) or "이름 확인 중", ttl(a["r"]), a["no"]) for a in P["again"]), ""]
     L += ["오늘 기억에 남는 경주가 있었다면 댓글로 알려 주세요.", "", "맞은 경주도 틀린 경주도 그대로 보여 드립니다. 적중이나 수익을 약속하지 않습니다.", FOOT, ""]
+    used = [cover(D)] + (["keirin.jpg" if P["miss"]["kind"] == "c" else "corner.jpg"] if P["miss"] else []) + (["keirin.jpg" if P["top"][0]["kind"] == "c" else "dirt.jpg"] if len(P["top"]) >= 3 else [])
+    cr = credit(dict.fromkeys(used))
+    if cr:
+        L += ["그림에 쓴 사진은 이날 경주를 찍은 것이 아닙니다. 자르고 색을 바꿔 썼습니다.", *cr, ""]
+    tag = lambda r: {"k": "한국경마", "c": "일본경륜"}.get(r["kind"], "일본경마")
     L += ["[영상·쇼츠 제목 후보]"]
     if P["hit"]:
-        L.append("%s %s, 발주 전에 적어 둔 조합이었습니다" % (ttl(P["hit"]), odds(P["hit"]["pay"])))
+        L.append("%s, 발주 전에 적어 둔 조합이었습니다 | %s 예상 복기 %s" % (odds(P["hit"]["pay"]), tag(P["hit"]), ttl(P["hit"])))
     if P["top"]:
-        L.append("%d월 %d일 최고 배당 %s, 들어온 말은 누구였나" % (m, d, odds(P["top"][0]["pay"])))
+        L.append("%s가 터졌다, 들어온 %s 누구였나 | %s 결과 %d월 %d일" % (odds(P["top"][0]["pay"]), "선수는" if P["top"][0]["kind"] == "c" else "말은", tag(P["top"][0]), m, d))
     if P["miss"]:
-        L.append("%s, 왜 놓쳤나" % ttl(P["miss"]))
+        L.append("%s, 왜 놓쳤나 | %s 예상 복기 %s" % (odds(P["miss"]["pay"]), tag(P["miss"]), ttl(P["miss"])))
     vs = list(dict.fromkeys(r["venue"] for r in D["races"]))
     if P["top"] and len(vs) >= 2:
         v = P["top"][0]["venue"]
@@ -440,7 +470,10 @@ OKWORD = "적중이나 수익을 약속하지 않습니다"          # 대표가
 
 def check(s):
     """화면·글에 금칙어가 있으면 그 말을 돌려준다."""
-    s = re.sub(r"<style>.*?</style>|<[^>]+>", " ", s, flags=re.S).replace(OKWORD, "").lower()
+    s = re.sub(r"<style>.*?</style>|<[^>]+>", " ", s, flags=re.S).replace(OKWORD, "")
+    for x in credit(f for f in os.listdir(PHOTOS) if f.endswith(".jpg")) if os.path.isdir(PHOTOS) else []:
+        s = s.replace(x, "")                          # 사진 출처 줄의 주소만 예외로 둔다
+    s = s.lower()
     return [w for w in LB.BANNED + ["추천", "축마"] if w in s]
 
 
