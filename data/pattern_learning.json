@@ -1,36 +1,6 @@
 {
   "patterns": [
     {
-      "race": "카사마츠 1경주",
-      "horse_no": 7,
-      "recent_avg": 7.0,
-      "win_place": 3,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-28"
-    },
-    {
-      "race": "카사마츠 1경주",
-      "horse_no": 3,
-      "recent_avg": 5.0,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-28"
-    },
-    {
-      "race": "카사마츠 2경주",
-      "horse_no": 6,
-      "recent_avg": 11.0,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-28"
-    },
-    {
       "race": "카사마츠 2경주",
       "horse_no": 2,
       "recent_avg": 6.6,
@@ -4657,16 +4627,44 @@
         "복승이상감지"
       ],
       "date": "2027-01-01"
+    },
+    {
+      "race": "나고야 11경주",
+      "horse_no": 5,
+      "recent_avg": 4.6,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-01"
+    },
+    {
+      "race": "나고야 11경주",
+      "horse_no": 3,
+      "recent_avg": 8.0,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2027-01-01"
+    },
+    {
+      "race": "나고야 11경주",
+      "horse_no": 7,
+      "recent_avg": 6.6,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-01"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27800,
-      "hit": 3819
+      "count": 27802,
+      "hit": 3820
     },
     "전체부진마": {
-      "count": 42847,
-      "hit": 10772
+      "count": 42853,
+      "hit": 10775
     },
     "대규모급락": {
       "count": 1,
@@ -4676,8 +4674,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 15047,
-      "hit": 6953
+      "count": 15051,
+      "hit": 6955
     },
     "급락동반": {
       "count": 1050,
