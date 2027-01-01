@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "카사마츠 2경주",
-      "horse_no": 2,
-      "recent_avg": 6.6,
-      "win_place": 1,
-      "conditions": [],
-      "date": "2026-12-28"
-    },
-    {
       "race": "카사마츠 3경주",
       "horse_no": 5,
       "recent_avg": 7.2,
@@ -4655,16 +4647,26 @@
         "복승이상감지"
       ],
       "date": "2027-01-01"
+    },
+    {
+      "race": "코치 11경주",
+      "horse_no": 4,
+      "recent_avg": 4.5,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-01"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27802,
+      "count": 27806,
       "hit": 3820
     },
     "전체부진마": {
-      "count": 42853,
-      "hit": 10775
+      "count": 42859,
+      "hit": 10776
     },
     "대규모급락": {
       "count": 1,
@@ -4674,8 +4676,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 15051,
-      "hit": 6955
+      "count": 15053,
+      "hit": 6956
     },
     "급락동반": {
       "count": 1050,
