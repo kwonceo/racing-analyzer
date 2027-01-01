@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "미즈사와 11경주",
-      "horse_no": 11,
-      "recent_avg": 5.8,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-27"
-    },
-    {
-      "race": "미즈사와 11경주",
       "horse_no": 5,
       "recent_avg": 6.4,
       "win_place": 3,
@@ -4649,16 +4639,26 @@
         "복승이상감지"
       ],
       "date": "2027-01-01"
+    },
+    {
+      "race": "카와사키 9경주",
+      "horse_no": 4,
+      "recent_avg": 5.0,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-01"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27716,
+      "count": 27723,
       "hit": 3811
     },
     "전체부진마": {
-      "count": 42735,
-      "hit": 10749
+      "count": 42744,
+      "hit": 10750
     },
     "대규모급락": {
       "count": 1,
@@ -4668,8 +4668,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 15019,
-      "hit": 6938
+      "count": 15021,
+      "hit": 6939
     },
     "급락동반": {
       "count": 1050,
