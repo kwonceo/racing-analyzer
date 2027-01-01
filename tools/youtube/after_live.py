@@ -182,7 +182,7 @@ def short_text(ymd):
         t = f.read().split("[확인할 것")[0]
     body = t.split("[게시물 글]", 1)[1].split("[영상·쇼츠 제목 후보]")[0].strip()
     title = t.split("[영상·쇼츠 제목 후보]", 1)[1].strip().splitlines()[0].strip()
-    tags = ["#경마", "#경마예상", "#경마복기"] + [x for w, x in (("한국경마", "#한국경마"), ("일본경마", "#일본경마"), ("경륜", "#일본경륜")) if w in t]
+    tags = ["#경마", "#경마예상", "#경마복기"] + [x for w, x in (("한국경마", "#한국경마"), ("일본경마", "#일본경마"), ("경륜", "#일본경륜")) if w in t.replace("한국 경마", "한국경마")]
     return title, body + "\n\n" + " ".join(tags)
 
 
