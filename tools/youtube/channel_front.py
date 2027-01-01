@@ -6,7 +6,7 @@
 
 방향  다른 경마 채널은 사람 사진·말·남색과 금색·「1위」 문구가 대부분이고, 맞았다는 말을 경주가 끝난 뒤에 한다.
       우리는 경주 5분 전에 실제로 나간 카톡이 있다. 그래서 「맞아도 공개, 빗나가도 공개」를 앞에 세운다.
-      썸네일은 실제 경주 사진 한 장에 사람들이 찾는 말(토요경마 · 일본경마 · 일본경륜)이나 배당 하나만 크게 쓴다.
+      썸네일은 실제 경주 사진 아래 빨간 면에 사람들이 찾는 말(토요경마 · 일본경마 · 일본경륜)이나 배당 하나를 아주 크게 쓰고, 날짜와 경마장을 함께 적는다.
       노란 바탕은 쓰지 않는다(2027-01-01 대표 「썸네일이 너무 구려서」). 색은 검정 · 흰색 · 빨강, 카톡 카드만 대화방 회청색.
       카카오톡 로고는 쓰지 않는다. 그림에 나오는 조합·시각·배당은 모두 실제 기록이다.
 """
@@ -45,37 +45,69 @@ def profile(D):
     return page(800, 800, css, "<p>적중왕</p>")
 
 
-# ── 썸네일: 경주 사진 한 장 + 아주 큰 글자 한 줄. 작게 줄여도 큰 글자가 읽혀야 한다 ──
-TH = """body{background:#111}.ph{position:absolute;inset:0;background:url('%s') %s/%s no-repeat;%s}
-.sh{position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.94) 0,rgba(0,0,0,.72) 34%%,rgba(0,0,0,0) 66%%)}
-.tg{position:absolute;left:0;top:0;background:%s;color:#fff;font:400 74px/1 BH;padding:24px 34px 18px;white-space:nowrap}
-.bg{position:absolute;left:36px;right:0;color:#fff;font:400 %dpx/1 BH;letter-spacing:-.035em;white-space:nowrap;text-shadow:0 6px 24px rgba(0,0,0,.65)}
-.ln{position:absolute;left:44px;bottom:30px;color:#fff;font:400 82px/1 BH;letter-spacing:-.01em;white-space:nowrap}.ln b{font-weight:400;color:#FF4A3D}
-"""
+# ── 썸네일: 위는 실제 경주 사진, 아래는 빨간 면에 아주 큰 흰 글자 ──
+# 2027-01-01 대표가 보낸 검색 화면에 같은 크기로 끼워 보고 정했다: 다른 채널은 남색·금색 바탕이 대부분이고
+# 날짜와 경마장을 크게 쓴다. 그래서 날짜·경마장을 크게 넣고, 바탕은 빨간 면 하나로 구별한다.
+# 오른쪽 아래는 유튜브가 영상 길이를 덮어쓰는 자리라 비워 둔다.
+TH = """body{background:%s}.ph{position:absolute;left:0;top:0;right:0;height:%dpx;background:linear-gradient(0deg,rgba(0,0,0,.72) 0,transparent 42%%),url('%s') %s/%s no-repeat;%s}
+.dt{position:absolute;left:0;top:0;background:#111;color:#fff;font:400 %dpx/1 BH;padding:.23em .32em .15em;white-space:nowrap;letter-spacing:-.02em}
+.wh{position:absolute;left:0;top:%dpx;background:#fff;color:#111;font:400 %dpx/1 BH;padding:.23em .46em .14em;white-space:nowrap}
+.bg{position:absolute;left:%dpx;top:%dpx;color:#fff;font:400 %dpx/1 BH;letter-spacing:-.035em;white-space:nowrap;text-shadow:0 8px 0 rgba(0,0,0,.3)}
+.ln{position:absolute;left:40px;bottom:%dpx;color:#fff;font:400 %dpx/1.12 BH;white-space:pre-line}
+.bub{position:absolute;text-align:center}.bub p{font-weight:700;font-size:38px;line-height:1.2;white-space:nowrap}.bub .k{font:400 104px/1.1 BH}"""
+MISS = "#111"
 
 
-def thumb(photo, tag, big, line, size=344, pos="center", zoom="cover", tagbg=RED, fx="", bottom=136, extra=""):
-    css = TH % (_ph(photo), pos, zoom, fx, tagbg, size) + ".bg{bottom:%dpx}.bub{position:absolute;right:40px;bottom:150px;padding:18px 30px 16px;text-align:center}.bub p{font-weight:700;font-size:38px;line-height:1.2;white-space:nowrap}.bub .k{font:400 92px/1.1 BH}" % bottom
-    return page(1280, 720, css, "<div class=ph></div><div class=sh></div><span class=tg>%s</span>%s<p class=bg>%s</p><p class=ln>%s</p>" % (tag, extra, big, line))
+def _kdate(x, day=True):
+    """'2027_01_02' → '1월 2일 토'"""
+    import datetime
+    d = datetime.date(*(int(v) for v in x.split("_")[:3]))
+    return "%d월 %d일" % (d.month, d.day) + (" " + "월화수목금토일"[d.weekday()] if day else "")
 
 
-def thumb_live(kind, day="토요", where="서울 · 제주"):
-    """kind: korea / japan / keirin. 한국은 사람들이 찾는 말이 「토요경마」처럼 요일이라 요일을 크게 쓴다."""
-    if kind == "korea":
-        return thumb("dirt", "실시간 %s" % E(where), E(day) + "경마", "배당이 <b>뚝</b> 떨어진 말은?", pos="62% 0", zoom="auto 112%")
-    if kind == "japan":
-        return thumb("night", "실시간 배당", "일본경마", "막판에 돈 몰린 말은?", pos="50% 20%")
-    return thumb("keirin", "실시간 배당", "일본경륜", "앞에 설 선수, 뒤에서 칠 선수", pos="100% 100%", zoom="150%")
+def thumb(photo, date, where, big, line, size=372, pos="50% 50%", zoom="1280px auto", slab=RED, fx="", bub=""):
+    """가로 1280x720."""
+    css = TH % (slab, 340, _ph(photo), pos, zoom, fx, 112, 155, 80, 28, 282, size, 20, 76) + ".bub{right:36px;top:44px;padding:18px 30px 16px}"
+    return page(1280, 720, css, "<div class=ph></div><span class=dt>%s</span><span class=wh>%s</span>%s<p class=bg>%s</p><p class=ln>%s</p>" % (date, where, bub, big, line))
 
 
-def thumb_hit(c):
-    """맞은 경주는 배당을, 빗나간 경주는 「빗나감」을 가장 크게. 작은 흰 상자는 회원이 받은 카톡의 그 조합이다."""
+def short(photo, date, where, big, line, size=366, pos="50% 50%", zoom="auto 100%", slab=RED, fx="", bub=""):
+    """쇼츠 표지 1080x1920. 위아래 끝은 검색 목록에서 잘리고 「새 동영상」 글자가 덮으므로 글을 안쪽에 둔다."""
+    css = TH % (slab, 1180, _ph(photo), pos, zoom, fx, 150, 388, 128, 30, 1050, size, 225, 124) + ".dt{top:180px}.bub{right:50px;top:680px;padding:28px 44px 24px}.bub p{font-size:54px}.bub .k{font-size:170px}"
+    return page(1080, 1920, css, "<div class=ph></div><span class=dt>%s</span><span class=wh>%s</span>%s<p class=bg>%s</p><p class=ln>%s</p>" % (date, where, bub, big, line))
+
+
+LIVE = {"korea": ("dirt", "70% 12%", None, "배당이 뚝 떨어진 말은?"),
+        "japan": ("night", "50% 12%", "일본경마", "막판에 돈 몰린 말은?"),
+        "keirin": ("keirin", "100% 42%", "일본경륜", "앞에 설 선수는?")}
+
+
+def thumb_live(kind, date, where):
+    """한국은 사람들이 찾는 말이 「토요경마」처럼 요일이라 날짜에서 요일을 뽑아 크게 쓴다."""
+    ph, pos, big, line = LIVE[kind]
+    return thumb(ph, _kdate(date), E(where), big or _kdate(date)[-1] + "요경마", line, pos=pos)
+
+
+def _hit_parts(c):
+    """맞은 경주는 배당을, 빗나간 경주는 「빗나감」을 가장 크게. 흰 상자는 회원이 받은 카톡의 그 조합이다."""
     hit = is_hit(c)
     k = "+".join(str(x) for x in (sorted(c["order"][:2]) if hit else c["picks"][0]))
     bub = "<div class=bub><p>%s 카톡</p><p class=k>%s</p></div>" % (ampm(c["sent"]), k)
+    return hit, _kdate(c["ymd"]), E(rk_name(c)), bub
+
+
+def thumb_hit(c):
+    hit, d, w, bub = _hit_parts(c)
     if hit:
-        return thumb("corner", E(rk_name(c)), "%.1f배" % c["pay"], "경주 <b>%d분 전</b> 카톡에 있었다" % round(c["gap"] / 60), size=306, bottom=130, pos="50% 0", extra=bub)
-    return thumb("pack", E(rk_name(c)), "빗나감", "%.1f배, 왜 놓쳤나" % c["pay"], size=330, bottom=130, pos="50% 45%", tagbg="#111", fx="filter:grayscale(1) contrast(1.1)", extra=bub)
+        return thumb("corner", d, w, "%.1f배" % c["pay"], "경주 %d분 전 카톡에 있었다" % round(c["gap"] / 60), size=390, pos="50% 20%", bub=bub)
+    return thumb("pack", d, w, "빗나감", "%.1f배, 왜 놓쳤나" % c["pay"], pos="50% 45%", slab=MISS, fx="filter:grayscale(1) contrast(1.1)", bub=bub)
+
+
+def short_hit(c):
+    hit, d, w, bub = _hit_parts(c)
+    if hit:
+        return short("corner", d, w, "%.1f배" % c["pay"], "경주 %d분 전\n카톡에 있었다" % round(c["gap"] / 60), size=372, bub=bub)
+    return short("pack", d, w, "빗나감", "%.1f배\n왜 놓쳤나" % c["pay"], slab=MISS, fx="filter:grayscale(1) contrast(1.1)", bub=bub)
 
 
 def wall(D, per=46):
@@ -188,9 +220,13 @@ def main(a):
     if "profile" in want:
         shoot(profile(D), o("2_프로필.png"), 800, 800)
     if "thumb" in want:
-        for n, t in (("한국경마", thumb_live("korea")), ("일본경마", thumb_live("japan")), ("일본경륜", thumb_live("keirin")),
-                     ("적중", thumb_hit(D["cases"][0])), ("빗나감", thumb_hit(D["cases"][-1]))):
-            shoot(t, o("3_썸네일_%s.png" % n), 1280, 720)
+        L = D.get("live") or {}      # {"korea": ["2027_01_02", "서울 · 제주"], "japan": […], "keirin": […]}
+        for n, k in (("한국경마", "korea"), ("일본경마", "japan"), ("일본경륜", "keirin")):
+            if L.get(k):
+                shoot(thumb_live(k, *L[k]), o("3_썸네일_%s.png" % n), 1280, 720)
+        for n, c in (("적중", D["cases"][0]), ("빗나감", D["cases"][-1])):
+            shoot(thumb_hit(c), o("3_썸네일_%s.png" % n), 1280, 720)
+            shoot(short_hit(c), o("3_쇼츠표지_%s.png" % n), 1080, 1920)
     if "wall" in want:
         for i, p in enumerate(wall(D)):
             shoot(p, o("5_적중내역_%d.png" % (i + 1)), 1080, 1350)
