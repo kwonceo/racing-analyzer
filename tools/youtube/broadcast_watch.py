@@ -138,10 +138,28 @@ def result_watch():
             log(ev="error", port="result", err=repr(e)[:200])
 
 
+def after_watch():
+    """[2027-01-01 대표 「모든걸 자동화해 경기 끝나고 정리까지도」] 방송이 끝난 날의 다시보기 제목·시간표를 바꾸고 복기 쇼츠를 올린다(after_live 가 할 일이 남았는지 스스로 본다)."""
+    while True:
+        time.sleep(300)
+        try:
+            q = subprocess.run([PY, "tools/youtube/after_live.py"], cwd=BASE, capture_output=True, timeout=1700, creationflags=0x08000000)
+            out = q.stdout.decode("utf-8", "replace")
+            for ln in out.splitlines():
+                if ln.startswith("알림 "):
+                    subprocess.run(["msg", "*", "/TIME:600", "[경주 뒤 정리] " + ln[3:]], capture_output=True, creationflags=0x08000000)
+                    log(ev="after_live", msg=ln[3:][:200])
+            if q.returncode:
+                log(ev="error", port="after", err=(q.stderr or q.stdout).decode("utf-8", "replace")[-200:])
+        except Exception as e:
+            log(ev="error", port="after", err=repr(e)[:200])
+
+
 def loop():
     threading.Thread(target=korea_watch, daemon=True).start()
     threading.Thread(target=recap_watch, daemon=True).start()
     threading.Thread(target=result_watch, daemon=True).start()
+    threading.Thread(target=after_watch, daemon=True).start()
     for port in BOARDS:
         threading.Thread(target=guard, args=(port,), daemon=True).start()
     while True:

@@ -278,6 +278,43 @@ def line(r):
     return s + (" · 맞음(%s)" % _c(sorted(r["order"][:2])) if r["state"] == "맞음" else " · 빗나감")
 
 
+def title_of(ymd, shown):
+    """검색하는 말이 앞에 오게 — 한국 경주가 있으면 「토요경마」처럼 요일을 붙인다(한국은 금·토·일)."""
+    _, m, d = ymd.split("_")
+    ok = [r for r in shown if r["state"] != "취소"]
+    day = "월화수목금토일"[time.strptime(ymd, "%Y_%m_%d").tm_wday] + "요경마"
+    kinds = {r["kind"] for r in ok}
+    return "[결과] %d월 %d일 %s | %s 배당 흐름 다시보기 | AI 관찰" % (
+        int(m), int(d), " ".join(([day] if "k" in kinds else []) + (["일본경마"] if "h" in kinds else [])), "·".join(dict.fromkeys(r["venue"] for r in ok)))
+
+
+def video(ymd, start, end, now):
+    """다시보기 영상 하나(유튜브가 알려 준 실제 시작·끝)의 (제목, 설명, 확인할 것, 아직 결과를 못 받은 경주, 화면에 나온 경주 수)."""
+    ev = obs_events()
+    scene = next((w for t, w in reversed(ev) if t <= start and w not in ("start", "stop")), None)
+    cuts = [[start, end, scene]]
+    for t, w in ev:
+        if start < t < end and w not in ("start", "stop"):
+            cuts[-1][1] = t
+            cuts.append([t, end, w])
+    bc = {"start": start - START_LAG, "stop": end, "scenes": cuts}      # 유튜브 시각이라 OBS 와의 차이를 더하지 않는다
+    return make(ymd, bc, now)
+
+
+def make(ymd, bc, now):
+    end = bc["stop"] or now
+    rs = [r for r in races(ymd) if bc["start"] <= r["post"] <= end]
+    if not rs:
+        return None
+    off, fail = official(rs, ymd, now)
+    delay(rs, off, ymd)
+    on_air(rs, bc, end)
+    for r in rs:
+        r["q"], r["saved"] = picks(r, ymd), saved_order(r, ymd)
+        judge(r, off)
+    return build(rs, bc, ymd, now, fail) + (sum(1 for r in rs if r["at"]),)
+
+
 def build(rs, bc, ymd, now, fail=()):
     """붙여 넣을 글. rs 는 on_air·judge 를 거친 그날의 끝난 경주."""
     end = bc["stop"]
@@ -296,7 +333,7 @@ def build(rs, bc, ymd, now, fail=()):
     g = [r for r in rs if r["state"] in ("맞음", "빗나감")]
     m, d = ymd.split("_")[1:]
     venues = list(dict.fromkeys(r["venue"] for r in shown if r["state"] != "취소"))
-    title = "[결과] [%d/%d] %s 경마 배당 흐름 | AI 관찰" % (int(m), int(d), "·".join(venues))
+    title = title_of(ymd, shown)
     L = ["%s 경마의 공개 배당 변화를 실시간으로 관찰한 %d월 %d일 방송의 기록입니다." % ("·".join(venues), int(m), int(d)), ""]
     if g:
         sizes = [len(r["q"]) for r in g]
@@ -357,26 +394,19 @@ def main(argv):
     # 시험으로 잠깐 켠 방송이 뒤에 있어도 그날의 본방송(가장 긴 것)을 고른다. 자동은 마지막 방송의 날짜만 본다
     ymd = ymd or time.strftime("%Y_%m_%d", time.localtime(bcs[-1]["start"]))
     bcs = [b for b in bcs if time.strftime("%Y_%m_%d", time.localtime(b["start"])) == ymd]
-    if auto and bcs[-1]["stop"] is None:
-        return 0
+    if auto and (bcs[-1]["stop"] is None or os.path.exists(os.path.join(LB.BASE, "youtube_out", "auto_live", "done", ymd + ".json"))):
+        return 0                        # 방송을 자동으로 끝낸 날은 after_live.py 가 만들고 유튜브에도 올린다
     bc = max(bcs, key=lambda b: (b["stop"] or now) - b["start"])
     done = os.path.join(OUT_DIR, ymd + "_완성.txt")
     if auto and (os.path.exists(done) or now - bc["stop"] > 12 * 3600 or bc["stop"] - bc["start"] < 1800):
         return 0
-    end = bc["stop"] or now
-    rs = [r for r in races(ymd) if bc["start"] <= r["post"] <= end]
-    if auto and not rs:
-        return 0
-    if not rs:
+    got = make(ymd, bc, now)
+    if not got:
+        if auto:
+            return 0
         print("방송 시간 안에 발주한 경주가 없습니다.")
         return 1
-    off, fail = official(rs, ymd, now)
-    delay(rs, off, ymd)
-    on_air(rs, bc, end)
-    for r in rs:
-        r["q"], r["saved"] = picks(r, ymd), saved_order(r, ymd)
-        judge(r, off)
-    title, desc, note, wait = build(rs, bc, ymd, now, fail)
+    title, desc, note, wait, _ = got
     if len(bcs) > 1:
         note.append("이날 OBS 방송 시작이 %d번 있었습니다. 가장 긴 %s 방송으로 만들었으니, 끊겼다가 같은 방송으로 이어졌다면 시각을 확인해 주세요."
                     % (len(bcs), time.strftime("%H:%M", time.localtime(bc["start"]))))

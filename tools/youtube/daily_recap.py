@@ -502,7 +502,7 @@ def build(D):
     return ok, t
 
 
-def shot(page_html, out):
+def shot(page_html, out, size=(W, H)):
     """크롬으로 html → png. 글자 크기와 상관없이 같은 크기(1080×1350)로 나온다."""
     import money_flow as MF
     exe = os.environ.get("RECAP_BROWSER") or MF._browser()
@@ -515,7 +515,7 @@ def shot(page_html, out):
             f.write(page_html)
         subprocess.run([exe, "--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--allow-file-access-from-files",
                         "--user-data-dir=" + os.path.join(tmp, "prof"), "--force-device-scale-factor=1", "--virtual-time-budget=3000",
-                        "--window-size=%d,%d" % (W, H), "--screenshot=" + png, "file:///" + hp.replace("\\", "/").lstrip("/")],
+                        "--window-size=%d,%d" % size, "--screenshot=" + png, "file:///" + hp.replace("\\", "/").lstrip("/")],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
         if not os.path.exists(png):
             return False
