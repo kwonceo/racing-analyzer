@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "사가 9경주",
-      "horse_no": 4,
-      "recent_avg": 6.6,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-27"
-    },
-    {
       "race": "사가 10경주",
       "horse_no": 5,
       "recent_avg": 9.2,
@@ -4653,16 +4645,24 @@
       "win_place": 3,
       "conditions": [],
       "date": "2027-01-01"
+    },
+    {
+      "race": "코치 9경주",
+      "horse_no": 7,
+      "recent_avg": 9.0,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2027-01-01"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27780,
-      "hit": 3817
+      "count": 27785,
+      "hit": 3818
     },
     "전체부진마": {
-      "count": 42820,
-      "hit": 10766
+      "count": 42827,
+      "hit": 10767
     },
     "대규모급락": {
       "count": 1,
@@ -4672,7 +4672,7 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 15040,
+      "count": 15042,
       "hit": 6949
     },
     "급락동반": {
