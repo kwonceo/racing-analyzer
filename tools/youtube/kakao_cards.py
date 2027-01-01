@@ -17,7 +17,7 @@ import html, json, os, re, shutil, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 FOOT = "정보·데이터 관찰용 | 베팅 권유 아님 | 19세 미만 시청 금지"
-YEL, BLK, RED = "#FFE100", "#111111", "#E0241B"
+ROOM, BLK, RED = "#B4C8D8", "#111111", "#E0241B"
 E = lambda s: html.escape(str(s))
 HAN = {"小松島": "고마쓰시마", "大宮": "오미야"}
 
@@ -113,7 +113,7 @@ mark{background:%s;color:#fff;border-radius:8px;padding:2px 10px;font-weight:700
 .res{position:absolute;left:0;right:0;bottom:0;background:#111;color:#fff;padding:30px 60px 30px;height:292px}
 .res .a{display:flex;align-items:center;justify-content:space-between;gap:20px}.res .o{font:400 76px/1.05 BH;white-space:nowrap}.res .l{font-size:28px;font-weight:700;opacity:.85}
 .stamp{font-size:66px}.sm{font-size:23px;line-height:1.42;opacity:.85;margin-top:14px}
-""" % (YEL if hit else "#D9D9D6", fs, RED)
+""" % (ROOM if hit else "#D9D9D6", fs, RED)
     note = changes(c) + ("\n링크와 금액 안내 줄은 뺐습니다." if cut else "")
     st = "<span class=stamp>%.1f배 적중</span>" % c["pay"] if hit else "<span class='stamp no'>빗나감</span>"
     b = ("<div class=top><span>%d월 %d일 %s</span><span>발주 %s</span></div><h1>%s</h1><div class=who>적중왕</div>"

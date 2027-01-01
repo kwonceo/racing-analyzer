@@ -5,13 +5,15 @@
 자료  {"month","races","hit","cases":[kakao_cards.collect() 결과…],"hits":[{"md","venue","no","combo","pay"}…]}
 
 방향  다른 경마 채널은 사람 사진·말·남색과 금색·「1위」 문구가 대부분이고, 맞았다는 말을 경주가 끝난 뒤에 한다.
-      우리는 경주 5분 전에 실제로 나간 카톡이 있다. 그래서 첫 화면 전체를 그 카톡으로 만든다(노랑 · 검정 · 흰 말풍선 · 빨간 도장).
+      우리는 경주 5분 전에 실제로 나간 카톡이 있다. 그래서 「맞아도 공개, 빗나가도 공개」를 앞에 세운다.
+      썸네일은 실제 경주 사진 한 장에 사람들이 찾는 말(토요경마 · 일본경마 · 일본경륜)이나 배당 하나만 크게 쓴다.
+      노란 바탕은 쓰지 않는다(2027-01-01 대표 「썸네일이 너무 구려서」). 색은 검정 · 흰색 · 빨강, 카톡 카드만 대화방 회청색.
       카카오톡 로고는 쓰지 않는다. 그림에 나오는 조합·시각·배당은 모두 실제 기록이다.
 """
 import json, os, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kakao_cards import page, shoot, card, bubble, ampm, is_hit, rk_name, E, YEL, RED, FOOT   # noqa: E402
+from kakao_cards import page, shoot, card, bubble, ampm, is_hit, rk_name, E, ROOM, RED, FOOT   # noqa: E402
 
 
 def _md(x):
@@ -22,51 +24,58 @@ def _plus(x):
     return x.replace("-", "+")
 
 
+PH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "photos")   # 사진 출처는 photos/출처.txt (CC BY 2.0)
+
+
+def _ph(n):
+    return "file:///" + os.path.join(PH, n + ".jpg").replace("\\", "/").lstrip("/")
+
+
 def banner(D):
-    """2560x1440. 휴대폰에서도 보이는 가운데 1546x423 안에 글을 모두 넣고, 바깥은 실제 적중 기록으로 채운다."""
-    c = D["cases"][0]
-    k = "+".join(str(x) for x in sorted(c["order"][:2]))
-    H = sorted(D["hits"], key=lambda h: -h["pay"])
-    chip = lambda h: "<i>%s %s %d경주 <b>%s</b> %.1f배</i>" % (_md(h["md"]), E(h["venue"]), h["no"], _plus(h["combo"]), h["pay"])
-    rows = "".join("<div class=r style='margin-left:%dpx'>%s</div>" % (-(i * 173 % 420), "".join(chip(H[(i * 11 + j) % len(H)]) for j in range(8))) for i in range(15))
-    css = """body{background:%s}.w{position:absolute;inset:0;overflow:hidden;padding-top:6px}.r{display:flex;gap:18px;margin-bottom:18px;height:78px}
-.r i{font-style:normal;background:#F3D400;border-radius:22px;padding:0 30px;font:500 32px/78px PX;white-space:nowrap;color:#4a4200}.r b{font-weight:700}
-.s{position:absolute;left:470px;top:488px;width:1620px;height:464px;background:%s;border-radius:40px;box-shadow:0 0 50px 50px %s}
-.in{position:absolute;left:507px;top:508px;width:1546px;height:424px}
-h1{position:absolute;left:30px;top:40px;font-size:128px;line-height:1.1}.p{position:absolute;left:34px;top:336px;font-weight:700;font-size:38px;white-space:nowrap}
-.bub{position:absolute;left:968px;top:54px;width:520px;height:252px;padding:30px 36px;border-radius:38px}.bub .a{font-weight:700;font-size:33px}.bub .b{font:400 104px/1.15 BH;letter-spacing:-.02em;white-space:nowrap}
-.bub .b small{font-size:62px}.bub .c{font-size:28px}.stamp{position:absolute;left:1120px;top:272px;font-size:76px;border-width:10px}
-""" % (YEL, YEL, YEL)
-    b = ("<div class=w>%s</div><div class=s></div><div class=in><h1>경주 5분 전,\n이미 보냈습니다</h1><p class=p>맞은 카톡도 빗나간 카톡도 그대로 공개합니다</p>"
-         "<div class=bub><p class=a>%s</p><p class=b>%s <small>%s</small></p><p class=c>%s 보냄</p></div><span class=stamp>%.1f배 적중</span></div>"
-         % (rows, E(rk_name(c)), k, D.get("sent_odds", "47.9배"), ampm(c["sent"]), c["pay"]))
-    return page(2560, 1440, css, b)
+    """2560x1440. 휴대폰에서도 보이는 가운데 1546x423(왼쪽 507, 위 508) 안에 글을 모두 넣는다. 사진 하나, 문장 하나."""
+    css = """body{background:#08090b}.ph{position:absolute;left:1010px;top:330px;width:1550px;height:1034px;background:url('%s') center/cover}
+.ph:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#08090b 0,rgba(8,9,11,.55) 28%%,transparent 55%%),linear-gradient(180deg,#08090b 0,transparent 14%%,transparent 80%%,#08090b 100%%)}
+h1{position:absolute;left:540px;top:522px;font-size:158px;line-height:1.06;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.7)}h1 i{font-style:normal;color:#FF3B30}
+p{position:absolute;left:546px;top:874px;color:#fff;font-weight:700;font-size:42px;line-height:1;white-space:nowrap}""" % _ph("night")
+    return page(2560, 1440, css, "<div class=ph></div><h1>맞아도 공개\n<i>빗나가도 공개</i></h1><p>한국경마 · 일본경마 · 일본경륜 예상</p>")
 
 
 def profile(D):
-    css = """body{background:%s}.b{position:absolute;left:96px;top:160px;width:608px;height:400px;background:#111;border-radius:120px}
-.b:after{content:'';position:absolute;left:130px;bottom:-212px;border:110px solid transparent;border-top-color:#111;border-left-width:20px;border-right-width:150px}
-.b p{font:400 236px/400px BH;color:%s;text-align:center;letter-spacing:-.05em;white-space:nowrap}""" % (YEL, YEL)
-    return page(800, 800, css, "<div class=b><p>5분전</p></div>")
+    css = """body{background:%s}p{position:absolute;left:0;right:0;top:285px;text-align:center;color:#fff;font:400 252px/1 BH;letter-spacing:-.05em;white-space:nowrap}""" % RED
+    return page(800, 800, css, "<p>적중왕</p>")
 
 
-TH = """.row{position:absolute}.bub{padding:30px 38px}.bub p{white-space:nowrap}.a{font-weight:700;font-size:32px}.b{font:400 108px/1.1 BH;letter-spacing:-.02em}.b small{font-size:64px}
-.c{font-size:28px}.ft{position:absolute;left:0;right:0;bottom:0;background:#111;color:#fff;font-weight:700;font-size:30px;padding:16px 48px}
+# ── 썸네일: 경주 사진 한 장 + 아주 큰 글자 한 줄. 작게 줄여도 큰 글자가 읽혀야 한다 ──
+TH = """body{background:#111}.ph{position:absolute;inset:0;background:url('%s') %s/%s no-repeat;%s}
+.sh{position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.94) 0,rgba(0,0,0,.72) 34%%,rgba(0,0,0,0) 66%%)}
+.tg{position:absolute;left:0;top:0;background:%s;color:#fff;font:400 74px/1 BH;padding:24px 34px 18px;white-space:nowrap}
+.bg{position:absolute;left:36px;right:0;color:#fff;font:400 %dpx/1 BH;letter-spacing:-.035em;white-space:nowrap;text-shadow:0 6px 24px rgba(0,0,0,.65)}
+.ln{position:absolute;left:44px;bottom:30px;color:#fff;font:400 82px/1 BH;letter-spacing:-.01em;white-space:nowrap}.ln b{font-weight:400;color:#FF4A3D}
 """
 
 
-def thumb_live(D):
-    css = TH + "body{background:%s}h1{position:absolute;left:48px;top:150px;font-size:150px;line-height:1.08}.lv{position:absolute;left:48px;top:48px;background:%s;color:#fff;font:400 48px/1 BH;padding:16px 26px 12px;border-radius:10px}.k{position:absolute;left:52px;top:508px;font-weight:700;font-size:44px}" % (YEL, RED)
-    return page(1280, 720, css, "<span class=lv>실시간</span><h1>배당이 뚝<br>떨어진 말은?</h1><p class=k>경주가 끝나면 5분 전 카톡을 공개합니다</p><svg style='position:absolute;right:60px;top:60px' width=300 height=500 viewBox='0 0 300 500'><path d='M90 0h120v300h90L150 500 0 300h90z' fill='#E0241B'/></svg><div class=ft>한국경마 · 일본경마 · 일본경륜</div>")
+def thumb(photo, tag, big, line, size=344, pos="center", zoom="cover", tagbg=RED, fx="", bottom=136, extra=""):
+    css = TH % (_ph(photo), pos, zoom, fx, tagbg, size) + ".bg{bottom:%dpx}.bub{position:absolute;right:40px;bottom:150px;padding:18px 30px 16px;text-align:center}.bub p{font-weight:700;font-size:38px;line-height:1.2;white-space:nowrap}.bub .k{font:400 92px/1.1 BH}" % bottom
+    return page(1280, 720, css, "<div class=ph></div><div class=sh></div><span class=tg>%s</span>%s<p class=bg>%s</p><p class=ln>%s</p>" % (tag, extra, big, line))
 
 
-def thumb_hit(c, odds):
-    k = "+".join(str(x) for x in sorted(c["order"][:2]))
+def thumb_live(kind, day="토요", where="서울 · 제주"):
+    """kind: korea / japan / keirin. 한국은 사람들이 찾는 말이 「토요경마」처럼 요일이라 요일을 크게 쓴다."""
+    if kind == "korea":
+        return thumb("dirt", "실시간 %s" % E(where), E(day) + "경마", "배당이 <b>뚝</b> 떨어진 말은?", pos="62% 0", zoom="auto 112%")
+    if kind == "japan":
+        return thumb("night", "실시간 배당", "일본경마", "막판에 돈 몰린 말은?", pos="50% 20%")
+    return thumb("keirin", "실시간 배당", "일본경륜", "앞에 설 선수, 뒤에서 칠 선수", pos="100% 100%", zoom="150%")
+
+
+def thumb_hit(c):
+    """맞은 경주는 배당을, 빗나간 경주는 「빗나감」을 가장 크게. 작은 흰 상자는 회원이 받은 카톡의 그 조합이다."""
     hit = is_hit(c)
-    css = TH + """body{background:%s}h1{position:absolute;left:48px;top:44px;font-size:142px;line-height:1.06}
-.row{left:80px;top:374px}.bub{width:560px}.stamp{position:absolute;right:56px;top:432px;font-size:96px;border-width:12px}.ft{font-weight:500;font-size:24px}""" % (YEL if hit else "#D9D9D6")
-    return page(1280, 720, css, "<h1>%s,<br>%s</h1><div class=row><div class=bub><p class=a>%s 카톡</p><p class=b>%s <small>%s</small></p></div></div><span class='stamp%s'>%s</span><div class=ft>%s</div>" % (
-        ampm(c["sent"]), "진짜 보냈습니다" if hit else "이건 빗나갔습니다", E(rk_name(c)), k if hit else "+".join(map(str, c["picks"][0])), odds, "" if hit else " no", "%.1f배 적중" % c["pay"] if hit else "빗나감", FOOT))
+    k = "+".join(str(x) for x in (sorted(c["order"][:2]) if hit else c["picks"][0]))
+    bub = "<div class=bub><p>%s 카톡</p><p class=k>%s</p></div>" % (ampm(c["sent"]), k)
+    if hit:
+        return thumb("corner", E(rk_name(c)), "%.1f배" % c["pay"], "경주 <b>%d분 전</b> 카톡에 있었다" % round(c["gap"] / 60), size=306, bottom=130, pos="50% 0", extra=bub)
+    return thumb("pack", E(rk_name(c)), "빗나감", "%.1f배, 왜 놓쳤나" % c["pay"], size=330, bottom=130, pos="50% 45%", tagbg="#111", fx="filter:grayscale(1) contrast(1.1)", extra=bub)
 
 
 def wall(D, per=46):
@@ -77,9 +86,9 @@ def wall(D, per=46):
     for n, p in enumerate(P):
         cell = lambda h: "<div class='x%s'><em>%s</em><span>%s %d</span><b>%s</b><u>%.1f배</u></div>" % (" g" if h["pay"] >= 20 else "", _md(h["md"]), E(h["venue"]), h["no"], _plus(h["combo"]), h["pay"])
         half = (len(p) + 1) // 2
-        css = """body{background:%s;padding:48px 52px 0}h1{font-size:76px}.s{font-size:27px;margin:14px 0 20px}.g2{display:flex;gap:26px}.g2>div{flex:1}
+        css = """body{background:#fff;padding:48px 52px 0}h1{font-size:76px}.s{font-size:27px;margin:14px 0 20px}.g2{display:flex;gap:26px}.g2>div{flex:1}
 .x{display:flex;align-items:center;height:40px;border-top:2px solid rgba(0,0,0,.28);font-size:23px;white-space:nowrap}.x em{font-style:normal;width:80px}.x span{flex:1}.x b{width:76px;font-weight:700}
-.x u{text-decoration:none;font:400 29px/1 BH;width:104px;text-align:right}.g u{color:%s}.ft{position:absolute;left:52px;right:52px;bottom:26px;font-size:21px}.pg{position:absolute;right:52px;top:60px;font-weight:700;font-size:28px}""" % (YEL, RED)
+.x u{text-decoration:none;font:400 29px/1 BH;width:104px;text-align:right}.g u{color:%s}.ft{position:absolute;left:52px;right:52px;bottom:26px;font-size:21px}.pg{position:absolute;right:52px;top:60px;font-weight:700;font-size:28px}""" % RED
         out.append(page(1080, 1350, css, "<span class=pg>%d / %d</span><h1>%s 카톡,\n10배 이상 맞은 %d경주</h1><p class=s>카톡을 보낸 %s경주 가운데 %s경주는 맞고 <b>%s경주는 빗나갔습니다.</b><br>한 경주에 여러 조합을 보냅니다. 일본 지방경마와 경륜, 공식 복승 배당 기준입니다.</p><div class=g2><div>%s</div><div>%s</div></div><p class=ft>%s</p>" % (
             n + 1, len(P), D["month"], len(H), format(D["races"], ","), format(D["hit"], ","), format(D["races"] - D["hit"], ","),
             "".join(map(cell, p[:half])), "".join(map(cell, p[half:])), FOOT)))
@@ -102,15 +111,15 @@ def trailer_html(D):
 .pop{position:absolute;width:780px;padding:26px 36px;opacity:0}.pop .a{font-weight:700;font-size:30px;white-space:nowrap}.pop .b{font:400 92px/1.15 BH;white-space:nowrap}.pop small{font-size:54px;color:%(r)s}
 #s3 .tot{position:absolute;left:986px;top:770px;font-weight:700;font-size:33px;white-space:nowrap}.tot .b{font:400 66px/1.3 BH}
 #s4{background:#D9D9D6}#s4 .bub{position:absolute;left:150px;top:470px;width:880px;padding:34px 42px;font-size:36px}#s4 h1{position:absolute;left:130px;top:110px;font-size:130px}#s4 .stamp{position:absolute;left:1180px;top:540px;font-size:130px;border-width:14px}#s4 .q{position:absolute;left:1180px;top:760px;font-weight:700;font-size:38px}
-#s5 .f{position:absolute;left:134px;bottom:60px;font-size:30px}#s5 .d{font-weight:700;font-size:52px;margin-top:40px}
-""" % {"y": YEL, "r": RED}
+#s5{background:#08090b url('%(n)s') right center/auto 100%%}#s5:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#08090b 30%%,rgba(8,9,11,.2) 75%%)}#s5 *{color:#fff}#s5 .f{position:absolute;left:134px;bottom:60px;font-size:30px}#s5 .d{font-weight:700;font-size:52px;margin-top:40px}
+""" % {"y": ROOM, "r": RED, "n": _ph("night")}
     picks = "".join("<p>%s</p>" % E(" · ".join("+".join(map(str, p)) for p in m["picks"][i:i + 3])) for i in range(0, len(m["picks"]), 3))
     b = """<section id=s0><h1 class=mid>맞았다는 말은\n경주가 끝나면\n누구나 합니다</h1></section>
 <section id=s1><h1 class=mid>그래서\n경주 전에 보낸 카톡을\n그대로 보여 드립니다</h1></section>
 <section id=s2><div class=bub>%s</div><div class=side><p class=l>%s</p><p class=t id=clk></p><p class=l id=lbl></p></div><div id=res><p class=l style='font-weight:700;font-size:38px'>공식 결과</p><p style="font:400 130px/1.15 BH;white-space:nowrap">%s</p><span class=stamp id=st>%.1f배 적중</span></div></section>
 <section id=s3><h1 style='position:absolute;left:130px;top:70px;font-size:110px'>5분 전 카톡에 그대로 있었습니다</h1>%s</section>
 <section id=s4><h1>빗나간 카톡도\n숨기지 않습니다</h1><div class=bub><p style='font-weight:700'>%s · %s 보냄</p>%s</div><span class='stamp no' id=no>빗나감</span><p class=q>공식 결과 %s</p></section>
-<section id=s5><div class=mid style='top:270px'><h1>경주 5분 전,\n이미 보냈습니다</h1><p class=d>경주가 끝나면 카톡 원문을 매일 공개합니다</p></div><p class=f>%s</p></section>""" % (
+<section id=s5><div class=mid style='top:270px'><h1>맞아도 공개\n빗나가도 공개</h1><p class=d>경주 5분 전에 보낸 카톡, 끝나면 그대로 보여 드립니다</p></div><p class=f>%s</p></section>""" % (
         body, E(rk_name(c)), " - ".join(map(str, c["order"])), c["pay"], pops + tot, E(rk_name(m)), ampm(m["sent"]), picks, " - ".join(map(str, m["order"])), FOOT)
     sec = lambda s: int(s[:2]) * 3600 + int(s[3:5]) * 60 + int(s[6:])
     js = """<script>
@@ -176,9 +185,9 @@ def main(a):
     if "profile" in want:
         shoot(profile(D), o("2_프로필.png"), 800, 800)
     if "thumb" in want:
-        shoot(thumb_live(D), o("3_썸네일_실시간.png"), 1280, 720)
-        shoot(thumb_hit(D["cases"][0], "47.9배"), o("3_썸네일_적중.png"), 1280, 720)
-        shoot(thumb_hit(D["cases"][-1], "8.8배"), o("3_썸네일_빗나감.png"), 1280, 720)
+        for n, t in (("한국경마", thumb_live("korea")), ("일본경마", thumb_live("japan")), ("일본경륜", thumb_live("keirin")),
+                     ("적중", thumb_hit(D["cases"][0])), ("빗나감", thumb_hit(D["cases"][-1]))):
+            shoot(t, o("3_썸네일_%s.png" % n), 1280, 720)
     if "wall" in want:
         for i, p in enumerate(wall(D)):
             shoot(p, o("5_적중내역_%d.png" % (i + 1)), 1080, 1350)
