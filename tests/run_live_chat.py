@@ -260,5 +260,10 @@ try:
         ok("기록 파일은 저장 실패를 숨기지 않는다", True)
 finally:
     LC.os.replace = _replace
+_u = os.path.join(BASE, "Users", "me")
+_exe = os.path.join(_u, "AppData", "Local", "Python312", "python.exe")
+ok("열쇠: 아무 데도 없으면 종전 홈 폴더", LC._key_dir(BASE, _exe) == os.path.join(BASE, ".racing_live_chat"))
+os.makedirs(os.path.join(_u, ".racing_live_chat"))
+ok("열쇠: 윈도우 계정으로 떠도 사용자 폴더에서 찾는다", os.path.samefile(LC._key_dir(BASE, _exe), os.path.join(_u, ".racing_live_chat")))
 print("\n결과:", "전부 통과" if not BAD else "실패 %d" % len(BAD))
 sys.exit(1 if BAD else 0)

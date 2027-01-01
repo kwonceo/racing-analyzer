@@ -44,7 +44,15 @@ import live_board as LB  # noqa: E402
 OUT = os.path.join(LB.BASE, "youtube_out", "live_chat")
 ON_FILE = os.path.join(OUT, "on.txt")
 SCREEN_FILE = os.path.join(OUT, "screen.json")        # 방송 화면(live_board)이 아래 줄에 띄운다
-KEY_DIR = os.environ.get("LIVE_CHAT_KEYS") or os.path.join(os.path.expanduser("~"), ".racing_live_chat")
+def _key_dir(home=None, exe=None):
+    """열쇠 폴더. PC 를 켤 때 윈도우(SYSTEM)가 대신 띄우면 홈 폴더가 다르다 — 그때는 파이썬이 깔린 사용자 폴더(C:\\Users\\이름\\AppData\\…)에서 찾는다."""
+    first = os.path.join(home or os.path.expanduser("~"), ".racing_live_chat")
+    head, cut, _ = (exe or sys.executable or "").replace("\\", "/").partition("/AppData/")
+    other = os.path.join(head, ".racing_live_chat")
+    return other if cut and not os.path.isdir(first) and os.path.isdir(other) else first
+
+
+KEY_DIR = os.environ.get("LIVE_CHAT_KEYS") or _key_dir()
 CLIENT_FILE, TOKEN_FILE = os.path.join(KEY_DIR, "client.json"), os.path.join(KEY_DIR, "token.json")
 API = "https://www.googleapis.com/youtube/v3/"
 SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
