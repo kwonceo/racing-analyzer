@@ -15,7 +15,7 @@
  · 금지   회수율·금액·권유 문구는 싣지 않는다(live_board.BANNED 에 걸리면 만들기를 멈춘다)
  · 한국   우리 저장값이 마사회와 다른 날이 있었다(12/27 17경주 중 3경주) — result_chapters.py 의 공식 결과가 있을 때만 싣는다
 """
-import collections, glob, html, io, json, os, re, shutil, subprocess, sys, tempfile, time
+import collections, glob, gzip, html, io, json, os, re, shutil, subprocess, sys, tempfile, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import live_board as LB          # noqa: E402
@@ -27,19 +27,37 @@ W, H = 1080, 1350                # 유튜브 게시물 그림(4:5)
 READY, GIVE_UP = 30 * 60, 120 * 60     # 마지막 발주 뒤 이만큼 지나고 결과가 다 오면 만든다 · 이 시간이 지나면 빠진 채로 만든다
 UNDERDOG = 5                     # 「다음에 다시 볼 말」은 인기 이 순위부터
 FOOT = "정보·데이터 관찰용 | 베팅 권유 아님 | 19세 미만 시청 금지"
+KOREA = ("서울", "부산", "제주", "영천")
 DAYS = "월화수목금토일"
 HAN = {"小松島": "고마쓰시마", "大宮": "오미야"}        # 저장 이름이 한자로 남은 경륜장
 
 
 # ── 자료 모으기 ───────────────────────────────────────────────────────────────
+def _odds(name):
+    """배당 기록 한 경주 — 며칠 지난 것은 서버가 .gz 로 줄여 둔다."""
+    p = os.path.join(LB.ODDS_DIR, name)
+    if os.path.exists(p):
+        return LB._read_json(p) or {}
+    try:
+        with gzip.open(p + ".gz", "rt", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _win_ok(w):
+    """단승 배당이 맞나 — 1/배당 합이 단승다운 값인지 본다(12/24 소노다 1·5경주 마지막 기록에 모든 말이 52~57 인 다른 숫자가 들어와 인기 1·2위가 10위로 나왔다)."""
+    return 1.0 <= sum(1 / float(v) for v in (w or {}).values() if WC._num(v)) <= 2.0
+
+
 def _race(rk, ymd, kind, order, pay, q, post):
     """경주 하나 — order 는 공식 1~3착, q 는 발주 전 기록한 두 마리 조합(없으면 [])."""
     key = "%s_%s.json" % (ymd, rk.replace(" ", "_"))
-    d = LB._read_json(os.path.join(LB.ODDS_DIR, key)) or {}
+    d = _odds(key)
     T = {s["t"]: s for k in ("archive_snapshots", "snapshots") for s in d.get(k) or []
          if s.get("src") in LB.SRC_ALLOW and s.get("t") and s.get("quinella") and (not post or s["t"] <= post + 30)}
     T = [T[t] for t in sorted(T)]
-    win = next((s["win"] for s in reversed(T) if s.get("win")), None)
+    win = next((s["win"] for s in reversed(T) if _win_ok(s.get("win"))), None)
     rank = WC._pop_rank(win, LB._support(T[-1]["quinella"]) if T else None)
     al = LB._read_json(os.path.join(LB.ALOG_DIR, key)) or {}
     name = {str(h.get("no")): h.get("name") for h in al.get("horses") or [] if h.get("name")}
@@ -90,18 +108,28 @@ def collect(ymd, now=None):
     for p in sorted(glob.glob(os.path.join(LB.RES_DIR, ymd + "_*_*경주.json"))):
         rk = " ".join(os.path.basename(p)[len(ymd) + 1:-5].rsplit("_", 1))
         al = LB._read_json(os.path.join(LB.ALOG_DIR, os.path.basename(p))) or {}
-        if al.get("category") in ("korea", "japan_central") or rk.split(" ")[0] in ("서울", "부산", "제주", "영천"):
+        if al.get("category") in ("korea", "japan_central") or rk.split(" ")[0] in KOREA:
             continue
         kind = "c" if al.get("sport") == "cycle" else "h"
         e = LB._member_eval(rk, ymd, kind)
         if not e or not all(e["order"]):
             continue
-        post = (LB._read_json(os.path.join(LB.ODDS_DIR, os.path.basename(p))) or {}).get("deadline_epoch")
-        ms = LB._member_set(rk, ymd, until=post)          # 발주 뒤에 바뀐 명단으로 「맞았다」고 하지 않는다
+        post = _odds(os.path.basename(p)).get("deadline_epoch")
+        ms = LB._member_set(rk, ymd, until=post) if post else None      # 발주 뒤에 바뀐 명단으로 「맞았다」고 하지 않는다(발주 시각을 모르면 세지 않는다)
         r = _race(rk, ymd, kind, [int(x) for x in e["order"]], e["resPay"], [sorted(c) for c in (ms or {}).get("q") or []], post)
         if r["state"] == "hit":
             r["first"] = _first(rk, ymd, sorted(r["order"][:2]), post)
         R.append(r)
+    have, wait = {r["rk"] for r in R}, []              # 카톡으로 기록은 남겼는데 결과를 못 받은 경주 — 조용히 빠지지 않게 세어 둔다
+    for p in sorted(glob.glob(os.path.join(LB.ODDS_DIR, ymd + "_*_*경주.json"))):
+        rk = " ".join(os.path.basename(p)[len(ymd) + 1:-5].rsplit("_", 1))
+        if rk in have or rk.split(" ")[0] in KOREA:
+            continue
+        post = (LB._read_json(p) or {}).get("deadline_epoch")
+        if post and post < now and (LB._member_set(rk, ymd, until=post) or {}).get("q"):
+            wait.append(rk)
+    if wait:
+        note.append("결과를 못 받아 세지 않은 경주: " + ", ".join(wait))
     k, n = _korea(ymd, now)
     R += k
     note += n
@@ -112,7 +140,7 @@ def collect(ymd, now=None):
     if nop:
         note.append("공식 확정 배당이 없어 배당 자리에서 뺀 경주: " + ", ".join(nop))
     R.sort(key=lambda r: (r["post"] or 0, r["rk"]))
-    return {"ymd": ymd, "races": R, "note": note}
+    return {"ymd": ymd, "races": R, "wait": wait, "note": note}
 
 
 # ── 고르기 ────────────────────────────────────────────────────────────────────
@@ -153,7 +181,7 @@ def pick(D):
         if a["r"]["rk"] not in seen:
             seen.add(a["r"]["rk"])
             out.append(a)
-    return {"hit": hit, "miss": miss, "top": top, "again": out[:4]}
+    return {"hit": hit, "miss": miss, "top": top, "again": out[:3]}
 
 
 # ── 글자 ──────────────────────────────────────────────────────────────────────
@@ -207,6 +235,12 @@ def count(D):
     return sum(r["state"] == "hit" for r in g), len(g)
 
 
+def scope(D):
+    """무엇을 셌나 — 빠진 종목이 있는데 「전부」로 읽히지 않게 종목 이름을 적는다."""
+    k = {r["kind"] for r in D["races"] if r["state"] != "none"}
+    return "·".join(v for x, v in (("k", "한국 경마"), ("h", "일본 지방경마"), ("c", "일본 경륜")) if x in k)
+
+
 def combos(r):
     return ["%d-%d" % tuple(c) for c in r["q"]]
 
@@ -217,7 +251,7 @@ def miss_story(r):
     noted = {x for c in r["q"] for x in c}
     if a in noted and b in noted:
         mate = lambda n: "·".join(str(x) for x in sorted({y for c in r["q"] if n in c for y in c if y != n}))
-        return ("두 마리 다 적어 놓고\n짝을 못 맞췄습니다",
+        return ("%s 다 적어 놓고\n짝을 못 맞췄습니다" % ("두 선수" if r["kind"] == "c" else "두 마리"),
                 "%d번은 %s번과, %d번은 %s번과 묶어 두었습니다. 정작 %d-%d 조합은 기록에 없었습니다." % (a, mate(a), b, mate(b), *sorted((a, b))))
     n, o = (a, b) if a in noted else (b, a)
     p = r["pop"].get(str(o))
@@ -247,28 +281,30 @@ def page(css, body, D, no):
             % (CSS, css, m, d, day, E(no), body, FOOT))
 
 
-def card_result(D):
+def card_result(D, best):
     hit, tot = count(D)
     by = collections.OrderedDict()
     for r in D["races"]:
         by.setdefault(r["venue"], []).append(r)
     cols = max(len(v) for v in by.values())
     cell = min(66, (1080 - 128 - 190) // max(cols, 1) - 6)
-    fh = min(66, (600 // len(by)) - 10)
+    fh = min(66, (480 // len(by)) - 10)
     rows = "".join("<div class=r><span class=v>%s</span>%s<em>%d/%d</em></div>" % (
         E(v), "".join("<i class=%s>%d</i>" % (r["state"], r["no"]) for r in sorted(rs, key=lambda r: r["no"])),
         sum(r["state"] == "hit" for r in rs), sum(r["state"] != "none" for r in rs)) for v, rs in by.items())
-    css = """body{background:#d7261e;color:#fff}.big{font:400 400px/.84 BH;letter-spacing:-.03em;margin:0 0 0 -10px}
+    css = """body{background:#FFE100}.big{font:400 400px/.84 BH;letter-spacing:-.03em;margin:0 0 0 -10px}
 .say{display:flex;align-items:flex-end;gap:34px;margin-bottom:40px}.say p{font:400 58px/1.18 BH;padding-bottom:6px}
 .r{display:flex;align-items:center;gap:6px;margin-bottom:10px}.v{width:150px;font-weight:700;font-size:30px;white-space:nowrap}
 .r i{font:700 %dpx/1 PX;width:%dpx;height:%dpx;display:flex;align-items:center;justify-content:center;border-radius:6px;font-style:normal}
-.r em{display:none}.hit{background:#fff;color:#d7261e}.miss{box-shadow:inset 0 0 0 2px rgba(255,255,255,.5);color:rgba(255,255,255,.75)}.none{opacity:.4}
+.r em{display:none}.hit{background:#d7261e;color:#fff}.miss{box-shadow:inset 0 0 0 3px #111}.none{opacity:.3}.key .none{opacity:.6}
 .key{margin-top:26px;font-size:30px;display:flex;gap:36px;align-items:center}.key i{display:inline-block;width:30px;height:30px;border-radius:5px;vertical-align:-5px;margin-right:10px}
+.st{position:absolute;left:64px;right:64px;bottom:112px;display:flex;align-items:center;gap:36px;font-weight:700;font-size:38px;line-height:1.3}
+.st span{font:400 96px/1 BH;color:#d7261e;border:9px solid #d7261e;border-radius:16px;padding:18px 28px;transform:rotate(-3deg);white-space:nowrap}
 """ % (int(cell * .46), cell, fh)
     body = ("<div class=say><div class=big>%d</div><p>경주 맞고<br>%d경주<br>빗나갔습니다</p></div>%s"
-            "<div class=key><span><i class=hit></i>맞은 경주</span><span><i class=miss></i>빗나간 경주</span></div>"
-            % (hit, tot - hit, rows))
-    return page(css, body, D, "기록한 %d경주 전부" % tot)
+            "<div class=key><span><i class=hit></i>맞은 경주</span><span><i class=miss></i>빗나간 경주</span>%s</div>%s"
+            % (hit, tot - hit, rows, "<span class=none>흐린 칸은 기록 없음</span>" if len(D["races"]) > tot else "", "<div class=st><span>%s</span><p>맞은 경주 가운데<br>가장 큰 배당, %s</p></div>" % (odds(best["pay"]), ttl(best)) if best else ""))
+    return page(css, body, D, "%s %d경주" % (scope(D), tot))
 
 
 def _chart(r):
@@ -309,7 +345,7 @@ HCSS = ".h{display:flex;gap:26px;align-items:center;margin-top:26px}.h p{line-he
 
 def card_hit(D, r):
     f = r.get("first")
-    head = "%s,\n%s" % (odds(r["pay"]), "발주 %s에 적었다" % when(f) if f else "발주 전에 적었다")
+    head = "%s,\n%s" % (odds(r["pay"]), "발주 %s에 적었습니다" % when(f) if f else "발주 전에 적었습니다")
     c = "%d-%d" % tuple(sorted(r["order"][:2]))
     body = ("<h1>%s</h1><p class=sub><b>%s</b> 결과 %s. 기록한 %d개 조합 가운데 %s%s 1·2착이었습니다.</p><div class=c>%s</div>%s%s"
             % (E(head), ttl(r), "-".join(map(str, r["order"])), len(r["q"]), c, "이" if jo(c, "이/가").endswith("이") else "가", _chart(r), _horse(r, 0), _horse(r, 1)))
@@ -321,7 +357,7 @@ def card_miss(D, r):
     chips = "".join("<span>%s</span>" % c for c in combos(r))
     body = ("<h1>%s</h1><p class=sub><b>%s</b> 결과 %s, 배당 %s.</p><p class=sub>%s</p><p class='b k'>발주 전에 적은 조합</p><div class=q>%s</div>%s%s"
             % (E(head), ttl(r), "-".join(map(str, r["order"])), odds(r["pay"]), E(why), chips, _horse(r, 0), _horse(r, 1)))
-    css = ("body{background:#1747b5;color:#fff}.n{background:#fff;color:#1747b5}.k{margin-top:40px}.q{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 38px}"
+    css = ("body{background:#111;color:#fff}.n{background:#FFE100;color:#111}h1{color:#FFE100}.k{margin-top:40px}.q{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 38px}"
            ".q span{font:400 46px/1 BH;padding:16px 24px;border:3px solid #fff;border-radius:8px}")
     return page(css + HCSS, body, D, "놓친 경주")
 
@@ -349,7 +385,7 @@ def card_top(D, top):
         odds(r["pay"]), ttl(r), "%d-%d" % tuple(r["order"][:2]),
         " · 인기 %s위" % "·".join(str(r["pop"][str(n)]) for n in r["order"][:2]) if all(r["pop"].get(str(n)) for n in r["order"][:2]) else "",
         r["state"], {"hit": "맞음", "miss": "빗나감", "none": "기록 없음"}[r["state"]]) for r in top)
-    css = """body{background:#ffd21f}.r{display:flex;align-items:center;gap:34px;border-top:4px solid #111;padding:20px 0}.r:first-of-type{margin-top:40px}
+    css = """body{background:#FFE100}.r{display:flex;align-items:center;gap:34px;border-top:4px solid #111;padding:20px 0}.r:first-of-type{margin-top:40px}
 .o{font:400 74px/1 BH;width:400px;white-space:nowrap}.r p{line-height:1.3}.t{margin-left:auto;font-weight:700;font-size:30px;padding:8px 18px;border-radius:6px;white-space:nowrap}
 .hit{background:#d7261e;color:#fff}.miss,.none{box-shadow:inset 0 0 0 3px #111}.f{border-top:4px solid #111;padding-top:26px}.f p{font-size:36px}"""
     return page(css, "<h1>%s이\n터진 날</h1><div style='height:36px'></div>%s<div class=f>%s</div>" % (
@@ -359,7 +395,7 @@ def card_top(D, top):
 def card_again(D, A):
     rows = "".join("<div class=h><span class=n>%d</span><div><p class=m>%s</p><p>%s · 인기 %d위로 %d착</p><p>발주 전 메모: %s</p></div></div>"
                    % (a["no"], E(kana(a["name"]) or "%d번" % a["no"]), ttl(a["r"]), a["pop"], a["pos"], E(" · ".join(a["why"]))) for a in A)
-    css = HCSS + "body{background:#0b6b3a;color:#fff}.n{background:#fff;color:#0b6b3a}.m{font:400 52px/1.2 BH}.h{margin-top:0;padding:26px 0;border-top:3px solid rgba(255,255,255,.45)}.s{margin:24px 0 40px;font-size:36px}"
+    css = HCSS + "body{background:#fff}.n{background:#FFE100;color:#111}.m{font:400 52px/1.2 BH}.h{margin-top:0;padding:26px 0;border-top:4px solid #111}.s{margin:24px 0 40px;font-size:36px}"
     return page(css, "<h1>다음에 나오면\n다시 볼 말</h1><p class=s>인기가 낮았는데 3착 안에 들어온 말입니다. 적어 두었던 장점이 있는 말만 골랐습니다.</p>%s" % rows, D, "이름을 기억해 둘 말")
 
 
@@ -367,7 +403,10 @@ def card_again(D, A):
 def text(D, P):
     y, m, d = (int(x) for x in D["ymd"].split("_"))
     hit, tot = count(D)
-    L = ["[게시물 글]", "%d월 %d일, 발주 전에 기록한 %d경주 중 %d경주를 맞히고 %d경주는 빗나갔습니다." % (m, d, tot, hit, tot - hit), ""]
+    L = ["[게시물 글]", "%d월 %d일, 발주 전에 기록한 %s %d경주 중 %d경주를 맞히고 %d경주는 빗나갔습니다." % (m, d, scope(D), tot, hit, tot - hit)]
+    if D.get("wait"):
+        L.append("결과가 아직 확인되지 않은 %d경주는 세지 않았습니다." % len(D["wait"]))
+    L.append("")
     if P["hit"]:
         r = P["hit"]
         L += ["가장 크게 맞은 경주는 %s입니다. %d번과 %d번이 들어왔고 확정 배당은 %s였습니다.%s" % (
@@ -408,7 +447,7 @@ def check(s):
 def build(D):
     """→ ([(파일 이름, html)], 글). 금칙어가 있으면 그 장을 만들지 않고 D["note"] 에 남긴다."""
     P = pick(D)
-    C = [("1_결과", card_result(D))]
+    C = [("1_결과", card_result(D, P["hit"]))]
     if P["hit"]:
         C.append(("2_오늘의경주", card_hit(D, P["hit"])))
     if P["miss"]:
