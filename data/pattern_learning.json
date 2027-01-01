@@ -1,34 +1,6 @@
 {
   "patterns": [
     {
-      "race": "미즈사와 2경주",
-      "horse_no": 7,
-      "recent_avg": 6.6,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-27"
-    },
-    {
-      "race": "미즈사와 2경주",
-      "horse_no": 12,
-      "recent_avg": 8.4,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-27"
-    },
-    {
-      "race": "미즈사와 3경주",
-      "horse_no": 12,
-      "recent_avg": 6.4,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-27"
-    },
-    {
       "race": "미즈사와 3경주",
       "horse_no": 11,
       "recent_avg": 6.0,
@@ -4635,16 +4607,44 @@
         "복승이상감지"
       ],
       "date": "2027-01-01"
+    },
+    {
+      "race": "나고야 3경주",
+      "horse_no": 8,
+      "recent_avg": 6.6,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2027-01-01"
+    },
+    {
+      "race": "나고야 3경주",
+      "horse_no": 10,
+      "recent_avg": 5.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-01"
+    },
+    {
+      "race": "나고야 3경주",
+      "horse_no": 11,
+      "recent_avg": 8.0,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-01"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27650,
-      "hit": 3806
+      "count": 27658,
+      "hit": 3807
     },
     "전체부진마": {
-      "count": 42631,
-      "hit": 10721
+      "count": 42643,
+      "hit": 10724
     },
     "대규모급락": {
       "count": 1,
@@ -4654,8 +4654,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 14981,
-      "hit": 6915
+      "count": 14985,
+      "hit": 6917
     },
     "급락동반": {
       "count": 1050,
