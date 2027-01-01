@@ -83,6 +83,8 @@ for _ in range(8):
 ck("거절되면 다섯 번까지만", len(ups) == A.TRIES)
 reset(); A.RC.video = lambda *a: ("무조건 맞는다", "x", [], [], 3); A.main([])
 ck("금칙어가 있으면 안 바꾼다", not puts())
+reset(); A.RC.video = video(); LIVE["actualStartTime"] = iso(END - 90 * 3600); A.main([])
+ck("여러 날 이어진 방송은 안 바꾼다", not puts() and state()["videos"]["V1"].get("skip"))
 reset(); LIVE.pop("actualEndTime"); A.main([])
 ck("아직 안 끝난 방송은 안 건드린다", not puts())
 

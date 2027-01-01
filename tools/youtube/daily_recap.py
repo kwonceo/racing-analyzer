@@ -108,7 +108,7 @@ def collect(ymd, now=None):
     for p in sorted(glob.glob(os.path.join(LB.RES_DIR, ymd + "_*_*경주.json"))):
         rk = " ".join(os.path.basename(p)[len(ymd) + 1:-5].rsplit("_", 1))
         al = LB._read_json(os.path.join(LB.ALOG_DIR, os.path.basename(p))) or {}
-        if al.get("category") in ("korea", "japan_central") or rk.split(" ")[0] in KOREA:
+        if al.get("category") == "japan_central" or rk.split(" ")[0] in KOREA:     # 한국은 경마장 이름으로만 가린다 — 1/1 카와사키 5경주의 종목이 「한국」으로 잘못 저장돼 빗나간 경주가 빠졌다
             continue
         kind = "c" if al.get("sport") == "cycle" else "h"
         e = LB._member_eval(rk, ymd, kind)
@@ -266,7 +266,7 @@ CSS = """
 @font-face{font-family:PX;font-weight:500;src:url('%(f)s/IBMPlexSansKR-Medium.ttf')}
 @font-face{font-family:PX;font-weight:700;src:url('%(f)s/IBMPlexSansKR-Bold.ttf')}
 *{box-sizing:border-box;margin:0;padding:0}html,body{width:1080px;height:1350px;overflow:hidden}
-body{font:500 34px/1.45 PX,'Malgun Gothic',sans-serif;color:#111;word-break:keep-all;position:relative;padding:64px 64px 0}
+body{font:500 34px/1.45 PX,'Malgun Gothic',sans-serif;color:#111;word-break:keep-all;text-wrap:pretty;position:relative;padding:64px 64px 0}
 h1{font:400 92px/1.1 BH,PX;letter-spacing:-.01em;white-space:pre-line}
 .top{display:flex;justify-content:space-between;font-weight:700;font-size:30px;margin-bottom:34px}
 .ft{position:absolute;left:64px;right:64px;bottom:40px;font-size:24px;opacity:.75}
