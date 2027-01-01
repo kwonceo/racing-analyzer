@@ -1,32 +1,6 @@
 {
   "patterns": [
     {
-      "race": "사가 4경주",
-      "horse_no": 3,
-      "recent_avg": 4.4,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-27"
-    },
-    {
-      "race": "사가 4경주",
-      "horse_no": 8,
-      "recent_avg": 7.6,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-27"
-    },
-    {
-      "race": "카나자와 8경주",
-      "horse_no": 1,
-      "recent_avg": 5.6,
-      "win_place": 2,
-      "conditions": [],
-      "date": "2026-12-27"
-    },
-    {
       "race": "카나자와 8경주",
       "horse_no": 3,
       "recent_avg": 4.8,
@@ -4651,16 +4625,44 @@
         "복승이상감지"
       ],
       "date": "2027-01-01"
+    },
+    {
+      "race": "나고야 7경주",
+      "horse_no": 9,
+      "recent_avg": 7.6,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-01"
+    },
+    {
+      "race": "나고야 7경주",
+      "horse_no": 10,
+      "recent_avg": 7.4,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2027-01-01"
+    },
+    {
+      "race": "나고야 7경주",
+      "horse_no": 7,
+      "recent_avg": 6.4,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-01"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27728,
-      "hit": 3811
+      "count": 27744,
+      "hit": 3812
     },
     "전체부진마": {
-      "count": 42753,
-      "hit": 10752
+      "count": 42772,
+      "hit": 10755
     },
     "대규모급락": {
       "count": 1,
@@ -4670,8 +4672,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 15025,
-      "hit": 6941
+      "count": 15028,
+      "hit": 6943
     },
     "급락동반": {
       "count": 1050,
@@ -5048,24 +5050,9 @@
     "updated": "2026-07-11"
   },
   "smart_money_stats": {
-    "count": 6062,
-    "hit": 4467,
+    "count": 6063,
+    "hit": 4468,
     "cases": [
-      {
-        "race": "나고야 5경주",
-        "date": "2026-12-23",
-        "smart_horses": [
-          8,
-          10
-        ],
-        "placed": [
-          8
-        ],
-        "hit": true,
-        "trifecta_odds": null,
-        "quinella_odds": 5.0,
-        "high_odds": false
-      },
       {
         "race": "다마노 4경주",
         "date": "2026-12-23",
@@ -6578,6 +6565,24 @@
         "hit": true,
         "trifecta_odds": null,
         "quinella_odds": 5.7,
+        "high_odds": false
+      },
+      {
+        "race": "나고야 7경주",
+        "date": "2027-01-01",
+        "smart_horses": [
+          7,
+          6,
+          2,
+          10
+        ],
+        "placed": [
+          7,
+          10
+        ],
+        "hit": true,
+        "trifecta_odds": null,
+        "quinella_odds": null,
         "high_odds": false
       }
     ],
