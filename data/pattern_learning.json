@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "카나자와 8경주",
-      "horse_no": 3,
-      "recent_avg": 4.8,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-27"
-    },
-    {
       "race": "사가 5경주",
       "horse_no": 7,
       "recent_avg": 5.4,
@@ -4653,16 +4645,24 @@
         "복승이상감지"
       ],
       "date": "2027-01-01"
+    },
+    {
+      "race": "코치 7경주",
+      "horse_no": 5,
+      "recent_avg": 5.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2027-01-01"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27744,
-      "hit": 3812
+      "count": 27749,
+      "hit": 3813
     },
     "전체부진마": {
-      "count": 42772,
-      "hit": 10755
+      "count": 42779,
+      "hit": 10756
     },
     "대규모급락": {
       "count": 1,
@@ -4672,7 +4672,7 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 15028,
+      "count": 15030,
       "hit": 6943
     },
     "급락동반": {
