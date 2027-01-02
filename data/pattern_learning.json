@@ -1,14 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오이 2경주",
-      "horse_no": 2,
-      "recent_avg": 6.2,
-      "win_place": 1,
-      "conditions": [],
-      "date": "2026-12-28"
-    },
-    {
       "race": "카사마츠 12경주",
       "horse_no": 8,
       "recent_avg": 5.8,
@@ -4653,16 +4645,24 @@
         "복승이상감지"
       ],
       "date": "2027-01-02"
+    },
+    {
+      "race": "카와사키 5경주",
+      "horse_no": 2,
+      "recent_avg": 5.2,
+      "win_place": 2,
+      "conditions": [],
+      "date": "2027-01-02"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27905,
-      "hit": 3832
+      "count": 27914,
+      "hit": 3833
     },
     "전체부진마": {
-      "count": 43000,
-      "hit": 10808
+      "count": 43010,
+      "hit": 10809
     },
     "대규모급락": {
       "count": 1,
@@ -4672,7 +4672,7 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 15095,
+      "count": 15096,
       "hit": 6976
     },
     "급락동반": {
