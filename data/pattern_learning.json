@@ -1,34 +1,6 @@
 {
   "patterns": [
     {
-      "race": "오이 5경주",
-      "horse_no": 1,
-      "recent_avg": 4.4,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-28"
-    },
-    {
-      "race": "오이 5경주",
-      "horse_no": 6,
-      "recent_avg": 6.0,
-      "win_place": 3,
-      "conditions": [],
-      "date": "2026-12-28"
-    },
-    {
-      "race": "오비히로 9경주",
-      "horse_no": 2,
-      "recent_avg": 4.2,
-      "win_place": 1,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-28"
-    },
-    {
       "race": "오비히로 9경주",
       "horse_no": 1,
       "recent_avg": 5.2,
@@ -4655,16 +4627,44 @@
         "복승이상감지"
       ],
       "date": "2027-01-02"
+    },
+    {
+      "race": "나고야 4경주",
+      "horse_no": 1,
+      "recent_avg": 6.2,
+      "win_place": 2,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-02"
+    },
+    {
+      "race": "나고야 4경주",
+      "horse_no": 10,
+      "recent_avg": 6.8,
+      "win_place": 3,
+      "conditions": [],
+      "date": "2027-01-02"
+    },
+    {
+      "race": "나고야 4경주",
+      "horse_no": 7,
+      "recent_avg": 7.0,
+      "win_place": 1,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-02"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 27955,
-      "hit": 3837
+      "count": 27962,
+      "hit": 3838
     },
     "전체부진마": {
-      "count": 43065,
-      "hit": 10818
+      "count": 43076,
+      "hit": 10821
     },
     "대규모급락": {
       "count": 1,
@@ -4674,8 +4674,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 15110,
-      "hit": 6981
+      "count": 15114,
+      "hit": 6983
     },
     "급락동반": {
       "count": 1050,
