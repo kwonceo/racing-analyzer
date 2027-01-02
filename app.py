@@ -40790,6 +40790,7 @@ KRA_PLAN_ENABLED = True
 KRA_PLAN_KAKAO = True
 KRA_PLAN_PATH = "API72_2/racePlan_2"
 _KRA_PLAN_CACHE = {}
+KRA_PLAN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "kra_plan_today.json")
 
 
 def _kra_race_plan(ymd, force=False):
@@ -40798,8 +40799,23 @@ def _kra_race_plan(ymd, force=False):
     🔴 날짜 가드: 응답 rcDate 가 ymd 와 같은 행만 쓴다.
     ⚠ 실패해도 빈 목록 — 호출자는 종전 경로로 돌아간다.
     캐시: 경주 있음 1시간 · 정상 응답인데 없음(비개최) 20분 · 오류 5분.
+    🔴 [2027-01-02] 새로 받기가 실패한 경마장은 **오늘 받아 둔 계획**을 계속 쓴다(10분 뒤 다시 시도). 종전에는 실패 한 번이
+      받아 둔 17경주를 지워, 그동안 한국 T-5 카톡·발주시각·방송 일정이 통째로 비었다(새벽~10:05 시간 초과 27회).
+      재시작 대비로 파일에도 둔다(KRA_PLAN_FILE · 날짜가 같을 때만). 계수기 kra_race_plan_keep(원칙 24).
     """
     ck = _KRA_PLAN_CACHE.get(ymd)
+    if not ck:
+        try:
+            with open(KRA_PLAN_FILE, encoding="utf-8") as _pf:
+                _pd = json.load(_pf)
+            if str(_pd.get("ymd")) == str(ymd) and _pd.get("rows"):
+                ck = _KRA_PLAN_CACHE[ymd] = {"t": float(_pd.get("t") or 0), "ok": True, "errs": [],
+                                             "rows": [tuple(r) for r in _pd["rows"]]}
+        except FileNotFoundError:
+            pass
+        except Exception as _pfe:
+            print("[한국 경주계획표] 저장 파일 읽기 실패(무시):", str(_pfe)[:80])
+    _old = list((ck or {}).get("rows") or [])
     if ck and not force:
         _ttl = 3600 if ck["rows"] else (1200 if ck.get("ok") else 300)
         if time.time() - ck.get("t", 0) < _ttl:
@@ -40814,6 +40830,8 @@ def _kra_race_plan(ymd, force=False):
             items, err = [], "요청 오류 %s" % str(_pe)[:60]
         if err:
             errs.append("%s:%s" % (venue, err))
+            if _old:
+                break      # 쓸 계획이 있으면 나머지를 기다리지 않는다(한 곳 20초 — 발송 틱이 밀린다)
             continue
         ok_any = True
         for it in (items or []):
@@ -40827,8 +40845,17 @@ def _kra_race_plan(ymd, force=False):
             if not (0 <= hh < 24 and 0 <= mm < 60):
                 continue
             rows.append((venue, int(rno), "%02d:%02d" % (hh, mm), meet))
+    if errs and _old:
+        _got = {r[0] for r in rows}
+        rows += [r for r in _old if r[0] not in _got]
+        _gate_hit("kra_race_plan_keep", None, "%s 받기 실패 → 받아 둔 %d경주 유지 · %s" % (ymd, len(_old), errs[0][:60]))
     rows.sort(key=lambda r: (r[3], r[1]))
-    _KRA_PLAN_CACHE[ymd] = {"t": time.time(), "rows": rows, "ok": ok_any, "errs": errs}
+    _KRA_PLAN_CACHE[ymd] = {"t": time.time() - (3000 if errs and rows else 0), "rows": rows, "ok": ok_any, "errs": errs}
+    if rows and not errs:
+        try:
+            _json_atomic(KRA_PLAN_FILE, {"ymd": str(ymd), "t": time.time(), "rows": [list(r) for r in rows]})
+        except Exception as _pse:
+            print("[한국 경주계획표] 파일 저장 실패(무시):", str(_pse)[:80])
     _by = {}
     for r in rows:
         _by[r[0]] = _by.get(r[0], 0) + 1

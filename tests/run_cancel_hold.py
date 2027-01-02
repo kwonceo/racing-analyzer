@@ -88,6 +88,23 @@ for _left in (200, 170, 140):
     m._timeline_snap_tick(R(_left), NOW, {KR: {}})
 check("한국: 늦게 배당이 들어오면 한 번만 나간다", SENT == [(KR, "T-5")] and m._t5_min(KR) == 3, SENT)
 m._triple_analyze, m._analysis_log_save, m._timeline_snap_save, m._kakao_notify_race, m._late_drop_alert = _keep
+# 마사회가 응답하지 않아도 오늘 받아 둔 계획은 지워지지 않는다(2027-01-02)
+m.KRA_PLAN_FILE = os.path.join(TMP, "plan.json")
+_ymd = time.strftime("%Y%m%d")
+_api, _it = m._kra_api_get, lambda no: [{"rcDate": _ymd, "rcNo": no, "schStTime": 1035}]
+m._KRA_PLAN_CACHE.clear()
+m._kra_api_get = lambda path, q, num_rows=50: (_it(1) if q["meet"] == m.KRA_MEET_FOR_SCHED[0][0] else [], None)
+_r1 = m._kra_race_plan(_ymd)
+CALLS = []
+m._kra_api_get = lambda path, q, num_rows=50: (CALLS.append(1) and None, "timed out")
+check("한국: 계획표 받기가 실패해도 받아 둔 경주를 쓴다", len(_r1) == 1 and m._kra_race_plan(_ymd, force=True) == _r1
+      and len(CALLS) == 1 and ("kra_race_plan_keep", False) in HITS, (_r1, CALLS))
+check("한국: 실패 뒤에도 잠시 다시 묻지 않는다", m._kra_race_plan(_ymd) == _r1 and len(CALLS) == 1)
+m._KRA_PLAN_CACHE.clear()
+check("한국: 재시작해도 파일에서 오늘 계획을 읽는다", m._kra_race_plan(_ymd) == _r1 and len(CALLS) == 1)
+m._KRA_PLAN_CACHE.clear()
+check("한국: 다른 날짜 계획은 쓰지 않는다", m._kra_race_plan("20990101") == [])
+m._kra_api_get = _api
 # 경주계획표만 있어도 대상이 잡힌다
 m._kra_race_plan = lambda ymd, force=False: [("서울", 2, "23:59", "1")]
 check("한국: 아침 PDF 가 없어도 계획표로 대상이 잡힌다", KR in [t[3] for t in m._korea_kakao_targets(NOW)])
