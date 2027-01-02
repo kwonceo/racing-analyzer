@@ -2,16 +2,6 @@
   "patterns": [
     {
       "race": "소노다 1경주",
-      "horse_no": 2,
-      "recent_avg": 4.0,
-      "win_place": 2,
-      "conditions": [
-        "복승이상감지"
-      ],
-      "date": "2026-12-29"
-    },
-    {
-      "race": "소노다 1경주",
       "horse_no": 8,
       "recent_avg": 5.5,
       "win_place": 3,
@@ -4649,16 +4639,26 @@
       "win_place": 3,
       "conditions": [],
       "date": "2027-01-02"
+    },
+    {
+      "race": "소노다 10경주",
+      "horse_no": 11,
+      "recent_avg": 6.6,
+      "win_place": 3,
+      "conditions": [
+        "복승이상감지"
+      ],
+      "date": "2027-01-02"
     }
   ],
   "condition_stats": {
     "조건없음": {
-      "count": 28024,
+      "count": 28029,
       "hit": 3848
     },
     "전체부진마": {
-      "count": 43153,
-      "hit": 10839
+      "count": 43159,
+      "hit": 10840
     },
     "대규모급락": {
       "count": 1,
@@ -4668,8 +4668,8 @@
       "hit_rate": 100.0
     },
     "이상감지동반": {
-      "count": 15129,
-      "hit": 6991
+      "count": 15130,
+      "hit": 6992
     },
     "급락동반": {
       "count": 1050,
